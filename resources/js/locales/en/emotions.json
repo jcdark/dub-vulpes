@@ -1,0 +1,18 @@
+{
+    "title": "Emotions",
+    "count_prefix_one": "{{count}} emotion available to insert as tags",
+    "count_prefix_other": "{{count}} emotions available to insert as tags",
+    "count_suffix": "when generating audio.",
+    "register": "Register Emotion",
+    "empty": "No emotions registered yet.",
+    "remove_title": "Remove emotion",
+    "remove_confirm": "Remove the emotion \"{{name}}\"?",
+    "name_pt_label": "Name in Portuguese",
+    "name_pt_placeholder": "e.g. Happy",
+    "tag_en_label": "English tag (sent to the API)",
+    "tag_en_placeholder": "e.g. happy",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "save": "Save",
+    "remove_button": "Delete"
+}

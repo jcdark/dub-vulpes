@@ -1,0 +1,163 @@
+{
+    "page_title": "Engine Settings",
+    "operation_failed": "Operation failed.",
+    "preferences_updated": "Preferences updated.",
+    "model_load_started": "Model load started — follow the status.",
+    "model_ejected": "Model ejected from VRAM.",
+    "status": {
+        "server_active": "Server active",
+        "loading": "Loading model…",
+        "down": "Inactive — starts when generating",
+        "unavailable": "Unavailable",
+        "checking": "Checking…",
+        "user_key": "Connected — own key ({{masked}})",
+        "global_key": "Using the server's global key ({{masked}})",
+        "not_configured": "Not configured"
+    },
+    "defaults": {
+        "title": "Default voice engine (TTS)",
+        "description": "Engine used by default when generating audio in the editor."
+    },
+    "kind_local": "local",
+    "kind_cloud": "cloud",
+    "strategy": {
+        "title": "Generation strategy",
+        "description": "TTS + STS generates the speech and converts the timbre to the voice's reference clip (local engine; the pure TTS audio stays in the clip history).",
+        "tts_only": "TTS only",
+        "tts_sts": "TTS + STS (reference timbre)"
+    },
+    "sts": {
+        "title": "STS engine (timbre conversion)",
+        "description": "Used in the TTS + STS strategy and in the clip's “Convert with STS” action.",
+        "not_installed": "— not installed",
+        "local_engines_title": "Local STS engines",
+        "badge": "timbre conversion (STS)"
+    },
+    "locale": {
+        "title": "Interface language",
+        "description": "Language of the system texts (the page reloads when changed).",
+        "option_pt": "Portuguese (Brazil)",
+        "option_en": "English",
+        "option_es": "Español (latinoamericano)",
+        "option_fr": "Français",
+        "option_ch": "中文"
+    },
+    "badge_local": "local engine",
+    "badge_cloud": "cloud API",
+    "key": {
+        "current_placeholder": "Current key: {{masked}} — enter a new key to replace it",
+        "placeholder": "API key",
+        "save_and_validate": "Save and validate",
+        "test": "Test",
+        "remove": "Remove",
+        "importing": "Importing...",
+        "import_elevenlabs": "Import ElevenLabs voices",
+        "get_api_key": "Get API key for {{engine}}"
+    },
+    "notes": {
+        "fish_speech_v1": "Personal use (CC-BY-NC-SA weights). Local voice needs a reference clip + the clip text (S1-mini ~0.5B).",
+        "fish_speech_v2": "Personal use (CC-BY-NC-SA weights). S2-Pro 4B — official recommendation ≥24 GB of VRAM.",
+        "seed_vc": "Converts the timbre of any audio to the voice reference (checkpoints download on first load).",
+        "chatterbox": "Local voice needs a reference clip (the model downloads ~2 GB on the first generation).",
+        "chatterbox_vc": "Timbre converter (STS) from the Chatterbox project — its own model, distinct from Multilingual TTS V3.",
+        "omnivoice": "OmniVoice (k2-fsa, Apache 2.0): local multilingual cloning TTS (600+ languages) on its own sidecar — weights download from Hugging Face on the first generation."
+    },
+    "local": {
+        "server_active": "server active",
+        "model_resident": "model resident",
+        "down_ai_runner": "Local service (ai-runner) inactive",
+        "down_fish_speech": "Fish Speech {{version}} server inactive",
+        "down_seed_vc": "Seed-VC service inactive",
+        "down_omnivoice": "OmniVoice service inactive",
+        "down_suffix": "It starts automatically when generating with this engine.",
+        "not_installed": "Engine not installed — the automatic install runs when opening Settings → Engines.",
+        "loading_fish_speech": "Starting Fish Speech {{version}} server — the model loads at process boot.",
+        "loading": "loading model…",
+        "down": "inactive — starts automatically when generating.",
+        "checking": "checking status…",
+        "install_label": "install:",
+        "loading_model": "Loading model…",
+        "eject_model": "Eject model",
+        "load_model": "Load model"
+    },
+    "install": {
+        "title": "Automatic installation of local engines",
+        "running": "The pending engines are being installed in the background. This screen shows the step-by-step — you can watch and wait, or close the page (the installation continues).",
+        "failed": "The installation finished, but at least one engine failed.",
+        "done": "Installation completed successfully!",
+        "weights": "weights {{weight}}",
+        "state_failed": "failed",
+        "state_done": "done",
+        "state_running": "installing…",
+        "state_queued": "queued",
+        "error_log": "Installation failed — see storage/logs/engines-install.log.",
+        "btn_running": "Installing… please wait",
+        "btn_details": "See details in the cards below",
+        "btn_finish": "Finish"
+    },
+    "steps": {
+        "seed_vc": {
+            "clone": "Clone the Seed-VC repository (GitHub)",
+            "venv": "Create a dedicated Python virtual environment",
+            "deps": "Install dependencies (PyTorch and packages)",
+            "done": "Seed-VC V2 installed"
+        },
+        "fish_speech": {
+            "clone": "Clone the Fish Speech repository (GitHub)",
+            "venv": "Create a dedicated Python virtual environment",
+            "deps": "Install dependencies (PyTorch and fish-speech)",
+            "weights_v1": "Download V1 weights — S1-mini (~0.5B)",
+            "weights_v2": "Download V2 weights — S2-Pro 4B (~16 GB)",
+            "done": "Fish Speech installed"
+        },
+        "omnivoice": {
+            "venv": "Creating dedicated Python environment (engines/omnivoice)",
+            "deps": "Installing torch and OmniVoice dependencies",
+            "done": "OmniVoice ready — weights download on the first generation"
+        }
+    },
+    "menu": {
+        "system": "System settings",
+        "models": "Models",
+        "multimedia": "Multimedia",
+        "hardware": "Hardware (GPU)"
+    },
+    "hardware": {
+        "title": "Primary GPU",
+        "description": "Choose the board used by all AI models in the app. With more than one GPU, the others become memory support: they only receive a model when the primary cannot fit the next load.",
+        "primary_gpu_label": "Primary board",
+        "auto": "Automatic — largest compatible VRAM (recommended)",
+        "gpu_option": "GPU {{index}} — {{name}} ({{vram}})",
+        "single_detected": "Primary GPU — only one detected: {{name}} ({{vram}})",
+        "single_note": "The entire application runs on this board.",
+        "secondary_note": "Support GPU: {{gpus}} — used only when the primary cannot fit the next model.",
+        "no_gpu": "No NVIDIA GPU detected — models will run on CPU.",
+        "reload_note": "Models already loaded stay on their current GPU until ejected/reloaded; the choice applies to the next load (no restart needed).",
+        "saved": "GPU preference saved.",
+        "supported": "compatible with the current PyTorch",
+        "unsupported": "no kernels in the current PyTorch — will be ignored",
+        "free_vram": "{{vram}} free",
+        "runner_off_vram": "Free VRAM: start a model to measure",
+        "primary_badge": "primary",
+        "invalid": "Invalid GPU selection."
+    },
+    "multimedia": {
+        "video_title": "Video Compression",
+        "video_description": "Codecs used when exporting videos (Save Video in the editor). Single-pass quantizer conversion prioritizing speed.",
+        "video_codec": "Video codec",
+        "video_container": "Output (container)",
+        "video_quality": "Quality (quantizer)",
+        "quality_low": "Low (Q28)",
+        "quality_normal": "Normal (Q24)",
+        "quality_high": "High (Q20)",
+        "video_note": "Conversion uses the highest possible speed (ultrafast preset / NVENC p1) — files get larger in exchange for time.",
+        "nvenc_available": "NVIDIA GPU detected: H264/H265 NVENC codecs (hardware acceleration) are available.",
+        "audio_title": "Audio Codec",
+        "audio_description": "Settings used when saving audio in the edit screens and in the exported video track.",
+        "audio_codec": "Audio codec",
+        "audio_bitrate": "Bitrate",
+        "audio_sample_rate": "Sample rate",
+        "audio_bit_depth": "Bit depth",
+        "mp4_lossless_warning": "MP4 does not accept lossless audio (FLAC/WAV): when exporting video the audio track will be encoded as AAC 256k. To keep it lossless, choose the MKV container."
+    }
+}

@@ -1,0 +1,118 @@
+; Customizações NSIS do instalador do Dub Vulpes (fishDub) — ligadas ao
+; electron-builder.mjs via nsis.include. O electron-builder chama estes
+; macros quando definidos aqui:
+;
+;   licensePage   — substitui a página de licença padrão por DUAS páginas de
+;                   aceite: Termo de Uso + Política (1/2) e GNU GPL-3.0 (2/2).
+;                   Ordem do assistente: idioma → termos → GPL → pasta.
+;   customInit    — limpa o legado fishDub 0.1.0 (registro/pasta/atalhos) e
+;                   roda a 1ª passada de kill-app.ps1.
+;   customCheckAppRunning — substitui o CHECK_APP_RUNNING padrão: roda o
+;                   kill-app.ps1 de novo JÁ COM o $INSTDIR final (depois da
+;                   página de diretório) e só então chama o check original —
+;                   sem processo segurando arquivo, a cópia/extração não
+;                   congela (o sintoma era a barra parada em ~40%, exatamente
+;                   onde o instalador escreve o dub-volpes.exe de 209 MB).
+;   customInstall — grava o LangId escolhido em resources/build/, que o
+;                   Laravel lê na primeira execução (App\Support\InstallerLocale)
+;                   para definir o idioma inicial da interface.
+;
+; Textos vivem nesta mesma pasta (terms_pt.txt, gpl_pt.txt, gpl_en.txt).
+; NÃO renomear para license_*.txt / eula_*.txt: o electron-builder detecta
+; esses prefixos e gera o macro `licensePage` dele, colidindo com o nosso
+; ("macro named licensePage already exists"). Regenerar os textos com:
+; .venv-fishdub/Scripts/python.exe scripts/build-installer-assets.py
+
+!macro licensePage
+  ; Página 1/2 — Termo de Uso + Política de Privacidade.
+  ; Ainda só existe em pt (revisão jurídica pendente); todos os idiomas do
+  ; instalador recebem o mesmo texto até as traduções serem validadas.
+  LicenseLangString fishdubTerms 1046 "${PROJECT_DIR}\build\terms_pt.txt"
+  LicenseLangString fishdubTerms 1033 "${PROJECT_DIR}\build\terms_pt.txt"
+  LicenseLangString fishdubTerms 3082 "${PROJECT_DIR}\build\terms_pt.txt"
+  LicenseLangString fishdubTerms 1036 "${PROJECT_DIR}\build\terms_pt.txt"
+  LicenseLangString fishdubTerms 2052 "${PROJECT_DIR}\build\terms_pt.txt"
+  !insertmacro MUI_PAGE_LICENSE "$(fishdubTerms)"
+
+  ; Página 2/2 — GNU GPL-3.0. A pt-BR é a tradução não oficial do gnu.org
+  ; (o texto legal válido é o inglês — os arquivos avisam isso).
+  !insertmacro skipPageIfUpdated
+  LicenseLangString fishdubGpl 1046 "${PROJECT_DIR}\build\gpl_pt.txt"
+  LicenseLangString fishdubGpl 1033 "${PROJECT_DIR}\build\gpl_en.txt"
+  LicenseLangString fishdubGpl 3082 "${PROJECT_DIR}\build\gpl_en.txt"
+  LicenseLangString fishdubGpl 1036 "${PROJECT_DIR}\build\gpl_en.txt"
+  LicenseLangString fishdubGpl 2052 "${PROJECT_DIR}\build\gpl_en.txt"
+  !insertmacro MUI_PAGE_LICENSE "$(fishdubGpl)"
+!macroend
+
+!macro customInit
+  ; Legado fishDub 0.1.0 (mesmo GUID de app): se o InstallLocation gravado no
+  ; registro NÃO contém o APP_FILENAME atual, ele veio da instalação renomeada
+  ; e envenena duas coisas — (1) o default da pasta de instalação vira
+  ; "...\Programs\fishdub" (setInstallModePerUser copia InstallLocation para
+  ; $INSTDIR) e (2) o uninstallOldVersion ExecWaita o desinstalador velho,
+  ; que trava em arquivo bloqueado pelos processos órfãos do app antigo
+  ; (barra congelada / diálogo "feche a janela", independente do diretório
+  ; escolhido). Limpa os valores e reseta o $INSTDIR para o padrão do app.
+  ReadRegStr $R0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $R0 != ""
+    ${StrContains} $R1 "${APP_FILENAME}" $R0
+    ${If} $R1 == ""
+      DeleteRegValue HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+      DeleteRegValue HKCU "${INSTALL_REGISTRY_KEY}" ShortcutName
+      DeleteRegValue HKCU "${INSTALL_REGISTRY_KEY}" KeepShortcuts
+      DeleteRegKey /ifempty HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
+      ${If} $installMode == "CurrentUser"
+        StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP_FILENAME}"
+      ${Else}
+        StrCpy $INSTDIR "$PROGRAMFILES64\${APP_FILENAME}"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+
+  ; Sobras de processos (novo app + legado fishdub): dub-volpes.exe,
+  ; fishdub.exe e php.exe sob as pastas de instalação ou sem caminho
+  ; resolvível (zumbi elevado). O script só pede UAC se sobrar algo que o
+  ; contexto comum não consiga matar.
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\kill-app.ps1 "${PROJECT_DIR}\build\kill-app.ps1"
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\kill-app.ps1" -InstallDir "$INSTDIR" -LegacyDir "$LOCALAPPDATA\Programs\fishdub"`
+  Pop $0
+!macroend
+
+!macro customHeader
+  ; Definindo customCheckAppRunning, o template PULA `!include getProcessInfo.nsh`
+  ; e `Var pid` (allowOnlyOneInstallerInstance.nsh:5-8) — a responsabilidade
+  ; passa a ser nossa. Top-level de propósito: o arquivo define Functions,
+  ; proibido expandir dentro de Function/Section.
+  !include "getProcessInfo.nsh"
+  Var pid
+!macroend
+
+!macro customCheckAppRunning
+  ; Roda NO INÍCIO da seção de instalação, já com o $INSTDIR final escolhido
+  ; pelo usuário. Mata os processos do app (com UAC se sobrar elevado) e, em
+  ; seguida, roda o check original do electron-builder como rede de segurança:
+  ; se ainda houver processo (ex.: UAC recusado), aparece o diálogo padrão
+  ; "feche a janela" com Repetir/Cancelar. Sem processo segurando arquivo, a
+  ; cópia/extração não congela mais no dub-volpes.exe (~40% da barra).
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\kill-app.ps1 "${PROJECT_DIR}\build\kill-app.ps1"
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\kill-app.ps1" -InstallDir "$INSTDIR" -LegacyDir "$LOCALAPPDATA\Programs\fishdub"`
+  Pop $0
+
+  ; Check original do electron-builder como rede de segurança (GetProcessInfo
+  ; e $pid vêm do customHeader acima, nos dois ramos — install/uninstall).
+  !insertmacro IS_POWERSHELL_AVAILABLE
+  !insertmacro _CHECK_APP_RUNNING
+!macroend
+
+!macro customInstall
+  ; $LANGUAGE = LangId decimal do idioma escolhido no diálogo inicial
+  CreateDirectory "$INSTDIR\resources\build"
+  FileOpen $0 "$INSTDIR\resources\build\installer-language.txt" w
+  ${If} $0 != ""
+    FileWrite $0 $LANGUAGE
+    FileClose $0
+  ${EndIf}
+!macroend

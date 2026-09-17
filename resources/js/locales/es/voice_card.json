@@ -1,0 +1,9 @@
+{
+    "delete_confirm": "¿Eliminar la voz \"{{name}}\"? Esta acción no se puede deshacer.",
+    "server_error": "Fallo de comunicación con el servidor.",
+    "download_sample": "Descargar audio de ejemplo",
+    "generate_reference": "Generar voz de referencia",
+    "enable_fish": "Habilitar en Fish Audio",
+    "enable_fish_done": "¡Voz habilitada en Fish Audio!",
+    "delete_confirm_button": "Eliminar"
+}

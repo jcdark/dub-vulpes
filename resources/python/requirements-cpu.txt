@@ -1,0 +1,4 @@
+# Perfil CPU (sem GPU utilizável): tudo CPU.
+torch==2.8.0
+torchaudio==2.8.0
+onnxruntime==1.29.0

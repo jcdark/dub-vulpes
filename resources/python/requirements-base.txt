@@ -1,0 +1,13 @@
+# Ambiente base do pipeline Python do fishDub (pinado do env em uso — 04/09/2026).
+# torch/torchaudio/onnxruntime variam conforme a GPU: o setup_env.py (T1) cria
+# overlays (requirements-cuda.txt / requirements-dml.txt / requirements-cpu.txt)
+# a partir deste arquivo; este base serve de referência de versões do projeto.
+audio-separator==0.14.5
+demucs==4.1.0
+numpy==2.4.6
+onnxruntime==1.29.0
+pandas==3.0.5
+scipy==1.17.1
+torch==2.8.0
+torchaudio==2.8.0
+whisperx==3.8.6

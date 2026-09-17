@@ -1,0 +1,14 @@
+{
+    "title": "Modifier la Voix",
+    "name_label": "Nom *",
+    "description_label": "Description",
+    "type_label": "Type",
+    "visibility_public": "Public",
+    "visibility_private": "Privé",
+    "visibility_unlisted": "Non répertorié",
+    "update_error": "Erreur lors de la mise à jour de la voix.",
+    "server_error": "Échec de communication avec le serveur.",
+    "cancel": "Annuler",
+    "saving": "Enregistrement...",
+    "save": "Enregistrer"
+}

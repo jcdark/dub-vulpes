@@ -1,0 +1,163 @@
+{
+    "page_title": "引擎设置",
+    "operation_failed": "操作失败。",
+    "preferences_updated": "偏好设置已更新。",
+    "model_load_started": "模型加载已开始 — 请关注状态。",
+    "model_ejected": "模型已从显存中卸载。",
+    "status": {
+        "server_active": "服务器运行中",
+        "loading": "正在加载模型…",
+        "down": "未运行 — 生成时启动",
+        "unavailable": "不可用",
+        "checking": "正在检查…",
+        "user_key": "已连接 — 个人密钥（{{masked}}）",
+        "global_key": "正在使用服务器的全局密钥（{{masked}}）",
+        "not_configured": "未配置"
+    },
+    "defaults": {
+        "title": "默认语音引擎（TTS）",
+        "description": "在编辑器中生成音频时默认使用的引擎。"
+    },
+    "kind_local": "本地",
+    "kind_cloud": "云端",
+    "strategy": {
+        "title": "生成策略",
+        "description": "TTS + STS 生成语音并将音色转换为语音的参考片段（本地引擎；纯 TTS 音频保留在片段历史记录中）。",
+        "tts_only": "仅 TTS",
+        "tts_sts": "TTS + STS（参考音色）"
+    },
+    "sts": {
+        "title": "STS 引擎（音色转换）",
+        "description": "用于 TTS + STS 策略以及片段的“使用 STS 转换”操作。",
+        "not_installed": "— 未安装",
+        "local_engines_title": "本地 STS 引擎",
+        "badge": "音色转换（STS）"
+    },
+    "locale": {
+        "title": "界面语言",
+        "description": "系统文本的语言（更改时页面会重新加载）。",
+        "option_pt": "Português (Brasileiro)",
+        "option_en": "English",
+        "option_es": "Español (latinoamericano)",
+        "option_fr": "Français",
+        "option_ch": "中文"
+    },
+    "badge_local": "本地引擎",
+    "badge_cloud": "云端 API",
+    "key": {
+        "current_placeholder": "当前密钥：{{masked}} — 请输入新密钥进行更换",
+        "placeholder": "API 密钥",
+        "save_and_validate": "保存并验证",
+        "test": "测试",
+        "remove": "移除",
+        "importing": "导入中...",
+        "import_elevenlabs": "导入 ElevenLabs 语音",
+        "get_api_key": "获取 {{engine}} 的 API 密钥"
+    },
+    "notes": {
+        "fish_speech_v1": "个人使用（权重 CC-BY-NC-SA）。本地语音需要参考片段 + 片段文本（S1-mini 约 0.5B）。",
+        "fish_speech_v2": "个人使用（权重 CC-BY-NC-SA）。S2-Pro 4B — 官方建议显存 ≥24 GB。",
+        "seed_vc": "将任意音频的音色转换为语音参考（检查点在首次加载时下载）。",
+        "chatterbox": "本地语音需要参考片段（首次生成时模型下载约 2 GB）。",
+        "chatterbox_vc": "Chatterbox 项目的音色转换器（STS）— 独立模型，不同于 Multilingual TTS V3。",
+        "omnivoice": "OmniVoice（k2-fsa，Apache 2.0）：本地多语言克隆 TTS（600+ 种语言），运行在独立的 sidecar 中 — 权重在首次生成时从 Hugging Face 下载。"
+    },
+    "local": {
+        "server_active": "服务器运行中",
+        "model_resident": "模型常驻",
+        "down_ai_runner": "本地服务（ai-runner）未运行",
+        "down_fish_speech": "Fish Speech {{version}} 服务器未运行",
+        "down_seed_vc": "Seed-VC 服务未运行",
+        "down_omnivoice": "OmniVoice 服务未运行",
+        "down_suffix": "使用此引擎生成时将自动启动。",
+        "not_installed": "引擎未安装 — 打开设置 → Engines 时将自动运行安装。",
+        "loading_fish_speech": "正在启动 Fish Speech {{version}} 服务器 — 模型在进程启动时加载。",
+        "loading": "正在加载模型…",
+        "down": "未运行 — 生成时自动启动。",
+        "checking": "正在检查状态…",
+        "install_label": "安装：",
+        "loading_model": "正在加载模型…",
+        "eject_model": "卸载模型",
+        "load_model": "加载模型"
+    },
+    "install": {
+        "title": "本地引擎自动安装",
+        "running": "待安装的引擎正在后台安装。此界面显示安装步骤 — 您可以等待安装完成，或关闭页面（安装将继续进行）。",
+        "failed": "安装已结束，但至少有一个引擎失败。",
+        "done": "安装成功完成！",
+        "weights": "权重 {{weight}}",
+        "state_failed": "失败",
+        "state_done": "已完成",
+        "state_running": "安装中…",
+        "state_queued": "排队中",
+        "error_log": "安装失败 — 请查看 storage/logs/engines-install.log。",
+        "btn_running": "安装中… 请稍候",
+        "btn_details": "在下方卡片中查看详情",
+        "btn_finish": "完成"
+    },
+    "steps": {
+        "seed_vc": {
+            "clone": "克隆 Seed-VC 仓库（GitHub）",
+            "venv": "创建专用的 Python 虚拟环境",
+            "deps": "安装依赖（PyTorch 和相关包）",
+            "done": "Seed-VC V2 已安装"
+        },
+        "fish_speech": {
+            "clone": "克隆 Fish Speech 仓库（GitHub）",
+            "venv": "创建专用的 Python 虚拟环境",
+            "deps": "安装依赖（PyTorch 和 fish-speech）",
+            "weights_v1": "下载 V1 权重 — S1-mini（约 0.5B）",
+            "weights_v2": "下载 V2 权重 — S2-Pro 4B（约 16 GB）",
+            "done": "Fish Speech 已安装"
+        },
+        "omnivoice": {
+            "venv": "正在创建专用 Python 环境（engines/omnivoice）",
+            "deps": "正在安装 torch 和 OmniVoice 依赖",
+            "done": "OmniVoice 已就绪 — 权重将在首次生成时下载"
+        }
+    },
+    "menu": {
+        "system": "系统设置",
+        "models": "模型",
+        "multimedia": "多媒体",
+        "hardware": "硬件 (GPU)"
+    },
+    "multimedia": {
+        "video_title": "视频压缩",
+        "video_description": "导出视频时使用的编解码器（编辑器中的“保存视频”）。通过量化器进行单遍转换，以速度优先。",
+        "video_codec": "视频编解码器",
+        "video_container": "输出（容器）",
+        "video_quality": "质量（量化器）",
+        "quality_low": "低（Q28）",
+        "quality_normal": "普通（Q24）",
+        "quality_high": "高（Q20）",
+        "video_note": "转换使用最高可能的速度（ultrafast 预设 / NVENC p1）— 文件会更大，以节省时间。",
+        "nvenc_available": "检测到 NVIDIA GPU：H264/H265 NVENC 编解码器（硬件加速）可用。",
+        "audio_title": "音频编解码器",
+        "audio_description": "在编辑界面保存音频以及导出视频音轨时使用的设置。",
+        "audio_codec": "音频编解码器",
+        "audio_bitrate": "比特率",
+        "audio_sample_rate": "采样率",
+        "audio_bit_depth": "位深",
+        "mp4_lossless_warning": "MP4 不支持无损音频（FLAC/WAV）：导出视频时音轨将被编码为 AAC 256k。如需保持无损，请选择 MKV 容器。"
+    },
+    "hardware": {
+        "title": "主 GPU",
+        "description": "选择应用中所有 AI 模型使用的显卡。当有多块 GPU 时，其余的将作为内存支援：只有当主卡装不下下一个模型时才会使用它们。",
+        "primary_gpu_label": "主显卡",
+        "auto": "自动 — 兼容中 VRAM 最大（推荐）",
+        "gpu_option": "GPU {{index}} — {{name}}（{{vram}}）",
+        "single_detected": "主 GPU — 检测到唯一显卡：{{name}}（{{vram}}）",
+        "single_note": "整个应用都在这块显卡上运行。",
+        "secondary_note": "支援 GPU：{{gpus}} — 仅当主显卡装不下下一个模型时才使用。",
+        "no_gpu": "未检测到 NVIDIA GPU — 模型将在 CPU 上运行。",
+        "reload_note": "已加载的模型会保留在当前 GPU 上，直到被弹出/重新加载；更改将在下次加载时生效（无需重启）。",
+        "saved": "GPU 偏好已保存。",
+        "supported": "与当前 PyTorch 兼容",
+        "unsupported": "当前 PyTorch 中没有内核 — 将被忽略",
+        "free_vram": "空闲 {{vram}}",
+        "runner_off_vram": "空闲 VRAM：启动一个模型以测量",
+        "primary_badge": "主卡",
+        "invalid": "GPU 选择无效。"
+    }
+}

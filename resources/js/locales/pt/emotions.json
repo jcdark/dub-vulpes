@@ -1,0 +1,18 @@
+{
+    "title": "Emoções",
+    "count_prefix_one": "{{count}} emoção disponível para inserção como tags",
+    "count_prefix_other": "{{count}} emoções disponíveis para inserção como tags",
+    "count_suffix": "na geração de áudio.",
+    "register": "Cadastrar Emoção",
+    "empty": "Nenhuma emoção cadastrada ainda.",
+    "remove_title": "Remover emoção",
+    "remove_confirm": "Remover a emoção \"{{name}}\"?",
+    "name_pt_label": "Nome em Português",
+    "name_pt_placeholder": "Ex: Feliz",
+    "tag_en_label": "Tag em Inglês (enviada à API)",
+    "tag_en_placeholder": "Ex: happy",
+    "cancel": "Cancelar",
+    "saving": "Salvando...",
+    "save": "Salvar",
+    "remove_button": "Excluir"
+}

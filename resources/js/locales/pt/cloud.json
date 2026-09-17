@@ -1,0 +1,7 @@
+{
+    "linked": "Google Drive vinculado com sucesso — a pasta da série foi criada no seu Drive.",
+    "unlinked": "Projeto desvinculado do Google Drive.",
+    "link_error": "Não foi possível concluir o vínculo com o Google Drive. Tente novamente.",
+    "link_denied": "Permissão do Google Drive não concedida.",
+    "not_configured": "O Google Drive ainda não está configurado neste aplicativo — consulte docs/GOOGLE_DRIVE_SETUP.md."
+}

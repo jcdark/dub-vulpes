@@ -1,0 +1,163 @@
+{
+    "page_title": "Paramètres des Engines",
+    "operation_failed": "Échec de l'opération.",
+    "preferences_updated": "Préférences mises à jour.",
+    "model_load_started": "Chargement du modèle démarré — suivez le statut.",
+    "model_ejected": "Modèle éjecté de la VRAM.",
+    "status": {
+        "server_active": "Serveur actif",
+        "loading": "Chargement du modèle…",
+        "down": "Inactif — démarre à la génération",
+        "unavailable": "Indisponible",
+        "checking": "Vérification…",
+        "user_key": "Connecté — clé personnelle ({{masked}})",
+        "global_key": "Utilise la clé globale du serveur ({{masked}})",
+        "not_configured": "Non configuré"
+    },
+    "defaults": {
+        "title": "Moteur de voix par défaut (TTS)",
+        "description": "Moteur utilisé par défaut lors de la génération audio dans l'éditeur."
+    },
+    "kind_local": "local",
+    "kind_cloud": "cloud",
+    "strategy": {
+        "title": "Stratégie de génération",
+        "description": "TTS + STS génère la parole et convertit le timbre vers le clip de référence de la voix (moteur local ; l'audio TTS pur reste dans l'historique du clip).",
+        "tts_only": "TTS uniquement",
+        "tts_sts": "TTS + STS (timbre de la référence)"
+    },
+    "sts": {
+        "title": "Moteur STS (conversion de timbre)",
+        "description": "Utilisé dans la stratégie TTS + STS et dans l'action « Convertir avec STS » du clip.",
+        "not_installed": "— non installé",
+        "local_engines_title": "Moteurs STS locaux",
+        "badge": "conversion de timbre (STS)"
+    },
+    "locale": {
+        "title": "Langue de l'interface",
+        "description": "Langue des textes du système (la page se recharge au changement).",
+        "option_pt": "Português (Brasileiro)",
+        "option_en": "English",
+        "option_es": "Español (latinoamericano)",
+        "option_fr": "Français",
+        "option_ch": "中文"
+    },
+    "badge_local": "moteur local",
+    "badge_cloud": "API cloud",
+    "key": {
+        "current_placeholder": "Clé actuelle : {{masked}} — saisissez une nouvelle clé pour la remplacer",
+        "placeholder": "Clé d'API",
+        "save_and_validate": "Enregistrer et valider",
+        "test": "Tester",
+        "remove": "Retirer",
+        "importing": "Importation...",
+        "import_elevenlabs": "Importer les voix ElevenLabs",
+        "get_api_key": "Obtenir la clé d'API de {{engine}}"
+    },
+    "notes": {
+        "fish_speech_v1": "Usage personnel (poids CC-BY-NC-SA). La voix locale nécessite un clip de référence + le texte du clip (S1-mini ~0,5B).",
+        "fish_speech_v2": "Usage personnel (poids CC-BY-NC-SA). S2-Pro 4B — recommandation officielle ≥24 Go de VRAM.",
+        "seed_vc": "Convertit le timbre de n'importe quel audio vers la référence de la voix (les checkpoints se téléchargent au premier chargement).",
+        "chatterbox": "La voix locale nécessite un clip de référence (le modèle télécharge ~2 Go à la première génération).",
+        "chatterbox_vc": "Convertisseur de timbre (STS) du projet Chatterbox — modèle propre, distinct du TTS Multilingual V3.",
+        "omnivoice": "OmniVoice (k2-fsa, Apache 2.0) : TTS local de clonage multilingue (600+ langues) dans un sidecar dédié — les poids se téléchargent depuis Hugging Face à la première génération."
+    },
+    "local": {
+        "server_active": "serveur actif",
+        "model_resident": "modèle résident",
+        "down_ai_runner": "Service local (ai-runner) inactif",
+        "down_fish_speech": "Serveur Fish Speech {{version}} inactif",
+        "down_seed_vc": "Service Seed-VC inactif",
+        "down_omnivoice": "Service OmniVoice inactif",
+        "down_suffix": "Il démarre automatiquement à la génération avec ce moteur.",
+        "not_installed": "Moteur non installé — l'installation automatique s'exécute à l'ouverture de Paramètres → Engines.",
+        "loading_fish_speech": "Démarrage du serveur Fish Speech {{version}} — le modèle se charge au démarrage du processus.",
+        "loading": "chargement du modèle…",
+        "down": "inactif — démarre automatiquement à la génération.",
+        "checking": "vérification du statut…",
+        "install_label": "installation :",
+        "loading_model": "Chargement du modèle…",
+        "eject_model": "Éjecter le modèle",
+        "load_model": "Charger le modèle"
+    },
+    "install": {
+        "title": "Installation automatique des moteurs locaux",
+        "running": "Les moteurs en attente sont en cours d'installation en arrière-plan. Cet écran montre le pas à pas — vous pouvez suivre et attendre, ou fermer la page (l'installation continue).",
+        "failed": "L'installation est terminée, mais au moins un moteur a échoué.",
+        "done": "Installation terminée avec succès !",
+        "weights": "poids {{weight}}",
+        "state_failed": "échoué",
+        "state_done": "terminé",
+        "state_running": "installation…",
+        "state_queued": "en file d'attente",
+        "error_log": "Échec de l'installation — consultez storage/logs/engines-install.log.",
+        "btn_running": "Installation… veuillez patienter",
+        "btn_details": "Voir les détails dans les cartes ci-dessous",
+        "btn_finish": "Terminer"
+    },
+    "steps": {
+        "seed_vc": {
+            "clone": "Cloner le dépôt Seed-VC (GitHub)",
+            "venv": "Créer un environnement virtuel Python dédié",
+            "deps": "Installer les dépendances (PyTorch et paquets)",
+            "done": "Seed-VC V2 installé"
+        },
+        "fish_speech": {
+            "clone": "Cloner le dépôt Fish Speech (GitHub)",
+            "venv": "Créer un environnement virtuel Python dédié",
+            "deps": "Installer les dépendances (PyTorch et fish-speech)",
+            "weights_v1": "Télécharger les poids V1 — S1-mini (~0,5B)",
+            "weights_v2": "Télécharger les poids V2 — S2-Pro 4B (~16 Go)",
+            "done": "Fish Speech installé"
+        },
+        "omnivoice": {
+            "venv": "Création de l'environnement Python dédié (engines/omnivoice)",
+            "deps": "Installation de torch et des dépendances d'OmniVoice",
+            "done": "OmniVoice prêt — les poids se téléchargent à la première génération"
+        }
+    },
+    "menu": {
+        "system": "Paramètres du système",
+        "models": "Modèles",
+        "multimedia": "Multimédia",
+        "hardware": "Matériel (GPU)"
+    },
+    "multimedia": {
+        "video_title": "Compression Vidéo",
+        "video_description": "Codecs utilisés à l'exportation de vidéos (Enregistrer la Vidéo dans l'éditeur). Conversion en 1 pass par quantificateur, en privilégiant la vitesse.",
+        "video_codec": "Codec vidéo",
+        "video_container": "Sortie (conteneur)",
+        "video_quality": "Qualité (quantificateur)",
+        "quality_low": "Basse (Q28)",
+        "quality_normal": "Normale (Q24)",
+        "quality_high": "Haute (Q20)",
+        "video_note": "La conversion utilise la vitesse la plus élevée possible (préréglage ultrafast / NVENC p1) — les fichiers sont plus gros en échange de temps.",
+        "nvenc_available": "GPU NVIDIA détecté : les codecs H264/H265 NVENC (accélération matérielle) sont disponibles.",
+        "audio_title": "Codec Audio",
+        "audio_description": "Paramètres utilisés à l'enregistrement des audios dans les écrans d'édition et dans la piste de la vidéo exportée.",
+        "audio_codec": "Codec audio",
+        "audio_bitrate": "Bitrate",
+        "audio_sample_rate": "Fréquence d'échantillonnage",
+        "audio_bit_depth": "Profondeur",
+        "mp4_lossless_warning": "MP4 n'accepte pas l'audio sans perte (FLAC/WAV) : à l'exportation vidéo, la piste audio sera encodée en AAC 256k. Pour rester sans perte, choisissez le conteneur MKV."
+    },
+    "hardware": {
+        "title": "GPU principale",
+        "description": "Choisissez la carte utilisée par tous les modèles d'IA de l'application. Avec plusieurs GPU, les autres deviennent un soutien mémoire : elles ne reçoivent un modèle que lorsque la principale ne peut pas accueillir le prochain chargement.",
+        "primary_gpu_label": "Carte principale",
+        "auto": "Automatique — plus grande VRAM compatible (recommandé)",
+        "gpu_option": "GPU {{index}} — {{name}} ({{vram}})",
+        "single_detected": "GPU principale — seule détectée : {{name}} ({{vram}})",
+        "single_note": "Toute l'application s'exécute sur cette carte.",
+        "secondary_note": "GPU de soutien : {{gpus}} — utilisée uniquement lorsque la principale ne peut pas accueillir le prochain modèle.",
+        "no_gpu": "Aucune GPU NVIDIA détectée — les modèles s'exécuteront sur le CPU.",
+        "reload_note": "Les modèles déjà chargés restent sur leur GPU jusqu'à leur éjection/rechargement ; le choix s'applique au prochain chargement (sans redémarrage).",
+        "saved": "Préférence GPU enregistrée.",
+        "supported": "compatible avec le PyTorch actuel",
+        "unsupported": "sans kernels dans le PyTorch actuel — sera ignorée",
+        "free_vram": "{{vram}} libres",
+        "runner_off_vram": "VRAM libre : lancez un modèle pour mesurer",
+        "primary_badge": "principale",
+        "invalid": "Sélection de GPU invalide."
+    }
+}

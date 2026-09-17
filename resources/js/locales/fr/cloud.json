@@ -1,0 +1,7 @@
+{
+    "linked": "Google Drive lié avec succès — le dossier de la série a été créé dans votre Drive.",
+    "unlinked": "Projet délié de Google Drive.",
+    "link_error": "Impossible de terminer la liaison avec Google Drive. Réessayez.",
+    "link_denied": "L'autorisation Google Drive n'a pas été accordée.",
+    "not_configured": "Google Drive n'est pas encore configuré dans cette application — voir docs/GOOGLE_DRIVE_SETUP.md."
+}

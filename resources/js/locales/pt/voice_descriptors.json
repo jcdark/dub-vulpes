@@ -1,0 +1,18 @@
+{
+    "title": "Descrições de Voz",
+    "count_prefix_one": "{{count}} descrição disponível para o autocomplete",
+    "count_prefix_other": "{{count}} descrições disponíveis para o autocomplete",
+    "count_suffix": "do campo “Descreva como você quer a voz”.",
+    "register": "Cadastrar Descrição",
+    "empty": "Nenhuma descrição cadastrada ainda.",
+    "remove_title": "Remover descrição",
+    "remove_confirm": "Remover a descrição \"{{name}}\"?",
+    "name_pt_label": "Nome em Português",
+    "name_pt_placeholder": "Ex: Narrador caloroso",
+    "name_en_label": "Nome em Inglês (inserido no campo)",
+    "name_en_placeholder": "Ex: warm narrator",
+    "cancel": "Cancelar",
+    "saving": "Salvando...",
+    "save": "Salvar",
+    "remove_button": "Excluir"
+}

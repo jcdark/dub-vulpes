@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\User;
+use App\Services\FishAudioApi;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        // Cliente Fish Audio resolvido pelo container (permite override em testes)
+        $this->app->bind(FishAudioApi::class, fn () => FishAudioApi::make());
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        Vite::prefetch(concurrency: 3);
+
+        // O php.ini do Apache (WAMP) e o PHP do EXE podem vir sem CA bundle —
+        // aí o Guzzle (HTTP client do Laravel) falha com cURL error 60 em
+        // qualquer HTTPS (ex.: validar chave do ElevenLabs). Repassa o mesmo
+        // bundle que o Fish Audio já usa (FISH_CA_BUNDLE) para TODAS as
+        // chamadas Http:: do app. Closure = config lida na hora da request.
+        Http::globalOptions(function () {
+            $bundle = (string) config('fish.ca_bundle', '');
+
+            return [
+                'verify' => ! (bool) config('fish.verify_ssl', true)
+                    ? false
+                    : ($bundle !== '' && is_file($bundle) ? $bundle : true),
+            ];
+        });
+
+        // Admin (role "Admin" do Spatie) passa por TODAS as abilities — é a
+        // chave da sessão administrativa (usuários, Log Viewer).
+        Gate::before(fn (User $user, string $ability) => $user->hasRole('Admin') ? true : null);
+
+        // O Log Viewer (opcodesio) aborta 403 em produção quando não existe
+        // gate DEFINIDO para viewLogViewer — Gate::before sozinho não conta
+        // (Gate::has() = false). Este define resolve; non-admin continua
+        // barrado pelo Gate normal.
+        Gate::define('viewLogViewer', fn (User $user) => $user->hasRole('Admin'));
+    }
+}

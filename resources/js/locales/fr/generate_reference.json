@@ -1,0 +1,16 @@
+{
+    "title": "Générer une voix de référence",
+    "name_label": "Titre",
+    "language_label": "Langue (drapeau)",
+    "language_none": "Sans langue",
+    "audio_label": "Audio de référence",
+    "avatar_label": "Avatar/image",
+    "avatar_current": "Avatar actuel de la voix",
+    "avatar_change": "Changer",
+    "submit": "Créer la voix de référence",
+    "creating": "Création...",
+    "created": "Voix de référence créée.",
+    "cancel": "Annuler",
+    "error_name": "Saisissez le titre de la voix.",
+    "error": "Impossible de créer la voix de référence."
+}

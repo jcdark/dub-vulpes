@@ -1,0 +1,11 @@
+# Sidecar ai-runner do fishDub (T4). Rode dentro da venv dedicada do projeto
+# (`.venv-fishdub`, criada pelo setup_env.py da T1) — torch/torchaudio vêm da
+# venv, não daqui.
+#
+# chatterbox-tts via GitHub: a PyPI (0.1.7) não inclui o chatterbox/vc.py
+# (ChatterboxVC, usado pelo STS). O build do GitHub resolve para torch 2.6 —
+# após instalar, rode o overlay do perfil CUDA/dml/cpu de novo para garantir
+# o wheel certo (setup_env já faz isso na ordem correta).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git

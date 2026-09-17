@@ -1,0 +1,119 @@
+{
+    "page_title": "编辑器 - {{name}}",
+    "header": {
+        "back_to_projects": "返回项目",
+        "prev_chapter": "上一个：{{name}}",
+        "next_chapter": "下一个：{{name}}",
+        "list_chapters": "章节列表",
+        "chapters": "章节"
+    },
+    "autosave": {
+        "unsaved": "● 有未保存的更改",
+        "saved_at": "保存于 {{time}}"
+    },
+    "transcribe": {
+        "button": "转录",
+        "button_transcribing": "转录中...",
+        "tooltip": "使用 WhisperX 转录原始音频并创建字幕片段",
+        "tooltip_no_audio": "请先上传章节的视频/音频",
+        "toast": "正在转录音频，请稍候..."
+    },
+    "transcription": {
+        "failed": "转录失败。",
+        "status_poll_failed": "查询转录状态失败。",
+        "start_failed": "启动转录失败。"
+    },
+    "transcription_ready": {
+        "title_one": "转录完成：{{count}} 个片段",
+        "title_other": "转录完成：{{count}} 个片段",
+        "create_clips": "创建片段",
+        "download_srt": "下载 SRT"
+    },
+    "generate_audio": {
+        "failed": "生成音频失败。",
+        "status_poll_failed": "查询生成状态失败 — 生成仍在服务器上运行。请稍后刷新页面查看结果。"
+    },
+    "convert_voice": {
+        "failed": "音色转换失败。",
+        "status_poll_failed": "查询转换状态失败 — 转换仍在服务器上运行。请稍后刷新页面。",
+        "start_failed": "片段音色转换失败。"
+    },
+    "export_audio": {
+        "failed": "生成音频文件失败。",
+        "status_poll_failed": "查询导出状态失败。",
+        "start_failed": "启动音频导出失败。"
+    },
+    "mixdown": {
+        "button": "保存音频",
+        "button_mixing": "混音中...",
+        "tooltip": "将所有音频轨道混音为一个文件（FLAC）",
+        "failed": "章节音频混音失败。",
+        "status_poll_failed": "查询混音状态失败。",
+        "start_failed": "启动混音失败。"
+    },
+    "split_stems": {
+        "failed": "音频分离失败。",
+        "status_poll_failed": "查询分离状态失败。",
+        "start_failed": "启动音频分离失败。"
+    },
+    "tracks": {
+        "new_audio_name": "新音频轨道",
+        "new_subtitle_name": "新字幕"
+    },
+    "remove_video": {
+        "confirm": "移除此章节的视频？音频轨道和字幕将会保留。",
+        "button": "删除"
+    },
+    "undo_redo": {
+        "undo_tooltip": "撤销（Ctrl+Z）",
+        "redo_tooltip": "重做（Ctrl+Shift+Z）"
+    },
+    "player": {
+        "no_video": "此章节尚未上传视频。",
+        "uploading": "上传中...",
+        "upload_video": "上传视频"
+    },
+    "transport": {
+        "play_tooltip": "播放（空格）",
+        "pause_tooltip": "暂停（空格）",
+        "remove_video": "移除视频",
+        "remove_video_tooltip": "移除章节视频（保留音频和字幕）"
+    },
+    "gen_steps": {
+        "tts_label": "正在使用 {{engine}} 生成音频",
+        "sts_label": "正在使用 {{engine}} 叠加语音",
+        "loading_local": "正在加载本地模型，请稍候...",
+        "loading_cloud": "正在云端服务中生成，请稍候..."
+    },
+    "wait_modal": {
+        "export_title": "请稍候，正在生成文件...",
+        "export_text": "音频正在后台渲染。此界面会自动关闭，完成后下载将自动开始。您可以关闭此对话框并继续编辑。",
+        "split_title": "正在分离音频...",
+        "split_text": "人声与伴奏分离正在后台处理。完成后，新轨道将自动添加到项目中。",
+        "convert_title": "正在转换音色...",
+        "convert_text": "STS 转换正在后台使用轨道的参考语音进行处理。完成后，片段的音频将自动替换。"
+    },
+    "new_chapter": {
+        "title": "添加新配音",
+        "name_label": "章节名称",
+        "name_placeholder": "例：第 9 集",
+        "cancel": "取消",
+        "create": "创建",
+        "creating": "创建中..."
+    },
+    "link_voice": {
+        "failed": "关联语音失败。"
+    },
+    "video_export": {
+        "button": "保存视频",
+        "button_exporting": "转换中...",
+        "tooltip": "导出带有时间线音频的视频（设置 → 多媒体的编解码器）",
+        "failed": "导出章节视频失败。",
+        "status_poll_failed": "查询转换进度失败。",
+        "start_failed": "启动视频导出失败。",
+        "progress_title": "正在转换视频...",
+        "progress_text": "完成后下载将自动开始 — 请选择保存文件的位置。",
+        "frames": "已转换帧数：{{frame}} / {{total}}",
+        "fps": "转换速度：{{fps}} 帧/秒"
+    }
+}

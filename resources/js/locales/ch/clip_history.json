@@ -1,0 +1,18 @@
+{
+    "title": "音频历史",
+    "versions_count_one": "历史记录中有 {{count}} 个版本",
+    "versions_count_other": "历史记录中有 {{count}} 个版本",
+    "loading_history": "正在加载历史记录...",
+    "current": "当前",
+    "empty_history": "此片段的历史记录中还没有音频。",
+    "pause_audio": "暂停音频",
+    "play_audio": "播放音频",
+    "unknown_speaker": "未识别的说话人",
+    "created_at": "创建时间：{{date}}",
+    "selected": "已选择：{{name}}",
+    "speaker": "说话人",
+    "select_version": "请选择要使用的历史版本",
+    "cancel": "取消",
+    "applying": "应用中...",
+    "use": "使用"
+}

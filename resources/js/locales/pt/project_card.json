@@ -1,0 +1,10 @@
+{
+    "view": "Visualizar",
+    "edit": "Editar",
+    "remove_project": "Remover Projeto",
+    "duration": "Duração: {{duration}}",
+    "no_description": "Sem descrição.",
+    "voices_used": "Vozes usadas:",
+    "none": "Nenhuma",
+    "view_project": "Ver Projeto"
+}

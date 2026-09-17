@@ -1,0 +1,531 @@
+"""ai-runner do fishDub: sidecar FastAPI com o Model Registry de motores
+locais (Chatterbox Multilingual V3 e Qwen3-TTS Base para TTS; ChatterboxVC
+para STS; Qwen3-TTS VoiceDesign para a criação de voz por descrição).
+Boot via `php artisan fish:runner`.
+
+Endpoints:
+  GET  /healthz        → {ok, device, gpus, primary_gpu, profile}
+  GET  /models/status  → registry.status() (device de cada engine)
+  POST /models/load    {engine, role} → 202 (não bloqueia)
+  POST /models/unload  {engine, role} → status
+  POST /tts            {engine, text, language, reference_path, out_path, ...} → wav
+  POST /voice-design   {text, instruct, language, out_path} → wav (Qwen3)
+  POST /sts            {engine, audio_path, reference_path, out_path} → wav
+"""
+
+import json
+import os
+import threading
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from registry import ModelRegistry
+
+app = FastAPI(title="fishDub ai-runner")
+registry = ModelRegistry()
+
+# Loads serializados: dois modelos carregando juntos estouram RAM/VRAM
+LOAD_LOCK = threading.Lock()
+
+
+def _cpu_hint() -> bool:
+    """Hint 'cpu' do env-profile (T1): máquina sem NVIDIA utilizável."""
+    profile_path = os.environ.get("FISHDUB_ENV_PROFILE")
+    if profile_path and os.path.exists(profile_path):
+        try:
+            with open(profile_path, "r", encoding="utf-8") as handle:
+                if json.load(handle).get("device_hint", {}).get("chatterbox") == "cpu":
+                    return True
+        except Exception:  # noqa: BLE001
+            pass
+    return False
+
+
+# --- Política de GPU (placa principal + placa de apoio) ---
+# Fonte de verdade: storage/app/gpu-policy.json, escrito pela aba
+# Configurações → Hardware do app. {"primary_gpu": null|"0"|"1"|...};
+# null = automático (a de maior VRAM entre as compatíveis). O arquivo é
+# RELIDO a cada carga de modelo: trocar a GPU principal na UI não exige
+# reiniciar o runner — vale para o próximo carregamento.
+
+ENGINE_VRAM_MB = {
+    "chatterbox": 3500,
+    "chatterbox_vc": 3500,
+    "qwen3": 2500,
+    "qwen3_design": 5500,
+}
+
+_policy_cache = {"mtime": None, "data": None}
+
+
+def read_policy() -> dict:
+    path = os.environ.get("FISHDUB_GPU_POLICY", "")
+    if not path or not os.path.exists(path):
+        return {}
+    try:
+        mtime = os.path.getmtime(path)
+        if _policy_cache["mtime"] != mtime or _policy_cache["data"] is None:
+            with open(path, "r", encoding="utf-8") as handle:
+                _policy_cache["data"] = json.load(handle)
+            _policy_cache["mtime"] = mtime
+        return _policy_cache["data"]
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def list_gpus() -> list:
+    """GPUs visíveis: índice, nome, VRAM total/livre e se o build do torch
+    tem kernels para a arquitetura delas (sm_xx no get_arch_list)."""
+    try:
+        import torch
+        if not torch.cuda.is_available():
+            return []
+        archs = set(torch.cuda.get_arch_list())
+        gpus = []
+        for index in range(torch.cuda.device_count()):
+            major, _minor = torch.cuda.get_device_capability(index)
+            free, total = torch.cuda.mem_get_info(index)
+            gpus.append({
+                "index": index,
+                "name": torch.cuda.get_device_name(index),
+                "total_mb": round(total / (1024 * 1024)),
+                "free_mb": round(free / (1024 * 1024)),
+                "supported": f"sm_{major * 10 + _minor}" in archs,
+            })
+        return gpus
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def primary_index() -> int | None:
+    """Índice da GPU principal. Uma ÚNICA GPU é a principal incondicionalmente
+    (centro da aplicação — sem overflow). Com 2+: a escolha salva na policy —
+    casada pelo NOME da placa primeiro, porque a ordem do nvidia-smi (UI)
+    pode divergir da ordem de enumeração do torch (CUDA_DEVICE_ORDER default
+    = FASTEST_FIRST); o índice salvo fica como fallback. Sem escolha: a de
+    maior VRAM entre as compatíveis — um 'cuda' genérico cai na GPU 0 mesmo
+    quando o wheel não tem kernels para ela (ex.: Blackwell sm_120 cu126)."""
+    gpus = list_gpus()
+    if not gpus:
+        return None
+    if len(gpus) == 1:
+        return gpus[0]["index"] if gpus[0]["supported"] else None
+    supported = [g for g in gpus if g["supported"]]
+    if not supported:
+        return None
+    policy = read_policy()
+    wanted_name = str(policy.get("primary_gpu_name") or "").strip().lower()
+    if wanted_name:
+        for gpu in supported:
+            if gpu["name"].strip().lower() == wanted_name:
+                return gpu["index"]
+    wanted = policy.get("primary_gpu")
+    if wanted is not None:
+        try:
+            index = int(wanted)
+        except (TypeError, ValueError):
+            index = None
+        if index is not None and any(g["index"] == index and g["supported"] for g in gpus):
+            return index
+    return max(supported, key=lambda g: g["total_mb"])["index"]
+
+
+def pick_device(engine: str) -> str:
+    """Device para carregar o modelo da engine. GPU única → sempre ela. Com
+    2+: a principal quando comporta a estimativa de VRAM do modelo; senão a
+    de apoio (primeira compatível que comportar); senão a principal assim
+    mesmo — nunca cair para CPU silenciosamente (melhor o erro estourar)."""
+    if _cpu_hint():
+        return "cpu"
+    primary = primary_index()
+    if primary is None:
+        return "cpu"
+    supported = [g for g in list_gpus() if g["supported"]]
+    if len(supported) <= 1:
+        return f"cuda:{primary}"
+    need = ENGINE_VRAM_MB.get(engine, 3500) * (1024 * 1024)
+    by_index = {g["index"]: g for g in supported}
+    if by_index[primary]["free_mb"] * (1024 * 1024) >= need:
+        return f"cuda:{primary}"
+    for gpu in supported:
+        if gpu["index"] != primary and gpu["free_mb"] * (1024 * 1024) >= need:
+            print(f"[gpu-policy] {engine}: principal cuda:{primary} sem VRAM livre "
+                  f"({by_index[primary]['free_mb']} MB); usando apoio cuda:{gpu['index']}")
+            return f"cuda:{gpu['index']}"
+    print(f"[gpu-policy] {engine}: nenhuma GPU com VRAM livre para a estimativa "
+          f"({ENGINE_VRAM_MB.get(engine, 3500)} MB); carregando na principal cuda:{primary}")
+    return f"cuda:{primary}"
+
+
+def resolve_device() -> str:
+    """Device padrão (GPU principal). Mantido por compatibilidade — os
+    loaders usam pick_device(), que também decide o overflow de VRAM."""
+    if _cpu_hint():
+        return "cpu"
+    primary = primary_index()
+    return "cpu" if primary is None else f"cuda:{primary}"
+
+
+def load_chatterbox(device: str):
+    # Multilingual V3 (t3_mtl23ls_v3, 23 idiomas — inclui pt; mesmo tamanho
+    # 0.5B). Baixa do HF na primeira carga.
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+    return ChatterboxMultilingualTTS.from_pretrained(device=device, t3_model="v3")
+
+
+def load_chatterbox_vc(device: str):
+    # ChatterboxVC vive em chatterbox.vc (somente no build do GitHub; a
+    # versão 0.1.7 da PyPI não inclui)
+    from chatterbox.vc import ChatterboxVC
+
+    return ChatterboxVC.from_pretrained(device=device)
+
+
+# Qwen3-TTS (Apache 2.0): Base clona a voz a partir do clipe de referência;
+# VoiceDesign cria a voz a partir da descrição em texto (aba "Criar Voz").
+# Pesos baixam do HF na primeira carga. fp16 + attention padrão (sdpa):
+# flash-attn não tem build tranquilo no Windows.
+QWEN3_TTS_MODEL = os.environ.get("FISHDUB_QWEN3_TTS_MODEL", "Qwen/Qwen3-TTS-12Hz-0.6B-Base")
+QWEN3_DESIGN_MODEL = os.environ.get("FISHDUB_QWEN3_DESIGN_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign")
+
+QWEN_LANGUAGES = {
+    "pt": "Portuguese", "pt-br": "Portuguese", "pt-pt": "Portuguese",
+    "en": "English", "es": "Spanish", "ja": "Japanese", "zh": "Chinese",
+    "ko": "Korean", "de": "German", "fr": "French", "ru": "Russian",
+    "it": "Italian",
+}
+
+
+def _bf16_on(index: int) -> bool:
+    # bf16 tem a faixa dinâmica do fp32 e hardware desde Ampere (sm_80).
+    # Checado POR GPU: is_bf16_supported() olha só o device corrente, o que
+    # erraria numa máquina híbrida (ex.: Ampere + Blackwell).
+    try:
+        import torch
+        major, _minor = torch.cuda.get_device_capability(index)
+        return major >= 8
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _load_qwen3(model_id: str, device: str):
+    import torch
+    from qwen_tts import Qwen3TTSModel
+
+    kwargs = {}
+    if device.startswith("cuda"):
+        # fp16 ESTOURA os logits (NaN → device-side assert no argmax da
+        # geração, TensorCompare.cu). bf16 tem a faixa do fp32 (Ampere+);
+        # sem suporte a bf16 cai no fp32 — o 0.6B cabe tranquilo.
+        index = int(device.split(":", 1)[1]) if ":" in device else torch.cuda.current_device()
+        override = os.environ.get("FISHDUB_QWEN3_DTYPE", "").strip().lower()
+        if override in ("float16", "fp16", "bfloat16", "bf16", "float32", "fp32"):
+            dtype = {"float16": torch.float16, "fp16": torch.float16,
+                     "bfloat16": torch.bfloat16, "bf16": torch.bfloat16,
+                     "float32": torch.float32, "fp32": torch.float32}[override]
+        elif _bf16_on(index):
+            dtype = torch.bfloat16
+        else:
+            dtype = torch.float32
+        kwargs = {"dtype": dtype}
+    return Qwen3TTSModel.from_pretrained(model_id, device_map=device, **kwargs)
+
+
+def load_qwen3_tts(device: str):
+    return _load_qwen3(QWEN3_TTS_MODEL, device)
+
+
+def load_qwen3_design(device: str):
+    return _load_qwen3(QWEN3_DESIGN_MODEL, device)
+
+
+LOADERS = {
+    "chatterbox": load_chatterbox,
+    "chatterbox_vc": load_chatterbox_vc,
+    "qwen3": load_qwen3_tts,
+    "qwen3_design": load_qwen3_design,
+}
+
+
+def loader_for(engine: str):
+    """Envolve o loader: decide a GPU na hora da carga (policy relida a cada
+    load) e registra o device no registry para /models/status."""
+    base = LOADERS[engine]
+
+    def load():
+        device = pick_device(engine)
+        model = base(device)
+        registry.set_device(engine, device)
+        return model
+
+    return load
+
+
+def _cuda_context_corrupted(exc: BaseException) -> bool:
+    """Device-side assert envenena o contexto CUDA do processo INTEIRO:
+    nenhuma operação posterior volta a funcionar (nem unload/empty_cache).
+    Só um processo novo limpa o estado."""
+    return "device-side assert" in str(exc)
+
+
+def _schedule_runner_restart():
+    """Encerra o runner para o início automático (LocalServerSupervisor do
+    PHP) subir um processo limpo. Apaga o marcador de boot ANTES de sair:
+    com o marker fresco o debounce de 10 min do supervisor ignoraria o novo
+    spawn e o serviço ficaria fora do ar até o marker expirar."""
+    from pathlib import Path
+
+    try:
+        marker = Path(__file__).resolve().parents[3] / "storage" / "app" / "local-engines" / "runner.boot"
+        marker.unlink(missing_ok=True)
+    except Exception:  # noqa: BLE001
+        pass
+    # 1 s de folga para a resposta 500 desta requisição ser entregue
+    threading.Timer(1.0, os._exit, (1,)).start()
+
+
+class LoadRequest(BaseModel):
+    engine: str
+    role: str = "tts"
+
+
+class UnloadRequest(BaseModel):
+    engine: str
+    role: str
+
+
+class TtsRequest(BaseModel):
+    engine: str = "chatterbox"
+    text: str
+    language: str = "pt"
+    reference_path: str
+    out_path: str
+    # Qwen3 (clonagem): transcrição do clipe de referência. Com ref_text o
+    # modelo usa ICL (melhor fidelidade); sem ela cai no x_vector_only_mode
+    # (clona só o timbre pelo embedding do falante)
+    ref_text: str | None = None
+    exaggeration: float | None = None
+    cfg_weight: float | None = None
+
+
+class StsRequest(BaseModel):
+    engine: str = "chatterbox_vc"
+    audio_path: str
+    reference_path: str
+    out_path: str
+
+
+@app.get("/healthz")
+def healthz():
+    return {
+        "ok": True,
+        "device": resolve_device(),
+        "gpus": list_gpus(),
+        "primary_gpu": primary_index(),
+        "profile": os.environ.get("FISHDUB_ENV_PROFILE"),
+    }
+
+
+@app.get("/models/status")
+def models_status():
+    return registry.status()
+
+
+@app.post("/models/load", status_code=202)
+def models_load(request: LoadRequest):
+    if request.engine not in LOADERS:
+        raise HTTPException(status_code=404, detail=f"engine desconhecida: {request.engine}")
+
+    def run():
+        try:
+            with LOAD_LOCK:
+                registry.acquire(request.engine, request.role, loader_for(request.engine))
+        except Exception as exc:  # noqa: BLE001
+            if _cuda_context_corrupted(exc):
+                _schedule_runner_restart()
+            # o erro fica no status da engine (entry.error)
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"status": "loading", "engine": request.engine, "role": request.role}
+
+
+@app.post("/models/unload")
+def models_unload(request: UnloadRequest):
+    if request.engine not in LOADERS:
+        raise HTTPException(status_code=404, detail=f"engine desconhecida: {request.engine}")
+
+    result = registry.release(request.engine, request.role)
+    if not result["roles"]:
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:  # noqa: BLE001
+            pass
+    return result
+
+
+@app.post("/tts")
+def tts(request: TtsRequest):
+    if request.engine not in LOADERS:
+        raise HTTPException(status_code=404, detail=f"engine desconhecida: {request.engine}")
+
+    entry = registry.status().get(request.engine, {})
+    if entry.get("status") == "error":
+        error = entry.get("error") or "modelo em estado de erro"
+        if _cuda_context_corrupted(RuntimeError(error)):
+            _schedule_runner_restart()
+        raise HTTPException(status_code=500, detail=error)
+
+    try:
+        with LOAD_LOCK:
+            model = registry.acquire(request.engine, "tts", loader_for(request.engine))
+
+        if request.engine == "qwen3":
+            # Qwen3 Base: clonagem a partir do clipe de referência da voz.
+            # Retorna (wavs, sr) — wav como numpy; salva via soundfile.
+            import soundfile as sf
+
+            language = QWEN_LANGUAGES.get((request.language or "auto").lower(), "Auto")
+            ref_text = (request.ref_text or "").strip() or None
+            wavs, sample_rate = model.generate_voice_clone(
+                text=request.text,
+                language=language,
+                ref_audio=request.reference_path,
+                ref_text=ref_text,
+                # Sem transcrição da referência não existe ICL: clona apenas
+                # pelo embedding do falante (x_vector_only_mode)
+                x_vector_only_mode=ref_text is None,
+            )
+            wav = wavs[0]
+            os.makedirs(os.path.dirname(request.out_path) or ".", exist_ok=True)
+            sf.write(request.out_path, wav, sample_rate)
+
+            duration = round(len(wav) / int(sample_rate), 3)
+            return {"out_path": request.out_path, "sample_rate": int(sample_rate), "duration": duration}
+
+        kwargs = {}
+        if request.exaggeration is not None:
+            kwargs["exaggeration"] = request.exaggeration
+        if request.cfg_weight is not None:
+            kwargs["cfg_weight"] = request.cfg_weight
+
+        wav = model.generate(
+            request.text,
+            language_id=(request.language or "pt").lower(),
+            audio_prompt_path=request.reference_path,
+            **kwargs,
+        )
+
+        import torchaudio
+
+        sample_rate = int(getattr(model, "sr", 24000))
+        tensor = wav.unsqueeze(0) if wav.dim() == 1 else wav
+        os.makedirs(os.path.dirname(request.out_path) or ".", exist_ok=True)
+        torchaudio.save(request.out_path, tensor, sample_rate)
+
+        duration = round(wav.shape[-1] / sample_rate, 3)
+        return {"out_path": request.out_path, "sample_rate": sample_rate, "duration": duration}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        if _cuda_context_corrupted(exc):
+            _schedule_runner_restart()
+        raise HTTPException(status_code=500, detail=str(exc)[:500]) from exc
+
+
+class VoiceDesignRequest(BaseModel):
+    text: str
+    instruct: str
+    language: str = "Auto"
+    out_path: str
+
+
+@app.post("/voice-design")
+def voice_design(request: VoiceDesignRequest):
+    """Voice design (Qwen3-TTS VoiceDesign): descrição da voz em texto → wav.
+
+    Carga sob demanda e liberação LOGO APÓS gerar: o modelo é grande (1.7B)
+    e só serve esta tela — não pode ficar residente na VRAM.
+    """
+    acquired = False
+    try:
+        with LOAD_LOCK:
+            model = registry.acquire("qwen3_design", "tts", loader_for("qwen3_design"))
+        acquired = True
+
+        import soundfile as sf
+
+        language = QWEN_LANGUAGES.get((request.language or "auto").lower(), "Auto")
+        wavs, sample_rate = model.generate_voice_design(
+            text=request.text,
+            language=language,
+            instruct=request.instruct,
+        )
+
+        os.makedirs(os.path.dirname(request.out_path) or ".", exist_ok=True)
+        sf.write(request.out_path, wavs[0], sample_rate)
+
+        duration = round(len(wavs[0]) / int(sample_rate), 3)
+        return {"out_path": request.out_path, "sample_rate": int(sample_rate), "duration": duration}
+    except Exception as exc:  # noqa: BLE001
+        if _cuda_context_corrupted(exc):
+            _schedule_runner_restart()
+        raise HTTPException(status_code=500, detail=str(exc)[:500]) from exc
+    finally:
+        if acquired:
+            try:
+                registry.release("qwen3_design", "tts")
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+@app.post("/sts")
+def sts(request: StsRequest):
+    """Converte o timbre do áudio para a voz de referência (ChatterboxVC)."""
+    if request.engine not in LOADERS:
+        raise HTTPException(status_code=404, detail=f"engine desconhecida: {request.engine}")
+
+    entry = registry.status().get(request.engine, {})
+    if entry.get("status") == "error":
+        error = entry.get("error") or "modelo em estado de erro"
+        if _cuda_context_corrupted(RuntimeError(error)):
+            _schedule_runner_restart()
+        raise HTTPException(status_code=500, detail=error)
+
+    try:
+        with LOAD_LOCK:
+            model = registry.acquire(request.engine, "sts", loader_for(request.engine))
+
+        import torchaudio
+
+        wav = model.generate(audio=request.audio_path, target_voice_path=request.reference_path)
+
+        sample_rate = int(getattr(model, "sr", 24000))
+        tensor = wav.unsqueeze(0) if wav.dim() == 1 else wav
+        os.makedirs(os.path.dirname(request.out_path) or ".", exist_ok=True)
+        torchaudio.save(request.out_path, tensor, sample_rate)
+
+        duration = round(wav.shape[-1] / sample_rate, 3)
+        return {"out_path": request.out_path, "sample_rate": sample_rate, "duration": duration}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        if _cuda_context_corrupted(exc):
+            _schedule_runner_restart()
+        raise HTTPException(status_code=500, detail=str(exc)[:500]) from exc
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=os.environ.get("FISHDUB_RUNNER_HOST", "127.0.0.1"),
+        port=int(os.environ.get("FISHDUB_RUNNER_PORT", "8765")),
+    )

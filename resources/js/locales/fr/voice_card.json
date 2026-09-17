@@ -1,0 +1,9 @@
+{
+    "delete_confirm": "Supprimer la voix \"{{name}}\" ? Cette action est irréversible.",
+    "server_error": "Échec de communication avec le serveur.",
+    "download_sample": "Télécharger l'audio d'exemple",
+    "generate_reference": "Générer une voix de référence",
+    "enable_fish": "Activer sur Fish Audio",
+    "enable_fish_done": "Voix activée sur Fish Audio !",
+    "delete_confirm_button": "Supprimer"
+}

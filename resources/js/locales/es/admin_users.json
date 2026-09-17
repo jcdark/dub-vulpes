@@ -1,0 +1,20 @@
+{
+    "title": "Gestionar usuarios",
+    "count": "{{count}} usuario(s) registrado(s)",
+    "empty": "No hay usuarios registrados.",
+    "create": "Registrar usuario",
+    "create_title": "Registrar usuario",
+    "edit": "Editar",
+    "edit_title": "Editar usuario",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "col_name": "Nombre",
+    "col_email": "Correo electrónico",
+    "col_profile": "Perfil",
+    "col_created": "Creado el",
+    "password": "Contraseña",
+    "password_optional": "Contraseña (deja vacío para mantener)",
+    "unverified": "Correo no verificado",
+    "status_user_created": "Usuario registrado.",
+    "status_user_updated": "Usuario actualizado."
+}

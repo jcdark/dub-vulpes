@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Multivox — conceito A: barras de voz em silhueta de "M" -->
+  <defs>
+    <linearGradient id="mvx" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#0B1220"/>
+  <g fill="url(#mvx)">
+    <rect x="12" y="30" width="6" height="16" rx="3"/>
+    <rect x="21" y="20" width="6" height="26" rx="3"/>
+    <rect x="29" y="14" width="6" height="32" rx="3"/>
+    <rect x="37" y="20" width="6" height="26" rx="3"/>
+    <rect x="46" y="30" width="6" height="16" rx="3"/>
+  </g>
+</svg>

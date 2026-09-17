@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Conceitos de marca — sucessor do FishDub</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: #070D1A; color: #E2E8F0; min-height: 100vh; padding: 48px 40px;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  h1 { font-size: 22px; font-weight: 600; }
+  h1 span { color: #38BDF8; }
+  p.sub { color: #64748B; font-size: 13px; margin: 6px 0 36px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: #38BDF8; margin: 34px 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 20px; }
+  .card {
+    background: #0F172A; border: 1px solid rgba(255,255,255,.07); border-radius: 18px;
+    padding: 26px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+    min-width: 220px;
+  }
+  .card .stage {
+    background: #070D1A; border-radius: 14px; width: 128px; height: 128px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card .stage svg { width: 84px; height: 84px; }
+  .card.wide .stage { width: 300px; height: 96px; }
+  .card.wide .stage svg { width: 260px; height: auto; }
+  .card b { font-size: 14px; }
+  .card small { color: #94A3B8; font-size: 12px; line-height: 1.5; text-align: center; max-width: 230px; }
+  .chip {
+    display: inline-block; background: rgba(56,189,248,.12); color: #7DD3FC;
+    border-radius: 999px; padding: 3px 10px; font-size: 11px; margin-top: 2px;
+  }
+  .chip.alt { background: rgba(52,211,153,.12); color: #6EE7B7; }
+</style>
+</head>
+<body>
+  <h1>Conceitos de marca — <span>fishDub 2.0</span></h1>
+  <p class="sub">Candidatos a substituir o nome FishDub. Paleta alinhada ao app atual (sky #38BDF8 → emerald #34D399 sobre #0B1220).</p>
+
+  <h2>Recomendado — Multivox</h2>
+  <div class="row">
+    <div class="card">
+      <div class="stage"><img src="multivox-icon-a.svg" alt=""></div>
+      <b>Multivox · A — barras de voz</b>
+      <small>Equalizador em silhueta de “M”: muitas vozes (muitos motores) formando a marca.</small>
+      <span class="chip">ícone do app</span>
+    </div>
+    <div class="card">
+      <div class="stage"><img src="multivox-icon-b.svg" alt=""></div>
+      <b>Multivox · B — M analógico-digital</b>
+      <small>Traço contínuo (voz original) vira segmentos (voz sintetizada): exatamente o que o STS faz.</small>
+      <span class="chip alt">variação</span>
+    </div>
+    <div class="card wide">
+      <div class="stage"><img src="multivox-lockup.svg" alt=""></div>
+      <b>Multivox · lockup</b>
+      <small>Ícone A + wordmark (tipografia final sugerida: Space Grotesk ou Inter SemiBold).</small>
+      <span class="chip">cabeçalho do app</span>
+    </div>
+  </div>
+
+  <h2>Alternativas de impacto</h2>
+  <div class="row">
+    <div class="card">
+      <div class="stage"><img src="dubvox-icon.svg" alt=""></div>
+      <b>Dubvox</b>
+      <small>Dublagem (camadas sobrepostas) + vox, a voz em latim. O mais direto: diz o que o sistema faz.</small>
+      <span class="chip alt">direto</span>
+    </div>
+    <div class="card">
+      <div class="stage"><img src="verbo-icon.svg" alt=""></div>
+      <b>Verbo</b>
+      <small>“No princípio era o Verbo.” O vocábulo que significa palavra-feita-voz — forte em pt-BR, herda a solenidade do Logos.</small>
+      <span class="chip alt">autoral</span>
+    </div>
+  </div>
+
+  <p class="sub" style="margin-top:34px">Descartados na pesquisa: Voxa (voxa.com e Voxa Books), Timbre (editor Xeus + timbrehq.com), Aedo (app AEDO no Brasil). Multivox só existe como o histórico TTS húngaro multilíngue de 1983 — uma homenagem involuntária.</p>
+</body>
+</html>

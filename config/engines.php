@@ -1,0 +1,115 @@
+<?php
+
+use App\Services\Sts\ChatterboxVcSts;
+use App\Services\Sts\SeedVcSts;
+use App\Services\Tts\ChatterboxProvider;
+use App\Services\Tts\ElevenLabsProvider;
+use App\Services\Tts\FishAudioProvider;
+use App\Services\Tts\FishSpeechV1LocalProvider;
+use App\Services\Tts\FishSpeechV2LocalProvider;
+use App\Services\Tts\OmnivoiceProvider;
+use App\Services\Tts\QwenTtsProvider;
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Registro de engines de voz (TTS/STS)
+    |--------------------------------------------------------------------------
+    | Cada engine declara o provider (contrato TtsProvider/StsProvider) e:
+    | - kind: 'cloud' (API em nuvem com chave por usuário) ou 'local'
+    | - runtime: como o modelo local entra em memória:
+    |     'ai_runner'  → Model Registry do sidecar ai-runner (porta 8765)
+    |     'seedvc'     → sidecar próprio do Seed-VC (porta 8766)
+    |     'omnivoice'  → sidecar próprio do OmniVoice (porta 8767)
+    |     null         → servidor dedicado sempre residente (Fish Speech:
+    |                    `php artisan fish:fishspeech`, HTTP próprio)
+    | O controller/editor decidem tudo pelo kind/runtime — nunca por id.
+    */
+
+    'defaults' => [
+        'tts' => env('FISHDUB_DEFAULT_TTS', 'fish'), // T4 muda o default para 'chatterbox'
+        'sts' => env('FISHDUB_DEFAULT_STS', 'chatterbox_vc'),
+    ],
+
+    'tts' => [
+        'fish' => [
+            'label' => 'Fish Audio',
+            'kind' => 'cloud',
+            'provider' => FishAudioProvider::class,
+        ],
+        'elevenlabs' => [
+            'label' => 'ElevenLabs',
+            'kind' => 'cloud',
+            'model' => env('ELEVENLABS_MODEL', 'eleven_multilingual_v2'),
+            'provider' => ElevenLabsProvider::class,
+        ],
+        'chatterbox' => [
+            // O sufixo "(local)"/"(nuvem)" é acrescentado pela UI a partir do
+            // kind — o label não deve repeti-lo
+            'label' => 'Chatterbox Multilingual V3',
+            'kind' => 'local',
+            'runtime' => 'ai_runner',
+            'provider' => ChatterboxProvider::class,
+        ],
+        'qwen3' => [
+            // Qwen3-TTS Base 0.6B (Apache 2.0): clonagem a partir do clipe de
+            // referência. O VoiceDesign 1.7B (aba Criar Voz) não é engine aqui —
+            // é carga sob demanda via /voice-design, sem residir na VRAM.
+            'label' => 'Qwen3-TTS',
+            'kind' => 'local',
+            'runtime' => 'ai_runner',
+            'provider' => QwenTtsProvider::class,
+        ],
+        'omnivoice' => [
+            // OmniVoice (k2-fsa, Apache 2.0): TTS zero-shot multilíngue
+            // (600+ idiomas) com clonagem pelo clipe de referência. Sidecar
+            // DEDICADO (porta 8767): o pacote exige transformers>=5.3,
+            // incompatível com o qwen-tts da venv do ai-runner. Não tem
+            // modo STS — a conversão de timbre segue chatterbox_vc/seed_vc.
+            'label' => 'OmniVoice',
+            'kind' => 'local',
+            'runtime' => 'omnivoice',
+            'provider' => OmnivoiceProvider::class,
+        ],
+        'fish_speech_v1' => [
+            // Pesos CC-BY-NC-SA (uso pessoal) — openaudio-s1-mini ~0,5B
+            'label' => 'Fish Speech V1 — S1-mini',
+            'kind' => 'local',
+            'runtime' => null,
+            'provider' => FishSpeechV1LocalProvider::class,
+        ],
+        'fish_speech_v2' => [
+            // s2-pro 4B: recomendação oficial ≥24 GB de VRAM
+            'label' => 'Fish Speech V2 — S2-Pro',
+            'kind' => 'local',
+            'runtime' => null,
+            'provider' => FishSpeechV2LocalProvider::class,
+        ],
+    ],
+
+    'sts' => [
+        'chatterbox_vc' => [
+            // Conversor de timbre (STS) do projeto Chatterbox — modelo próprio,
+            // distinto do TTS Multilingual V3 (que é somente síntese)
+            'label' => 'Chatterbox VC',
+            'kind' => 'local',
+            'runtime' => 'ai_runner',
+            'provider' => ChatterboxVcSts::class,
+        ],
+        'seed_vc' => [
+            'label' => 'Seed-VC V2',
+            'kind' => 'local',
+            'runtime' => 'seedvc',
+            'provider' => SeedVcSts::class,
+        ],
+    ],
+
+    // Fallback global (nível .env) quando o usuário não salvou a própria chave.
+    // Fish NÃO entra aqui (decisão do dono em 10/09/2026): a engine fish usa
+    // apenas a chave salva na aplicação — a FISH_API_KEY do .env é ignorada.
+    'globals' => [
+        'elevenlabs' => env('ELEVENLABS_API_KEY'),
+    ],
+
+];

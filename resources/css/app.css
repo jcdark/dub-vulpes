@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* animate-spin não é gerado pelo build atual do Tailwind; definido
+   manualmente para o Loader2 dos modais de espera */
+.animate-spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Barra de progresso das navegações Inertia: mais grossa que os 2px padrão */
+#nprogress .bar {
+    height: 5px !important;
+}
+
+#nprogress .peg {
+    box-shadow: 0 0 10px #38bdf8, 0 0 5px #38bdf8 !important;
+}

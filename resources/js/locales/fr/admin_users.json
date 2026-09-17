@@ -1,0 +1,20 @@
+{
+    "title": "Gérer les utilisateurs",
+    "count": "{{count}} utilisateur(s) enregistré(s)",
+    "empty": "Aucun utilisateur enregistré.",
+    "create": "Enregistrer un utilisateur",
+    "create_title": "Enregistrer un utilisateur",
+    "edit": "Modifier",
+    "edit_title": "Modifier l'utilisateur",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "col_name": "Nom",
+    "col_email": "E-mail",
+    "col_profile": "Profil",
+    "col_created": "Créé le",
+    "password": "Mot de passe",
+    "password_optional": "Mot de passe (laissez vide pour conserver)",
+    "unverified": "E-mail non vérifié",
+    "status_user_created": "Utilisateur enregistré.",
+    "status_user_updated": "Utilisateur mis à jour."
+}

@@ -1,0 +1,18 @@
+{
+    "title": "Audio History",
+    "versions_count_one": "{{count}} version in history",
+    "versions_count_other": "{{count}} versions in history",
+    "loading_history": "Loading history...",
+    "current": "Current",
+    "empty_history": "No audio in this clip's history yet.",
+    "pause_audio": "Pause audio",
+    "play_audio": "Play audio",
+    "unknown_speaker": "Unidentified speaker",
+    "created_at": "Created: {{date}}",
+    "selected": "Selected: {{name}}",
+    "speaker": "speaker",
+    "select_version": "Select a history version to use",
+    "cancel": "Cancel",
+    "applying": "Applying...",
+    "use": "Use"
+}

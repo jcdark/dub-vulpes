@@ -1,0 +1,9 @@
+{
+    "delete_confirm": "Delete the voice \"{{name}}\"? This action cannot be undone.",
+    "server_error": "Could not reach the server.",
+    "download_sample": "Download sample audio",
+    "generate_reference": "Generate reference voice",
+    "enable_fish": "Enable on Fish Audio",
+    "enable_fish_done": "Voice enabled on Fish Audio!",
+    "delete_confirm_button": "Delete"
+}

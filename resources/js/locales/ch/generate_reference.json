@@ -1,0 +1,16 @@
+{
+    "title": "生成参考语音",
+    "name_label": "标题",
+    "language_label": "语言（旗帜）",
+    "language_none": "无语言",
+    "audio_label": "参考音频",
+    "avatar_label": "头像/图片",
+    "avatar_current": "语音当前头像",
+    "avatar_change": "更改",
+    "submit": "创建参考语音",
+    "creating": "创建中...",
+    "created": "参考语音已创建。",
+    "cancel": "取消",
+    "error_name": "请输入语音标题。",
+    "error": "无法创建参考语音。"
+}

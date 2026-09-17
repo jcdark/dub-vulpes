@@ -1,0 +1,10 @@
+# Perfil NVIDIA CUDA — wheels do índice do PyTorch.
+# torch 2.6.0: versão para a qual o chatterbox-tts (build GitHub) resolve;
+# torchvision 0.21.0 é o par do torch 2.6 (mismatch quebra o import do
+# transformers). O setup_env.py troca o índice e os sufixos +cu124 pelo
+# wheel detectado (cu124/cu126) na hora de instalar.
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0+cu124
+torchaudio==2.6.0+cu124
+torchvision==0.21.0+cu124
+onnxruntime-gpu==1.29.0

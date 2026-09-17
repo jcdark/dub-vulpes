@@ -1,0 +1,12 @@
+{
+    "home": "Accueil",
+    "projects": "Projets",
+    "voices": "Voix",
+    "emotions": "Émotions",
+    "settings": "Paramètres",
+    "logout": "Se déconnecter",
+    "voice_descriptors": "Descriptions de Voix",
+    "tts": "TTS (Text to Speak)",
+    "admin_users": "Utilisateurs (admin)",
+    "close_app": "Fermer l'application"
+}

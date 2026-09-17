@@ -1,0 +1,18 @@
+{
+    "header": {
+        "drag_reorder": "拖动以重新排序轨道",
+        "drag_reorder_sts": "拖动以重新排序 · 右键点击：参考语音（STS）",
+        "speaker": "说话人：{{name}}（点击更换）",
+        "choose_speaker": "选择说话人",
+        "speaker_alt": "说话人",
+        "reference_voice": "参考语音：{{name}} — STS 音色（点击更换）",
+        "subtitle_track": "字幕轨道",
+        "rename_hint": "点击重命名轨道",
+        "mute": "静音",
+        "unmute": "取消静音",
+        "reference_disabled": "参考语音已停用（策略：仅 TTS）"
+    },
+    "volume": {
+        "title": "音量：{{value}}%"
+    }
+}

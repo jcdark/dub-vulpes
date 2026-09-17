@@ -1,0 +1,52 @@
+{
+    "welcome_title": "Bienvenue",
+    "welcome_text": "Gérez vos projets de doublage et vos voix clonées.",
+    "last_edition": "Dernière modification",
+    "chapter": "Chapitre : {{name}}",
+    "voices_used_one": "{{count}} voix utilisée",
+    "voices_used_other": "{{count}} voix utilisées",
+    "reference_voices": "Voix de référence",
+    "create_voice": "Créer une Voix",
+    "reference_voices_empty": "Aucune voix de référence pour l'instant. Créez la première dans l'éditeur d'un projet.",
+    "listen": "Écouter",
+    "stop": "Arrêter",
+    "engines": "Moteurs",
+    "loading": "chargement…",
+    "api": "API",
+    "api_not_configured": "API non configurée",
+    "load": "Charger",
+    "eject": "Éjecter",
+    "operation_failed": "Échec de l'opération.",
+    "cloud_connected": "Connecté",
+    "cloud_not_configured": "Pas de clé d'API",
+    "engine_status": {
+        "ready": "Chargé",
+        "loading": "Chargement…",
+        "down": "Inactif — démarre à la génération",
+        "error": "Erreur",
+        "idle": "Non chargé"
+    },
+    "hardware": {
+        "title": "Matériel",
+        "vram": "VRAM",
+        "ram": "RAM",
+        "cpu": "CPU",
+        "gpu_missing": "Aucun GPU NVIDIA détecté",
+        "primary_gpu": "Principale",
+        "support_gpu": "Soutien"
+    },
+    "hf_token": {
+        "title": "Jeton Hugging Face",
+        "description": "Pour télécharger les modèles des moteurs locaux (doublage par IA sur votre machine), Hugging Face exige votre propre jeton gratuit. Collez-le ci-dessous pour activer l'installation automatique des moteurs.",
+        "step_open": "Ouvrez la page des jetons Hugging Face :",
+        "step_create": "Créez un nouveau jeton de type Read (lecture) — c'est gratuit, il suffit d'un compte.",
+        "step_paste": "Copiez le jeton généré (commence par hf_) et collez-le dans le champ.",
+        "later": "Plus tard",
+        "save": "Enregistrer et installer les moteurs",
+        "saving": "Enregistrement...",
+        "invalid": "Jeton invalide : il doit commencer par hf_ et avoir la taille complète générée par Hugging Face.",
+        "saved": "Jeton enregistré. Démarrage de l'installation des moteurs locaux..."
+    },
+    "projects_empty": "Vous n'avez encore aucun projet. Créez le premier pour commencer à doubler.",
+    "projects_create": "Créer un projet"
+}

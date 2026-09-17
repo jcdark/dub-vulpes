@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 72" width="340" height="72">
+  <!-- Multivox — lockup horizontal (ícone A + wordmark) -->
+  <defs>
+    <linearGradient id="mvxl" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <rect x="10" y="4" width="64" height="64" rx="15" fill="#0B1220"/>
+    <g fill="url(#mvxl)">
+      <rect x="20" y="32" width="6" height="16" rx="3"/>
+      <rect x="29" y="22" width="6" height="26" rx="3"/>
+      <rect x="37" y="16" width="6" height="32" rx="3"/>
+      <rect x="45" y="22" width="6" height="26" rx="3"/>
+      <rect x="54" y="32" width="6" height="16" rx="3"/>
+    </g>
+    <text x="88" y="51" font-family="'Space Grotesk','Inter','Segoe UI',system-ui,sans-serif" font-size="37" font-weight="700" letter-spacing="0.5" fill="#F1F5F9">multi<tspan fill="url(#mvxl)">vox</tspan></text>
+  </g>
+</svg>

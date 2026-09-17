@@ -1,0 +1,18 @@
+{
+    "header": {
+        "drag_reorder": "Arrastra para reordenar la pista",
+        "drag_reorder_sts": "Arrastra para reordenar · clic derecho: voz de referencia (STS)",
+        "speaker": "Locutor: {{name}} (clic para cambiar)",
+        "choose_speaker": "Elegir locutor",
+        "speaker_alt": "Locutor",
+        "reference_voice": "Voz de referencia: {{name}} — timbre del STS (clic para cambiar)",
+        "subtitle_track": "Pista de subtítulo",
+        "rename_hint": "Clic para renombrar la pista",
+        "mute": "Silenciar",
+        "unmute": "Activar sonido",
+        "reference_disabled": "Voz de referencia inactiva (estrategia: Solo TTS)"
+    },
+    "volume": {
+        "title": "Volumen: {{value}}%"
+    }
+}

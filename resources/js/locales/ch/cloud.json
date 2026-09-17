@@ -1,0 +1,7 @@
+{
+    "linked": "Google Drive 关联成功 — 剧集文件夹已在您的 Drive 中创建。",
+    "unlinked": "项目已解除与 Google Drive 的关联。",
+    "link_error": "无法完成与 Google Drive 的关联，请重试。",
+    "link_denied": "未授予 Google Drive 权限。",
+    "not_configured": "此应用尚未配置 Google Drive — 请参阅 docs/GOOGLE_DRIVE_SETUP.md。"
+}

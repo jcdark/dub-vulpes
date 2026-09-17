@@ -1,0 +1,119 @@
+{
+    "page_title": "Editor - {{name}}",
+    "header": {
+        "back_to_projects": "Volver a los proyectos",
+        "prev_chapter": "Anterior: {{name}}",
+        "next_chapter": "Siguiente: {{name}}",
+        "list_chapters": "Listar capítulos",
+        "chapters": "Capítulos"
+    },
+    "autosave": {
+        "unsaved": "● cambios sin guardar",
+        "saved_at": "guardado a las {{time}}"
+    },
+    "transcribe": {
+        "button": "Transcribir",
+        "button_transcribing": "Transcribiendo...",
+        "tooltip": "Transcribir el audio original con WhisperX y crear clips de subtítulo",
+        "tooltip_no_audio": "Sube primero el video/audio del capítulo",
+        "toast": "Transcribiendo audio, espera..."
+    },
+    "transcription": {
+        "failed": "Fallo en la transcripción.",
+        "status_poll_failed": "Fallo al consultar el estado de la transcripción.",
+        "start_failed": "Fallo al iniciar la transcripción."
+    },
+    "transcription_ready": {
+        "title_one": "Transcripción lista: {{count}} segmento",
+        "title_other": "Transcripción lista: {{count}} segmentos",
+        "create_clips": "Crear clips",
+        "download_srt": "Descargar SRT"
+    },
+    "generate_audio": {
+        "failed": "Fallo al generar el audio.",
+        "status_poll_failed": "Fallo al consultar el estado de la generación — sigue ejecutándose en el servidor. Recarga la página en unos instantes para ver el resultado."
+    },
+    "convert_voice": {
+        "failed": "Fallo en la conversión de timbre.",
+        "status_poll_failed": "Fallo al consultar el estado de la conversión — sigue ejecutándose en el servidor. Recarga la página en unos instantes.",
+        "start_failed": "Fallo al convertir el timbre del clip."
+    },
+    "export_audio": {
+        "failed": "Fallo al generar el archivo de audio.",
+        "status_poll_failed": "Fallo al consultar el estado de la exportación.",
+        "start_failed": "Fallo al iniciar la exportación de audio."
+    },
+    "mixdown": {
+        "button": "Guardar Audio",
+        "button_mixing": "Mezclando...",
+        "tooltip": "Mezclar todas las pistas de audio en un único archivo (FLAC)",
+        "failed": "Fallo al mezclar el audio del capítulo.",
+        "status_poll_failed": "Fallo al consultar el estado de la mezcla.",
+        "start_failed": "Fallo al iniciar la mezcla."
+    },
+    "split_stems": {
+        "failed": "Fallo al separar el audio.",
+        "status_poll_failed": "Fallo al consultar el estado de la separación.",
+        "start_failed": "Fallo al iniciar la separación del audio."
+    },
+    "tracks": {
+        "new_audio_name": "Nueva Pista de Audio",
+        "new_subtitle_name": "Nuevo Subtítulo"
+    },
+    "remove_video": {
+        "confirm": "¿Quitar el video de este capítulo? Las pistas de audio y los subtítulos se mantendrán.",
+        "button": "Eliminar"
+    },
+    "undo_redo": {
+        "undo_tooltip": "Deshacer (Ctrl+Z)",
+        "redo_tooltip": "Rehacer (Ctrl+Shift+Z)"
+    },
+    "player": {
+        "no_video": "No hay video cargado en este capítulo.",
+        "uploading": "Subiendo...",
+        "upload_video": "Cargar Video"
+    },
+    "transport": {
+        "play_tooltip": "Reproducir (Espacio)",
+        "pause_tooltip": "Pausar (Espacio)",
+        "remove_video": "Quitar Video",
+        "remove_video_tooltip": "Quita el video del capítulo (mantiene audio y subtítulos)"
+    },
+    "gen_steps": {
+        "tts_label": "Generando audio con {{engine}}",
+        "sts_label": "Superponiendo voz con {{engine}}",
+        "loading_local": "Cargando modelo local, espera...",
+        "loading_cloud": "Generando en el servicio en la nube, espera..."
+    },
+    "wait_modal": {
+        "export_title": "Espera, generando el archivo...",
+        "export_text": "El audio se está renderizando en segundo plano. Esta pantalla se cierra sola y la descarga comienza automáticamente al terminar. Puedes cerrar el modal y seguir editando.",
+        "split_title": "Separando el audio...",
+        "split_text": "La separación de voz e instrumental se está procesando en segundo plano. Al terminar, se añadirán nuevas pistas al proyecto automáticamente.",
+        "convert_title": "Convirtiendo el timbre...",
+        "convert_text": "La conversión con STS se está procesando en segundo plano usando la voz de referencia de la pista. Al terminar, el audio del clip se reemplazará automáticamente."
+    },
+    "new_chapter": {
+        "title": "Añadir Nuevo Doblaje",
+        "name_label": "Nombre del capítulo",
+        "name_placeholder": "Ej: Episodio 9",
+        "cancel": "Cancelar",
+        "create": "Crear",
+        "creating": "Creando..."
+    },
+    "link_voice": {
+        "failed": "Fallo al vincular la voz."
+    },
+    "video_export": {
+        "button": "Guardar Video",
+        "button_exporting": "Convirtiendo...",
+        "tooltip": "Exportar el video con el audio de la línea de tiempo (codecs de Configuración → Multimedia)",
+        "failed": "Fallo al exportar el video del capítulo.",
+        "status_poll_failed": "Fallo al consultar el progreso de la conversión.",
+        "start_failed": "Fallo al iniciar la exportación de video.",
+        "progress_title": "Convirtiendo video...",
+        "progress_text": "La descarga comienza automáticamente al terminar — elige dónde guardar el archivo.",
+        "frames": "Fotogramas convertidos: {{frame}} de {{total}}",
+        "fps": "Velocidad de conversión: {{fps}} fotogramas por segundo"
+    }
+}

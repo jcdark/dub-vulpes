@@ -1,0 +1,5 @@
+# Perfil DirectML (GPU AMD/Intel no Windows): torch CPU + onnxruntime-directml.
+# onnxruntime-directml substitui o onnxruntime base (mesmo pacote, com DML).
+torch==2.8.0
+torchaudio==2.8.0
+onnxruntime-directml>=1.20

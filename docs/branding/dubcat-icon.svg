@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- DubCat — ícone: cabeça de gato formada por traço circular aberto no flanco
+       esquerdo, com orelhas integradas ao traço e barras de equalizador dentro
+       (a 8ª é a "faísca" ciano flutuante). Gradiente horizontal magenta→ciano. -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="80" y1="300" x2="445" y2="240">
+      <stop offset="0" stop-color="#FF3DC9"/>
+      <stop offset="0.3" stop-color="#B32CF2"/>
+      <stop offset="0.55" stop-color="#6A3EF8"/>
+      <stop offset="0.78" stop-color="#2F7CF6"/>
+      <stop offset="1" stop-color="#35CDF9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- contorno: começa abaixo da orelha esquerda (~132°), passa pelas duas
+       orelhas, desce pela direita e fecha por baixo até ~207° -->
+  <path fill="none" stroke="url(#g)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"
+        d="M 144 143
+           A 168 168 0 0 1 155 134
+           C 148 108 142 84 146 62
+           C 168 74 196 90 222 103
+           A 168 168 0 0 1 256 100
+           A 168 168 0 0 1 290 103
+           C 316 90 344 74 366 62
+           C 370 84 364 108 357 134
+           A 168 168 0 0 1 424 268
+           A 168 168 0 0 1 256 436
+           A 168 168 0 0 1 106 344"/>
+
+  <!-- barras do equalizador -->
+  <g stroke="url(#g)" stroke-width="24" stroke-linecap="round">
+    <path d="M 140 262 v 68"/>
+    <path d="M 174 210 v 148"/>
+    <path d="M 208 180 v 192"/>
+    <path d="M 242 214 v 132"/>
+    <path d="M 276 190 v 164"/>
+    <path d="M 310 174 v 192"/>
+    <path d="M 344 206 v 124"/>
+    <path d="M 370 174 v 52"/>
+    <path d="M 360 252 v 88"/>
+  </g>
+</svg>

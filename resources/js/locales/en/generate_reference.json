@@ -1,0 +1,16 @@
+{
+    "title": "Generate reference voice",
+    "name_label": "Title",
+    "language_label": "Language (flag)",
+    "language_none": "No language",
+    "audio_label": "Reference audio",
+    "avatar_label": "Avatar/image",
+    "avatar_current": "Current voice avatar",
+    "avatar_change": "Change",
+    "submit": "Create reference voice",
+    "creating": "Creating...",
+    "created": "Reference voice created.",
+    "cancel": "Cancel",
+    "error_name": "Enter the voice title.",
+    "error": "Could not create the reference voice."
+}

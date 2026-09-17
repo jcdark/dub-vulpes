@@ -1,0 +1,18 @@
+{
+    "header": {
+        "drag_reorder": "Glissez pour réordonner la piste",
+        "drag_reorder_sts": "Glissez pour réordonner · clic droit : voix de référence (STS)",
+        "speaker": "Narrateur : {{name}} (cliquez pour changer)",
+        "choose_speaker": "Choisir le narrateur",
+        "speaker_alt": "Narrateur",
+        "reference_voice": "Voix de référence : {{name}} — timbre du STS (cliquez pour changer)",
+        "subtitle_track": "Piste de sous-titres",
+        "rename_hint": "Cliquez pour renommer la piste",
+        "mute": "Muet",
+        "unmute": "Réactiver le son",
+        "reference_disabled": "Voix de référence inactive (stratégie : TTS uniquement)"
+    },
+    "volume": {
+        "title": "Volume : {{value}}%"
+    }
+}

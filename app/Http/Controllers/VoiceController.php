@@ -1,0 +1,952 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Voice;
+use App\Services\AudioProbe;
+use App\Services\ElevenLabs\ElevenLabsClient;
+use App\Services\Engines\EngineCredentials;
+use App\Services\FishAudioApi;
+use App\Services\LocalModelManager;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+class VoiceController extends Controller
+{
+    public function index(Request $request)
+    {
+        // Sem credencial Fish vinculada, o catálogo do Fish Audio não é
+        // consultado nem exibido — a página mostra só as vozes locais.
+        $fishAudioConfigured = app(EngineCredentials::class)
+            ->resolve($request->user(), 'fish') !== null;
+
+        if (! $fishAudioConfigured) {
+            return Inertia::render('Voices/Index', [
+                'result' => ['items' => [], 'total' => 0, 'has_more' => false],
+                'filters' => $request->only(['search', 'sort_by', 'language', 'page_number']),
+                'error' => null,
+                'localVoices' => $this->localVoices($request),
+                'localEngines' => $this->localEngines(),
+                'fishAudioConfigured' => false,
+            ]);
+        }
+
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'sort_by' => ['nullable', 'string', 'in:score,created_at,like_count,task_count'],
+            'language' => ['nullable', 'string', 'max:50'],
+            'page_number' => ['nullable', 'integer', 'min:1'],
+            'self' => ['nullable', 'boolean'],
+        ]);
+
+        $params = [
+            'page_size' => 50,
+            'page_number' => (int) ($validated['page_number'] ?? 1),
+            'sort_by' => $validated['sort_by'] ?? 'score',
+        ];
+        if (! empty($validated['search'])) {
+            $params['title'] = $validated['search'];
+        }
+        if (! empty($validated['language'])) {
+            $params['language'] = $validated['language'];
+        }
+        if (! empty($validated['self'])) {
+            $params['self'] = true;
+        }
+
+        try {
+            // O catálogo é a chamada mais lenta da página (API do Fish ~3s):
+            // cache curto por combinação de filtros para a navegação ser ágil
+            $result = Cache::remember(
+                'fishdub.voices.catalog.'.md5((string) json_encode($params)),
+                now()->addMinutes(5),
+                fn () => FishAudioApi::make()->listModels($params),
+            );
+            $error = null;
+        } catch (\Throwable $e) {
+            $result = ['items' => [], 'total' => 0, 'has_more' => false];
+            $error = $e->getMessage();
+        }
+
+        return Inertia::render('Voices/Index', [
+            'result' => $result,
+            'filters' => $request->only(['search', 'sort_by', 'language', 'page_number']),
+            'error' => $error,
+            'localVoices' => $this->localVoices($request),
+            'localEngines' => $this->localEngines(),
+            'fishAudioConfigured' => true,
+        ]);
+    }
+
+    /** Engines TTS locais (config/engines.php) para o select da voz local. */
+    protected function localEngines(): array
+    {
+        return collect(config('engines.tts', []))
+            ->filter(fn ($config) => ($config['kind'] ?? null) === 'local')
+            ->map(fn ($config, $id) => ['id' => $id, 'label' => $config['label']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Motores disponíveis para o "Criar Voz" (voice design). As nuvens só
+     * entram no seletor com a chave configurada (própria ou global); Qwen3 e
+     * OmniVoice são locais e entram sempre.
+     */
+    public function designEngines(Request $request)
+    {
+        $credentials = app(EngineCredentials::class);
+
+        return response()->json([
+            'fish' => $credentials->resolve($request->user(), 'fish') !== null,
+            'elevenlabs' => $credentials->resolve($request->user(), 'elevenlabs') !== null,
+            'qwen3' => true,
+            'omnivoice' => true,
+        ]);
+    }
+
+    /** Vozes já importadas do ElevenLabs (para a aba do modal de referência). */
+    public function elevenlabsVoices(Request $request)
+    {
+        $voices = Voice::where('user_id', $request->user()->id)
+            ->whereHas('bindings', fn ($query) => $query->where('provider', 'elevenlabs'))
+            ->with('bindings')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Voice $voice) {
+                $binding = $voice->binding('elevenlabs');
+                $metadata = is_array($binding?->metadata) ? $binding->metadata : [];
+
+                return [
+                    'id' => $voice->id,
+                    'name' => $voice->name,
+                    'category' => $metadata['category'] ?? null,
+                    'preview_url' => $metadata['preview_url'] ?? null,
+                ];
+            })
+            ->values();
+
+        return response()->json(['voices' => $voices]);
+    }
+
+    /**
+     * Vozes canônicas do usuário (tabela voices) com capabilities.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function localVoices(Request $request): array
+    {
+        return Voice::where('user_id', $request->user()->id)
+            ->with('bindings')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Voice $voice) => [
+                'id' => $voice->id,
+                'name' => $voice->name,
+                'description' => $voice->description,
+                'avatar_url' => $voice->avatar_url,
+                'reference_audio_path' => $voice->reference_audio_path,
+                'fish_audio_voice_id' => $voice->fish_audio_voice_id,
+                'example_text' => $voice->example_text,
+                'local_engine' => $voice->local_engine,
+                'language' => $voice->language,
+                'tags' => $voice->tags ?? [],
+                'created_at' => $voice->created_at?->toISOString(),
+                'updated_at' => $voice->updated_at?->toISOString(),
+                // Prévia do ElevenLabs (binding) funciona como amostra do card
+                'preview_url' => $this->elevenlabsPreviewUrl($voice),
+                'capabilities' => $voice->capabilities,
+                // Motores em que a voz pode gerar áudio (badges e filtro da
+                // página Vozes): nuvem pelo binding, locais pelo clipe
+                'engines' => $this->enginesOfVoice($voice),
+            ])
+            ->all();
+    }
+
+    /** URL de prévia do binding ElevenLabs da voz (se houver). */
+    protected function elevenlabsPreviewUrl(Voice $voice): ?string
+    {
+        $metadata = $voice->binding('elevenlabs')?->metadata;
+
+        return is_array($metadata) && is_string($metadata['preview_url'] ?? null)
+            ? $metadata['preview_url']
+            : null;
+    }
+
+    /**
+     * Ids de engines em que a voz consegue gerar áudio: fish/elevenlabs pelo
+     * binding pronto; chatterbox/qwen3 exigem o clipe de referência; Fish
+     * Speech v1/v2 exigem clipe + texto de exemplo.
+     *
+     * @return array<int, string>
+     */
+    protected function enginesOfVoice(Voice $voice): array
+    {
+        $engines = [];
+
+        if ($voice->fish_audio_voice_id !== null
+            || (string) ($voice->binding('fish')?->provider_voice_id ?? '') !== ''
+        ) {
+            $engines[] = 'fish';
+        }
+
+        if ((string) ($voice->binding('elevenlabs')?->provider_voice_id ?? '') !== '') {
+            $engines[] = 'elevenlabs';
+        }
+
+        if ($voice->reference_audio_path !== null) {
+            $engines[] = 'chatterbox';
+            $engines[] = 'qwen3';
+            $engines[] = 'omnivoice';
+
+            if ($voice->example_text !== null) {
+                $engines[] = 'fish_speech_v1';
+                $engines[] = 'fish_speech_v2';
+            }
+        }
+
+        return $engines;
+    }
+
+    public function myVoices(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'page_number' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $params = [
+            'page_size' => 50,
+            'page_number' => (int) ($validated['page_number'] ?? 1),
+            'self' => true,
+        ];
+        if (! empty($validated['search'])) {
+            $params['title'] = $validated['search'];
+        }
+
+        try {
+            $result = FishAudioApi::make()->listModels($params);
+            $error = null;
+        } catch (\Throwable $e) {
+            $result = ['items' => [], 'total' => 0, 'has_more' => false];
+            $error = $e->getMessage();
+        }
+
+        return Inertia::render('Voices/Index', [
+            'result' => $result,
+            'filters' => $request->only(['search', 'page_number']),
+            'onlyMine' => true,
+            'error' => $error,
+            'localVoices' => $this->localVoices($request),
+            'localEngines' => $this->localEngines(),
+        ]);
+    }
+
+    /**
+     * Cria uma voz local canônica: upload do clipe de referência (5–60 s)
+     * + texto de exemplo. Funciona com engines locais (T4/T5) e pode ser
+     * habilitada no Fish Audio com 1 clique (enableFish).
+     */
+    public function storeLocal(Request $request)
+    {
+        $localEngines = collect(config('engines.tts', []))
+            ->filter(fn ($config) => ($config['kind'] ?? null) === 'local')
+            ->keys()
+            ->all();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'reference_audio' => ['required', 'file', 'mimes:mp3,wav,flac,ogg,m4a', 'max:30720'],
+            'example_text' => ['nullable', 'string', 'max:1000'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'local_engine' => ['nullable', 'string', Rule::in($localEngines)],
+            // Mesmos campos do modelo Fish Audio: idioma (bandeira PT-BR/PT-PT
+            // etc.), tags e capa/avatar
+            'language' => ['nullable', 'string', 'max:10'],
+            'tags' => ['nullable', 'array', 'max:20'],
+            'tags.*' => ['string', 'max:50'],
+            'avatar' => ['nullable', 'image', 'max:5120'],
+        ]);
+
+        $file = $request->file('reference_audio');
+
+        $duration = app(AudioProbe::class)->duration($file->getRealPath());
+        if ($duration < 5 || $duration > 60) {
+            return back()->withErrors(['reference_audio' => 'Envie um clipe limpo de 10 a 30 segundos (mínimo 5, máximo 60).']);
+        }
+
+        $voice = Voice::create([
+            'user_id' => $request->user()->id,
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'example_text' => $validated['example_text'] ?? null,
+            'local_engine' => $validated['local_engine'] ?? null,
+            'language' => $validated['language'] ?? null,
+            'tags' => $validated['tags'] ?? null,
+        ]);
+
+        $extension = strtolower($file->getClientOriginalExtension() ?: 'wav');
+        $filename = 'reference-'.uniqid().'.'.$extension;
+        $path = $file->storeAs("voices/{$voice->id}", $filename, 'public');
+
+        $voice->update(['reference_audio_path' => $path]);
+
+        if ($avatar = $request->file('avatar')) {
+            $voice->update([
+                'avatar' => $avatar->storeAs(
+                    "voices/{$voice->id}",
+                    'avatar-'.uniqid().'.'.strtolower($avatar->getClientOriginalExtension() ?: 'png'),
+                    'public',
+                ),
+            ]);
+        }
+
+        return back()->with('status', 'Voz local "'.$voice->name.'" criada.');
+    }
+
+    /**
+     * Edita uma voz canônica local (tabela voices): nome, descrição, idioma
+     * (bandeira), texto de exemplo e avatar — sem tocar nas APIs de nuvem.
+     */
+    public function updateLocal(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'example_text' => ['nullable', 'string', 'max:1000'],
+            'language' => ['nullable', 'string', 'max:10'],
+            'avatar' => ['nullable', 'image', 'max:5120'],
+        ]);
+
+        $voice->update([
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'example_text' => $validated['example_text'] ?? null,
+            'language' => $validated['language'] ?? null,
+        ]);
+
+        if ($avatar = $request->file('avatar')) {
+            if ($voice->avatar && ! str_starts_with($voice->avatar, 'http')) {
+                Storage::disk('public')->delete($voice->avatar);
+            }
+            $voice->update([
+                'avatar' => $avatar->storeAs(
+                    "voices/{$voice->id}",
+                    'avatar-'.uniqid().'.'.strtolower($avatar->getClientOriginalExtension() ?: 'png'),
+                    'public',
+                ),
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz atualizada com sucesso!',
+            'voice' => [
+                'id' => $voice->id,
+                'name' => $voice->name,
+                'language' => $voice->language,
+            ],
+        ]);
+    }
+
+    /**
+     * Exclui uma voz canônica local: remove bindings, arquivos (referência e
+     * avatar) e a própria voz. Clips vinculados ficam com voice_id nulo (FK).
+     * Se a voz também existe no Fish Audio, o espelho na nuvem é mantido.
+     */
+    public function destroyLocal(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+
+        $voice->bindings()->delete();
+
+        if ($voice->reference_audio_path) {
+            Storage::disk('public')->delete($voice->reference_audio_path);
+        }
+        if ($voice->avatar && ! str_starts_with($voice->avatar, 'http')) {
+            Storage::disk('public')->delete($voice->avatar);
+        }
+        Storage::disk('public')->deleteDirectory("voices/{$voice->id}");
+
+        $voice->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz excluída com sucesso!',
+        ]);
+    }
+
+    /**
+     * Habilita uma voz canônica no Fish Audio: envia o clipe de referência
+     * local para a nuvem (mesmo multipart do clonar) e guarda o id no
+     * binding fish + coluna legada (compatível com o fluxo atual).
+     */
+    public function enableFish(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+        abort_unless($voice->reference_audio_path, 422, 'A voz precisa de um clipe de referência local.');
+
+        $reference = Storage::disk('public')->path($voice->reference_audio_path);
+        abort_unless(is_file($reference), 422, 'Arquivo de referência não encontrado.');
+
+        $fields = [
+            'title' => $voice->name,
+            'description' => $voice->description,
+            'visibility' => 'private',
+            'texts' => array_values(array_filter([$voice->example_text])),
+            'enhance_audio_quality' => true,
+            'generate_sample' => false,
+        ];
+
+        try {
+            $model = app(FishAudioApi::class)->createModel($fields, [
+                [
+                    'name' => basename($reference),
+                    'path' => $reference,
+                    'mime' => (mime_content_type($reference) ?: 'audio/mpeg'),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            $voice->bindings()->updateOrCreate(
+                ['provider' => 'fish'],
+                ['status' => 'error', 'metadata' => ['message' => mb_substr($e->getMessage(), 0, 500)]],
+            );
+
+            return response()->json(['message' => 'Erro ao habilitar a voz no Fish Audio: '.$e->getMessage()], 502);
+        }
+
+        $fishId = (string) ($model['_id'] ?? $model['id'] ?? '');
+        if ($fishId === '') {
+            return response()->json(['message' => 'O Fish Audio não retornou o id da voz criada.'], 502);
+        }
+
+        $voice->bindings()->updateOrCreate(
+            ['provider' => 'fish'],
+            ['provider_voice_id' => $fishId, 'status' => 'ready', 'metadata' => null],
+        );
+        // Retroalimenta a coluna legada até a T4 consolidar a leitura por binding
+        $voice->update(['fish_audio_voice_id' => $fishId]);
+
+        return response()->json([
+            'success' => true,
+            'fish_voice_id' => $fishId,
+            'capabilities' => $voice->fresh()->capabilities,
+        ]);
+    }
+
+    public function downloadSample(Request $request)
+    {
+        $validated = $request->validate([
+            'url' => ['required', 'string', 'url'],
+        ]);
+
+        $url = $validated['url'];
+        if (! preg_match('#^https://([a-z0-9-]+\.)*fish\.audio/#i', $url)) {
+            abort(422, 'URL não permitida.');
+        }
+
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_SSL_VERIFYPEER => (bool) config('fish.verify_ssl', true),
+        ] + (config('fish.ca_bundle') ? [CURLOPT_CAINFO => config('fish.ca_bundle')] : []));
+        $audio = curl_exec($curl);
+        $err = curl_error($curl);
+        $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+
+        if ($audio === false || $status >= 400) {
+            abort(502, 'Não foi possível baixar o áudio.'.($err !== '' ? " ({$err})" : " (HTTP {$status})"));
+        }
+
+        $name = (string) $request->query('name', 'sample');
+        $name = preg_replace('/[^\w\s-]/u', '', $name) ?: 'sample';
+        $filename = trim($name).'.mp3';
+
+        return response($audio, 200, [
+            'Content-Type' => 'audio/mpeg',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'visibility' => ['required', 'string', 'in:public,unlist,private'],
+            // Motor em que a voz será gerada (engines TTS do sistema)
+            'engine' => ['nullable', 'string', Rule::in(array_keys(config('engines.tts', [])))],
+            'tags' => ['nullable', 'array', 'max:20'],
+            'tags.*' => ['string', 'max:50'],
+            'texts' => ['nullable', 'array', 'max:20'],
+            'texts.*' => ['string', 'max:5000'],
+            'enhance_audio_quality' => ['nullable', 'boolean'],
+            'generate_sample' => ['nullable', 'boolean'],
+            'voices' => ['required', 'array', 'min:1', 'max:20'],
+            'voices.*' => ['file', 'mimes:mp3,wav,m4a,ogg,flac,opus,webm', 'max:51200'],
+            'cover_image' => ['nullable', 'image', 'max:10240'],
+        ]);
+
+        $tmp = [];
+        $voices = [];
+        foreach ($request->file('voices', []) as $file) {
+            $path = $file->getRealPath();
+            $tmp[] = $path;
+            $voices[] = ['name' => $file->getClientOriginalName(), 'path' => $path, 'mime' => $file->getMimeType() ?: 'application/octet-stream'];
+        }
+
+        $cover = null;
+        if ($coverFile = $request->file('cover_image')) {
+            $tmp[] = $coverFile->getRealPath();
+            $cover = ['name' => $coverFile->getClientOriginalName(), 'path' => $coverFile->getRealPath(), 'mime' => $coverFile->getMimeType() ?: 'image/jpeg'];
+        }
+
+        if (($validated['visibility'] ?? '') === 'public' && ! $cover) {
+            return back()->withErrors(['cover_image' => 'A imagem de capa é obrigatória para vozes públicas.']);
+        }
+
+        try {
+            $model = FishAudioApi::make()->createModel(
+                [
+                    'title' => $validated['title'],
+                    'description' => $validated['description'] ?? null,
+                    'visibility' => $validated['visibility'],
+                    'tags' => $validated['tags'] ?? [],
+                    'texts' => $validated['texts'] ?? [],
+                    'enhance_audio_quality' => (bool) ($validated['enhance_audio_quality'] ?? true),
+                    'generate_sample' => (bool) ($validated['generate_sample'] ?? false),
+                ],
+                $voices,
+                $cover,
+            );
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Erro ao clonar voz: '.$e->getMessage(),
+                'errors' => ['api' => 'Erro ao clonar voz: '.$e->getMessage()],
+            ], 502);
+        }
+
+        $voice = $this->registerClonedVoice($request->user(), $validated, $model, $voices);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz "'.$validated['title'].'" criada com sucesso!',
+            'model' => $model,
+            'voice_id' => $voice?->id,
+        ]);
+    }
+
+    /**
+     * Registra a voz clonada nas vozes canônicas do usuário: binding fish
+     * pronto + clipe de referência local (primeiro áudio enviado) + motor
+     * escolhido no modal como engine de geração da voz (local_engine).
+     */
+    protected function registerClonedVoice($user, array $validated, array $model, array $uploadedVoices): ?Voice
+    {
+        $fishId = (string) ($model['_id'] ?? $model['id'] ?? '');
+        if ($fishId === '') {
+            return null;
+        }
+
+        $voice = Voice::updateOrCreate(
+            ['user_id' => $user->id, 'fish_audio_voice_id' => $fishId],
+            [
+                'name' => $validated['title'],
+                'description' => $validated['description'] ?? null,
+                // Mesmos campos do modelo Fish: idioma (veio da API) e tags
+                'language' => is_string($model['languages'][0] ?? null) ? $model['languages'][0] : null,
+                'tags' => $validated['tags'] ?? null,
+            ],
+        );
+
+        $voice->bindings()->updateOrCreate(
+            ['provider' => 'fish'],
+            ['provider_voice_id' => $fishId, 'status' => 'ready', 'metadata' => null],
+        );
+
+        // Primeiro áudio enviado vira o clipe de referência local da voz
+        // (é o que os motores locais usam para clonar o timbre)
+        if (! $voice->reference_audio_path && ($uploadedVoices[0]['path'] ?? null) !== null && is_file($uploadedVoices[0]['path'])) {
+            $extension = strtolower(pathinfo((string) $uploadedVoices[0]['name'], PATHINFO_EXTENSION)) ?: 'wav';
+            $filename = 'reference-'.uniqid().'.'.$extension;
+            $path = "voices/{$voice->id}/{$filename}";
+            if (Storage::disk('public')->put($path, file_get_contents($uploadedVoices[0]['path']))) {
+                $voice->update(['reference_audio_path' => $path]);
+            }
+        }
+
+        // Motor escolhido no modal: motores locais ficam como engine padrão
+        // de geração da voz (coluna local_engine)
+        $engine = (string) ($validated['engine'] ?? '');
+        if ($engine !== '' && (config("engines.tts.{$engine}.kind") === 'local')) {
+            $voice->update(['local_engine' => $engine]);
+        }
+
+        return $voice;
+    }
+
+    public function design(Request $request)
+    {
+        $validated = $request->validate([
+            // Motor do voice design: fish (padrão histórico), elevenlabs ou
+            // um local (qwen3 no ai-runner, omnivoice no sidecar próprio).
+            // Todos normalizam a resposta para candidates[].
+            'engine' => ['nullable', 'string', Rule::in(['fish', 'elevenlabs', 'qwen3', 'omnivoice'])],
+            'instruction' => ['required', 'string', 'min:1', 'max:2000'],
+            'reference_text' => ['nullable', 'string', 'max:150'],
+            'language' => ['nullable', 'string', 'max:10'], // aceita tags BCP-47 como pt-BR
+            'n' => ['nullable', 'integer', 'min:1', 'max:4'],
+            'speed' => ['nullable', 'numeric', 'gt:0', 'max:3'],
+        ]);
+
+        $engine = $validated['engine'] ?? 'fish';
+
+        // Chave ausente é erro de configuração do usuário (422 limpo), não
+        // falha da API — checa fora do try/catch que envelopa as chamadas
+        if ($engine === 'elevenlabs'
+            && app(EngineCredentials::class)->resolve(auth()->user(), 'elevenlabs') === null
+        ) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Conecte o ElevenLabs nas Configurações antes de criar vozes por ele.',
+            ], 422);
+        }
+
+        try {
+            $candidates = match ($engine) {
+                'fish' => $this->designWithFish($validated),
+                'elevenlabs' => $this->designWithElevenLabs($validated),
+                'qwen3', 'omnivoice' => $this->designWithLocalTts($validated, $engine),
+            };
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Erro ao criar voz: '.$e->getMessage(),
+                'errors' => ['api' => 'Erro ao criar voz: '.$e->getMessage()],
+            ], 502);
+        }
+
+        return response()->json([
+            'success' => true,
+            'engine' => $engine,
+            'candidates' => $candidates,
+        ]);
+    }
+
+    /** Fish Audio (voice-design-1 em nuvem): formato já é o canônico. */
+    private function designWithFish(array $validated): array
+    {
+        $result = FishAudioApi::make()->voiceDesign([
+            'instruction' => $validated['instruction'],
+            'reference_text' => $validated['reference_text'] ?? null,
+            'language' => $validated['language'] ?? null,
+            'n' => (int) ($validated['n'] ?? 2),
+            'speed' => (float) ($validated['speed'] ?? 1),
+            'num_step' => 32,
+            'guidance_scale' => 2,
+            'instruct_guidance_scale' => 0,
+        ]);
+
+        return array_values($result['candidates'] ?? []);
+    }
+
+    /** ElevenLabs (text-to-voice/design em nuvem): normaliza previews. */
+    private function designWithElevenLabs(array $validated): array
+    {
+        $key = app(EngineCredentials::class)->resolve(auth()->user(), 'elevenlabs');
+        if ($key === null) {
+            return [];
+        }
+
+        $previews = (new ElevenLabsClient($key))->designVoice(
+            $validated['instruction'],
+            ($validated['reference_text'] ?? null) !== null && $validated['reference_text'] !== ''
+                ? $validated['reference_text']
+                : 'Olá! Esta é uma prévia da voz que acabamos de criar para você.',
+        );
+
+        return collect($previews)->values()->map(fn (array $preview, int $index) => [
+            'id' => $preview['generated_voice_id'] !== '' ? $preview['generated_voice_id'] : 'preview-'.$index,
+            'index' => $index,
+            'audio_base64' => $preview['audio_base64'],
+            'sample_rate' => 44100,
+            'duration_ms' => (int) round(($preview['duration_secs'] ?? 0) * 1000),
+        ])->all();
+    }
+
+    /**
+     * Voice design local (descrição + texto da prévia → wav): Qwen3-TTS no
+     * ai-runner (8765, modelo dedicado com carga sob demanda e release de
+     * VRAM ao terminar) ou OmniVoice no sidecar próprio (8767, mesmo modelo
+     * residente do /tts). n candidatas = n gerações (variação de semente
+     * entre elas).
+     */
+    private function designWithLocalTts(array $validated, string $engine): array
+    {
+        $manager = $engine === 'omnivoice'
+            ? app(LocalModelManager::class, [
+                'baseUrl' => rtrim((string) config('fishdub.omnivoice_url'), '/'),
+            ])
+            : app(LocalModelManager::class);
+
+        $tempDir = storage_path("app/tmp/{$engine}-design-".uniqid('', true));
+        if (! mkdir($tempDir, 0777, true) && ! is_dir($tempDir)) {
+            throw new \RuntimeException('Falha ao criar diretório temporário.');
+        }
+
+        try {
+            $candidates = [];
+            $count = (int) ($validated['n'] ?? 2);
+
+            for ($index = 0; $index < $count; $index++) {
+                $wavPath = $tempDir.DIRECTORY_SEPARATOR."candidate-{$index}.wav";
+
+                $result = $manager->voiceDesign([
+                    'text' => ($validated['reference_text'] ?? null) !== null && $validated['reference_text'] !== ''
+                        ? $validated['reference_text']
+                        : 'Olá! Esta é uma prévia da voz criada a partir da sua descrição.',
+                    'instruct' => $validated['instruction'],
+                    'language' => $validated['language'] ?? 'Auto',
+                    'out_path' => $wavPath,
+                ]);
+
+                if (! is_file($wavPath)) {
+                    throw new \RuntimeException('O runner não gerou o arquivo de áudio.');
+                }
+
+                $candidates[] = [
+                    'id' => $engine.'-'.uniqid(),
+                    'index' => $index,
+                    'audio_base64' => base64_encode((string) file_get_contents($wavPath)),
+                    'sample_rate' => (int) ($result['sample_rate'] ?? 24000),
+                    'duration_ms' => (int) round(($result['duration'] ?? 0) * 1000),
+                ];
+            }
+
+            return $candidates;
+        } finally {
+            $this->deleteDirectory($tempDir);
+        }
+    }
+
+    private function deleteDirectory(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($items as $item) {
+            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+        @rmdir($dir);
+    }
+
+    public function search(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'language' => ['nullable', 'string', 'max:50'],
+            'tag' => ['nullable', 'string', 'max:50'],
+            'sort_by' => ['nullable', 'string', 'in:score,created_at,like_count,task_count'],
+            'page_number' => ['nullable', 'integer', 'min:1'],
+            'self' => ['nullable', 'boolean'],
+        ]);
+
+        $params = [
+            'page_size' => 50,
+            'page_number' => (int) ($validated['page_number'] ?? 1),
+            'sort_by' => $validated['sort_by'] ?? 'score',
+        ];
+        if (! empty($validated['search'])) {
+            $params['title'] = $validated['search'];
+        }
+        if (! empty($validated['language'])) {
+            $params['language'] = $validated['language'];
+        }
+        if (! empty($validated['tag'])) {
+            $params['tag'] = $validated['tag'];
+        }
+        if (! empty($validated['self'])) {
+            $params['self'] = true;
+        }
+
+        try {
+            $result = FishAudioApi::make()->listModels($params);
+        } catch (\Throwable $e) {
+            return response()->json(['items' => [], 'total' => 0, 'has_more' => false, 'error' => $e->getMessage()], 200);
+        }
+
+        $items = array_values(array_filter($result['items'] ?? [], fn ($item) => ! empty($item['samples'][0]['audio']) || ! empty($item['samples'][0]['task_id'])));
+
+        return response()->json([
+            'items' => $items,
+            'total' => $result['total'] ?? count($items),
+            'has_more' => $result['has_more'] ?? false,
+        ]);
+    }
+
+    public function adopt(Request $request)
+    {
+        $validated = $request->validate([
+            'fish_voice_id' => ['required', 'string', 'max:64'],
+        ]);
+
+        $title = 'Voz '.$validated['fish_voice_id'];
+        $description = null;
+        $avatar = null;
+        $model = null;
+
+        try {
+            $model = FishAudioApi::make()->getModel($validated['fish_voice_id']);
+            $title = $model['title'] ?? $title;
+            $description = $model['description'] ?? null;
+            $cover = $model['cover_image'] ?? '';
+            if ($cover !== '') {
+                $avatar = preg_match('#^https?://#i', $cover) ? $cover : 'https://public-platform.r2.fish.audio/'.$cover;
+            }
+        } catch (\Throwable) {
+            // mantém fallback; a adoção não deve falhar por indisponibilidade da API
+        }
+
+        $voice = Voice::updateOrCreate(
+            [
+                'user_id' => auth()->id(),
+                'fish_audio_voice_id' => $validated['fish_voice_id'],
+            ],
+            [
+                'name' => $title,
+                'description' => $description,
+                'avatar' => $avatar,
+            ],
+        );
+
+        // Voz adotada vira portável: quando não há referência local, baixa a
+        // amostra do catálogo como clipe canônico (STS/engines locais na T4/T5).
+        if (! $voice->reference_audio_path) {
+            $this->downloadCatalogReference($voice, is_array($model) ? $model : []);
+        }
+
+        $voice->bindings()->updateOrCreate(
+            ['provider' => 'fish'],
+            ['provider_voice_id' => $validated['fish_voice_id'], 'status' => 'ready'],
+        );
+
+        return response()->json([
+            'id' => $voice->id,
+            'avatar' => $voice->avatar_url,
+            'name' => $voice->name,
+        ]);
+    }
+
+    /**
+     * Baixa a amostra de uma voz do catálogo Fish (mesma restrição de host do
+     * downloadSample) para voices/{id}/reference-from-catalog.mp3. Falha é
+     * silenciosa: a voz segue como "exclusiva Fish".
+     */
+    protected function downloadCatalogReference(Voice $voice, array $model): void
+    {
+        try {
+            $sample = $model['samples'][0] ?? null;
+            $url = $sample['audio'] ?? null;
+            if (! $url && ! empty($sample['task_id'])) {
+                $url = 'https://platform.r2.fish.audio/task/'.$sample['task_id'].'.mp3';
+            }
+            if (! $url || ! preg_match('#^https://([a-z0-9-]+\.)*fish\.audio/#i', $url)) {
+                return;
+            }
+
+            $curl = curl_init($url);
+            curl_setopt_array($curl, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_TIMEOUT => 30,
+                CURLOPT_SSL_VERIFYPEER => (bool) config('fish.verify_ssl', true),
+            ] + (config('fish.ca_bundle') ? [CURLOPT_CAINFO => config('fish.ca_bundle')] : []));
+            $audio = curl_exec($curl);
+            $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            curl_close($curl);
+
+            if ($audio === false || $status >= 400 || strlen((string) $audio) < 1024) {
+                return;
+            }
+
+            $path = "voices/{$voice->id}/reference-from-catalog.mp3";
+            Storage::disk('public')->put($path, $audio);
+            $voice->update(['reference_audio_path' => $path]);
+        } catch (\Throwable) {
+            // segue sem referência
+        }
+    }
+
+    /**
+     * URL da amostra de áudio de uma voz do Fish Audio.
+     */
+    public function sample(string $voice)
+    {
+        try {
+            $model = FishAudioApi::make()->getModel($voice);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Erro ao buscar a voz: '.$e->getMessage()], 502);
+        }
+
+        $sample = $model['samples'][0] ?? null;
+        $url = $sample['audio'] ?? null;
+        if (! $url && ! empty($sample['task_id'])) {
+            $url = 'https://platform.r2.fish.audio/task/'.$sample['task_id'].'.mp3';
+        }
+
+        return response()->json(['url' => $url]);
+    }
+
+    public function update(Request $request, string $voice)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'visibility' => ['required', 'string', 'in:public,unlist,private'],
+        ]);
+
+        try {
+            FishAudioApi::make()->updateModel($voice, [
+                'title' => $validated['title'],
+                'description' => $validated['description'] ?? '',
+                'visibility' => $validated['visibility'],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Erro ao atualizar voz: '.$e->getMessage(),
+                'errors' => ['api' => 'Erro ao atualizar voz: '.$e->getMessage()],
+            ], 502);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz atualizada com sucesso!',
+        ]);
+    }
+
+    public function destroy(string $voice)
+    {
+        try {
+            FishAudioApi::make()->deleteModel($voice);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Erro ao excluir voz: '.$e->getMessage()], 502);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz excluída com sucesso!',
+        ]);
+    }
+}

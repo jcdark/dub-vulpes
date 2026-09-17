@@ -1,0 +1,10 @@
+{
+    "view": "查看",
+    "edit": "编辑",
+    "remove_project": "移除项目",
+    "duration": "时长：{{duration}}",
+    "no_description": "无描述。",
+    "voices_used": "使用的语音：",
+    "none": "无",
+    "view_project": "查看项目"
+}

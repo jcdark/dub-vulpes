@@ -1,0 +1,62 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db
+
+dev-certs-server.crt
+dev-certs-server.key
+
+# Ambiente Python dedicado (T1)
+/.venv-fishdub/
+/storage/app/env-profile.json
+/storage/app/models/
+/storage/app/tmp/
+.zcode/
+
+# Motores locais adicionais (clones + venvs + pesos — Fish Speech / Seed-VC)
+/engines/
+
+# Saída do build desktop (T6)
+/dist/
+/nativephp/electron/dist/
+/nativephp/electron/out/
+/nativephp/electron/build/
+/nativephp/electron/node_modules/
+
+# Runtime do framework: sessões, views compiladas, cache e logs/flags
+/storage/framework/
+/storage/logs/
+/bootstrap/cache/
+
+# Dados do usuário em runtime (uploads, mídia dos projetos, flags de boot)
+/storage/app/local-engines/
+/storage/app/private/
+/storage/app/public/
+/storage/app/hf-token.json
+
+# Pesos MDX de separação de stems (baixados à mão para audio-split.py —
+# o próprio script avisa quando faltam; ver resources/python/audio-split.py)
+/resources/python/models/

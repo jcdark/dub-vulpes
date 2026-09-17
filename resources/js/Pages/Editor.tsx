@@ -1,0 +1,1732 @@
+import { appAlert, appConfirm, DialogHost } from '@/Components/Dialog';
+import AppSidebar from '@/Components/AppSidebar';
+import Modal from '@/Components/Modal';
+import AudioClipPlayer from '@/Components/Editor/AudioClipPlayer';
+import ChooseVoiceModal from '@/Components/Editor/ChooseVoiceModal';
+import ClipHistoryModal from '@/Components/Editor/ClipHistoryModal';
+import EditorHeader from '@/Components/Editor/EditorHeader';
+import EditorPlayer from '@/Components/Editor/EditorPlayer';
+import GenerateAudioModal from '@/Components/Editor/GenerateAudioModal';
+import GenerationStepsModal from '@/Components/Editor/GenerationStepsModal';
+import {buildModalSteps, type PlanStep} from '@/Components/Editor/generationSteps';
+import ReferenceVoiceModal, {ReferenceVoiceOption} from '@/Components/Editor/ReferenceVoiceModal';
+import Timeline, { TrackData } from '@/Components/Editor/Timeline';
+import TranscribeModal, {ApplyTranscriptionModal} from '@/Components/Editor/TranscribeModal';
+import {useAutosave} from '@/Components/Editor/useAutosave';
+import {
+    MIN_CLIP_DURATION,
+    PIXELS_PER_SECOND,
+} from '@/Components/Editor/editorTypes';
+import type {
+    ChapterRef,
+    EmotionData,
+    EngineData,
+    EnvProfileData,
+    LocalVoiceData,
+} from '@/Components/Editor/editorTypes';
+import {usePlaybackEngine} from '@/Components/Editor/usePlaybackEngine';
+import {useTrackUndo} from '@/Components/Editor/useTrackUndo';
+import {startJobPolling} from '@/Components/Editor/useJobPolling';
+import { Head, router, useForm } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import axios from 'axios';
+import {Captions, Download, Loader2, X} from 'lucide-react';
+import {useTranslation} from 'react-i18next';
+import {
+    ChangeEvent,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+
+interface Props {
+    project: { id: number; name: string };
+    chapter: {
+        id: number;
+        name: string;
+        original_video_path: string;
+        video_url: string | null;
+        audio_url: string | null;
+        duration_seconds: number;
+    };
+    chapters: ChapterRef[];
+    tracks: TrackData[];
+    voices: LocalVoiceData[];
+    categories: { id: number; name: string }[];
+    emotions: EmotionData[];
+    engines: EngineData[];
+    engineDefault: string;
+    /** Engines STS + default (modal de passos TTS→STS). */
+    stsEngines?: { id: string; label: string; kind: string; configured: boolean }[];
+    stsDefault?: string;
+    /** Modelos Whisper já baixados no cache (TranscribeModal). */
+    downloadedWhisperModels?: string[];
+    envProfile: EnvProfileData | null;
+    generationStrategy: string;
+    usedVoices: { id: number; fish_audio_voice_id: string; name: string; avatar_url: string | null }[];
+    previousChapter: ChapterRef | null;
+    nextChapter: ChapterRef | null;
+}
+
+export default function Editor({
+    project,
+    chapter,
+    chapters,
+    tracks,
+    voices,
+    categories,
+    emotions,
+    engines,
+    engineDefault,
+    stsEngines = [],
+    stsDefault = '',
+    downloadedWhisperModels = [],
+    envProfile,
+    generationStrategy,
+    usedVoices,
+    previousChapter,
+    nextChapter,
+}: Props) {
+    const {t} = useTranslation();
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [duration, setDuration] = useState(chapter.duration_seconds);
+    const subtitleInputRef = useRef<HTMLInputElement>(null);
+    const audioFileInputRef = useRef<HTMLInputElement>(null);
+    const [importTargetTrackId, setImportTargetTrackId] = useState<number | null>(null);
+    const [importAudioTargetTrackId, setImportAudioTargetTrackId] = useState<number | null>(null);
+    const status = usePage().props.status as string | undefined;
+    const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
+    const [selectedClip, setSelectedClip] = useState<{ clipId: number; trackId: number } | null>(null);
+    const [exportingAudio, setExportingAudio] = useState(false);
+    const [mixingDown, setMixingDown] = useState(false);
+    const [videoExport, setVideoExport] = useState<{
+        active: boolean;
+        progress: number;
+        frame: number | null;
+        fps: number | null;
+        totalFrames: number | null;
+    } | null>(null);
+    const [splittingStems, setSplittingStems] = useState(false);
+    const [showTranscribeModal, setShowTranscribeModal] = useState(false);
+    const [transcribing, setTranscribing] = useState(false);
+    const [transcriptionReady, setTranscriptionReady] = useState<{
+        id: number;
+        segments_count: number;
+        duration_seconds: number | null;
+    } | null>(null);
+    const [showApplyModal, setShowApplyModal] = useState(false);
+
+    // ---- Estado local das faixas/clips (fonte de verdade otimista) ----
+    const [localTracks, setLocalTracks] = useState<TrackData[]>(tracks);
+    const localTracksRef = useRef<TrackData[]>(tracks);
+
+    useEffect(() => {
+        setLocalTracks(tracks);
+    }, [tracks]);
+
+    localTracksRef.current = localTracks;
+
+    // ---- Motor de playback (playhead, sincronia de áudio, cookie) ----
+    const {
+        currentTime,
+        setCurrentTime,
+        seekTo,
+        syncActiveAudio,
+        registerAudioClip,
+        unregisterAudioClip,
+        attachAudioEvents,
+    } = usePlaybackEngine({
+        videoRef,
+        chapterId: chapter.id,
+        videoUrl: chapter.video_url,
+    });
+
+    // ---- Undo/Redo ----
+    // Persiste o estado restaurado: sincroniza cada faixa no banco (sem reload)
+    const syncTracksToBackend = (state: TrackData[]) => {
+        state.forEach((t) => {
+            void axios.post(
+                route('tracks.syncClips', [project.id, chapter.id, t.id]),
+                {
+                    clips: t.clips
+                        .filter((c) => c.id > 0)
+                        .map((c) => ({
+                            id: c.id,
+                            start_time: c.start_time,
+                            end_time: c.end_time,
+                            media_offset: c.media_offset,
+                        })),
+                },
+            );
+        });
+    };
+
+    const {pushUndo, undo, redo, canUndo, canRedo} = useTrackUndo({
+        localTracksRef,
+        setLocalTracks,
+        persist: syncTracksToBackend,
+    });
+
+    // ---- Excluir clip selecionado ----
+    const deleteClip = (trackId: number, clipId: number) => {
+        pushUndo();
+        setLocalTracks((prev) =>
+            prev.map((t) =>
+                t.id === trackId
+                    ? { ...t, clips: t.clips.filter((c) => c.id !== clipId) }
+                    : t,
+            ),
+        );
+        setSelectedClip(null);
+        router.delete(
+            route('clips.destroy', [project.id, chapter.id, trackId, clipId]),
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    // ---- Autosave ----
+    const buildAutosavePayload = useCallback(
+        () => ({
+            tracks: localTracksRef.current.map((track, index) => ({
+                id: track.id,
+                name: track.name,
+                is_muted: track.is_muted,
+                volume: track.volume,
+                position: index,
+                clips: track.clips
+                    .filter((c) => c.id > 0) // ignora clips temporários de split otimista
+                    .map((c) => ({
+                        id: c.id,
+                        start_time: c.start_time,
+                        end_time: c.end_time,
+                        media_offset: c.media_offset,
+                    })),
+            })),
+        }),
+        [],
+    );
+
+    const {dirty, lastSavedAt, markDirty} = useAutosave({
+        buildPayload: buildAutosavePayload,
+        autosaveUrl: route('tracks.autosave', [project.id, chapter.id]),
+    });
+
+    // ---- Modal Escolher Locutor ----
+    const [voiceModalTrackId, setVoiceModalTrackId] = useState<number | null>(null);
+    const [linkingVoice, setLinkingVoice] = useState(false);
+    // Espelho local de `voices`: vozes adotadas em sessão (voices.adopt)
+    // não voltam via preserveState e eram omitidas do modal Gerar Áudio
+    const [localVoices, setLocalVoices] = useState<LocalVoiceData[]>(voices);
+
+    // ---- Modal Voz de Referência (timbre-alvo do STS por track) ----
+    const [referenceVoiceTrackId, setReferenceVoiceTrackId] = useState<number | null>(null);
+
+    // ---- Modal Gerar Áudio (clip de legenda) ----
+    const [generateAudioClip, setGenerateAudioClip] = useState<{ trackId: number; clipId: number } | null>(null);
+    // Progresso da geração (modal bloqueante): plano do job com as etapas
+    // necessárias — ejeção/carga do motor, TTS e STS (mesma UX da tela TTS)
+    const [genSteps, setGenSteps] = useState<{
+        steps: PlanStep[];
+        stage: string | null;
+        status: string;
+        error: string | null;
+        engineId: string;
+    } | null>(null);
+    const [generatingAudio, setGeneratingAudio] = useState(false);
+    // Status dos motores locais (/models/status): alimenta o círculo
+    // verde/cinza (carregado) do modal Gerar Áudio
+    const [engineStatuses, setEngineStatuses] = useState<Record<string, string | null>>({});
+
+    const refreshEngineStatuses = () => {
+        axios
+            .get(route('models.status'))
+            .then(({data}) => {
+                // Resposta: {engine: {status: 'ready'|'idle'|..., ...}} —
+                // guarda só o status por engine (alimento do círculo verde/cinza)
+                const statuses: Record<string, string | null> = {};
+                for (const [id, entry] of Object.entries(data ?? {})) {
+                    statuses[id] = (entry as {status?: string} | null)?.status ?? null;
+                }
+                setEngineStatuses(statuses);
+            })
+            .catch(() => undefined);
+    };
+
+    // Ao abrir o editor e ao abrir o modal de geração: status fresco
+    useEffect(() => {
+        refreshEngineStatuses();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // ---- Modal Histórico de Áudios (clip de áudio, duplo clique) ----
+    const [historyClip, setHistoryClip] = useState<{ trackId: number; clipId: number } | null>(null);
+
+    // ---- Play/Pause global (o áudio dos clips é controlado pelo motor de
+    // playback em usePlaybackEngine, que respeita a janela de cada clip) ----
+    const togglePlay = useCallback(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (video.paused) {
+            void video.play();
+        } else {
+            video.pause();
+        }
+    }, []);
+
+    // A duração oficial vem sempre do banco (chapter.duration_seconds),
+    // atualizada a cada upload/remoção de vídeo
+    useEffect(() => {
+        setDuration(chapter.duration_seconds);
+    }, [chapter.duration_seconds]);
+
+    // Estratégia tts_sts: pré-carrega o modelo do STS (ex.: Seed-VC) ao abrir
+    // o editor — o usuário já optou por STS, o load em segundo plano evita
+    // esperar a carga na hora de gerar. Dispara uma vez só.
+    useEffect(() => {
+        if (generationStrategy !== 'tts_sts') return;
+
+        axios.post(route('models.preloadSts')).catch(() => {
+            // silencioso: se o serviço não subir, a geração tenta de novo
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handlePlay = () => setIsPlaying(true);
+    const handlePause = () => setIsPlaying(false);
+
+    // ---- Remover vídeo ----
+    const removeVideo = async () => {
+        const confirmed = await appConfirm(t('editor.remove_video.confirm'), {danger: true, confirmLabel: t('editor.remove_video.button')});
+        if (!confirmed) return;
+        router.delete(route('chapters.video.destroy', [project.id, chapter.id]));
+    };
+
+    // ---- Clip: atualizar (texto/tempos) ----
+    const updateClip = (trackId: number, clipId: number, payload: { content?: string; start_time?: number; end_time?: number }) => {
+        setLocalTracks((prev) =>
+            prev.map((t) =>
+                t.id === trackId
+                    ? {
+                          ...t,
+                          clips: t.clips.map((c) => (c.id === clipId ? { ...c, ...payload } : c)),
+                      }
+                    : t,
+            ),
+        );
+        router.patch(
+            route('clips.update', [project.id, chapter.id, trackId, clipId]),
+            payload,
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    // ---- Clip: trim (redimensionar bordas, modelo Vegas) ----
+    // Borda esquerda muda qual trecho da mídia o clip exibe (media_offset);
+    // borda direita apenas estende/encurta a exibição.
+    const resizeClip = (trackId: number, clipId: number, newStart: number, newEnd: number) => {
+        setLocalTracks((prev) =>
+            prev.map((t) =>
+                t.id === trackId
+                    ? {
+                          ...t,
+                          clips: t.clips.map((c) => {
+                              if (c.id !== clipId) return c;
+                              const newOffset =
+                                  c.media_offset + (newStart - c.start_time);
+                              return {
+                                  ...c,
+                                  start_time: newStart,
+                                  end_time: newEnd,
+                                  media_offset: Math.max(0, Math.round(newOffset * 1000) / 1000),
+                              };
+                          }),
+                      }
+                    : t,
+            ),
+        );
+        // recalcula o offset também no backend (payload completo)
+        const track = localTracksRef.current.find((t) => t.id === trackId);
+        const clip = track?.clips.find((c) => c.id === clipId);
+        if (clip) {
+            const newOffset = Math.max(
+                0,
+                Math.round((clip.media_offset + (newStart - clip.start_time)) * 1000) / 1000,
+            );
+            router.patch(
+                route('clips.update', [project.id, chapter.id, trackId, clipId]),
+                { start_time: newStart, end_time: newEnd, media_offset: newOffset },
+                { preserveScroll: true, preserveState: true },
+            );
+        }
+    };
+
+    // (Sem pré-carga: abrir o editor NÃO liga mais o modelo local padrão —
+    // serviços sobem sozinhos apenas quando uma geração os usa)
+
+    // ---- Clip legenda: gerar/regenerar áudio ----
+    const generateClipAudio = (trackId: number, clipId: number) => {
+        setGenerateAudioClip({ trackId, clipId });
+    };
+
+    // ---- Clip de áudio gerado por IA: regerar áudio ----
+    const regenerateClipAudio = (trackId: number, clipId: number) => {
+        setGenerateAudioClip({ trackId, clipId });
+    };
+
+    const openClipHistory = (trackId: number, clipId: number) => {
+        setHistoryClip({ trackId, clipId });
+    };
+
+    // ---- Converter timbre do clip com STS (T5): usa a voz de referência
+    // vinculada à faixa — disparo direto, sem modal de escolha de voz ----
+    const [convertingVoice, setConvertingVoice] = useState(false);
+
+    const startConvertVoice = (trackId: number, clipId: number) => {
+        setConvertingVoice(true);
+
+        // Tolerante a falhas transitórias: só desiste após 3 seguidas
+        const poller = startJobPolling<{status: string; error?: string | null}>({
+            statusUrlFor: (generationId) => route('clips.generateAudio.status', generationId),
+            maxFailures: 3,
+            authLostOn401: true,
+            onAuthLost: () => {
+                setConvertingVoice(false);
+                window.location.reload();
+            },
+            onStatus: (data, api) => {
+                if (data.status === 'ready') {
+                    api.stop();
+                    setConvertingVoice(false);
+                    router.reload();
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setConvertingVoice(false);
+                    appAlert(data.error ?? t('editor.convert_voice.failed'));
+                }
+            },
+            onGiveUp: () => {
+                setConvertingVoice(false);
+                appAlert(t('editor.convert_voice.status_poll_failed'));
+            },
+        });
+
+        axios
+            .post(
+                route('clips.convertVoice', [project.id, chapter.id, trackId, clipId]),
+                {},
+                {headers: {Accept: 'application/json'}},
+            )
+            .then(({data}) => poller.begin(data.generation))
+            .catch((error) => {
+                let message = t('editor.convert_voice.start_failed');
+                if (axios.isAxiosError(error) && error.response?.data?.message) {
+                    message = error.response.data.message;
+                }
+                setConvertingVoice(false);
+                appAlert(message);
+            });
+    };
+
+    const confirmGenerateAudio = (
+        text: string,
+        voiceId: number,
+        targetTrackId: number,
+        style: string = 'normal',
+        engine?: string,
+    ) => {
+        if (!generateAudioClip) return;
+        setGeneratingAudio(true);
+
+        // Modal bloqueante de progresso (todas as engines): o plano chega do
+        // job — ejeção/carga do motor local, TTS e STS quando houver
+        const ttsEngineId = engine ?? engineDefault;
+        setGenSteps({steps: [], stage: null, status: 'queued', error: null, engineId: ttsEngineId});
+
+        // Legenda: gera novo clip na faixa do locutor (targetTrackId).
+        // Áudio gerado por IA: regenera o próprio clip (voice_id direto).
+        const sourceTrack = localTracks.find((t) => t.id === generateAudioClip.trackId);
+        const isRegeneration = sourceTrack?.type === 'audio';
+
+        const routeName = isRegeneration ? 'clips.regenerateAudio' : 'clips.generateAudio';
+        const params = [project.id, chapter.id, generateAudioClip.trackId, generateAudioClip.clipId];
+        const payload = isRegeneration
+            ? {text, voice_id: voiceId, style, engine}
+            : {text, voice_id: voiceId, target_track_id: targetTrackId, style, engine};
+
+        // Polling do job assíncrono (engines cloud e locais, UX única).
+        // Tolerante a falhas transitórias: só desiste após 3 erros seguidos
+        // (a geração continua no servidor mesmo se o polling cair)
+        const poller = startJobPolling<{
+            status: string;
+            error?: string | null;
+            steps?: PlanStep[];
+            stage?: string | null;
+        }>({
+            statusUrlFor: (generationId) => route('clips.generateAudio.status', generationId),
+            maxFailures: 3,
+            authLostOn401: true,
+            // 401 = sessão expirada: sem chance de recuperar neste polling —
+            // encerra, libera a tela e recarrega (leva ao login quando
+            // necessário; a geração segue no servidor)
+            onAuthLost: () => {
+                setGeneratingAudio(false);
+                setGenSteps(null);
+                window.location.reload();
+            },
+            onStatus: (data, api) => {
+                if (data.status === 'ready') {
+                    api.stop();
+                    setGeneratingAudio(false);
+                    setGenSteps(null);
+                    setGenerateAudioClip(null);
+                    refreshEngineStatuses();
+                    router.reload();
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setGeneratingAudio(false);
+                    // modal permanece aberto mostrando o erro
+                    setGenSteps((current) => current
+                        ? {...current, status: 'failed', error: data.error ?? t('editor.generate_audio.failed')}
+                        : current);
+                } else {
+                    // queued/loading/processing: acompanha o plano de etapas
+                    setGenSteps((current) => current
+                        ? {
+                            ...current,
+                            steps: (data.steps ?? []) as PlanStep[],
+                            stage: data.stage ?? current.stage,
+                            status: String(data.status ?? current.status),
+                        }
+                        : current);
+                }
+            },
+            onGiveUp: () => {
+                setGeneratingAudio(false);
+                setGenSteps(null);
+                appAlert(t('editor.generate_audio.status_poll_failed'));
+            },
+        });
+
+        axios
+            .post(route(routeName, params), payload, {headers: {Accept: 'application/json'}})
+            .then(({data}) => poller.begin(data.generation))
+            .catch((error) => {
+                let message = t('editor.generate_audio.failed');
+                if (axios.isAxiosError(error) && error.response?.data?.message) {
+                    message = error.response.data.message;
+                }
+                setGenSteps(null);
+                setGeneratingAudio(false);
+                appAlert(message);
+            });
+    };
+
+    // ---- Clip: criar novo (Adicionar Texto) ----
+    const createClip = (trackId: number, content: string, startTime: number) => {
+        router.post(
+            route('clips.store', [project.id, chapter.id, trackId]),
+            { content, start_time: startTime, end_time: startTime + 3 },
+            { preserveScroll: true },
+        );
+    };
+
+    // ---- Excluir faixa ----
+    const deleteTrack = (trackId: number) => {
+        router.delete(route('tracks.destroy', [project.id, chapter.id, trackId]));
+    };
+
+    // ---- Exportações (download nativo do browser) ----
+    const exportSrt = (trackId: number) => {
+        window.location.href = route('tracks.exportSrt', [project.id, chapter.id, trackId]);
+    };
+
+    const exportAudio = async (trackId: number) => {
+        if (exportingAudio) return;
+        setExportingAudio(true);
+
+        const poller = startJobPolling<{status: string; url?: string; error?: string | null}>({
+            statusUrlFor: (exportId) => route('tracks.exportAudio.status', [project.id, chapter.id, trackId, exportId]),
+            onStatus: (data, api) => {
+                if (data.status === 'ready' && data.url) {
+                    api.stop();
+                    setExportingAudio(false);
+                    window.location.href = data.url;
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setExportingAudio(false);
+                    appAlert(data.error ?? t('editor.export_audio.failed'));
+                }
+            },
+            onGiveUp: () => {
+                setExportingAudio(false);
+                appAlert(t('editor.export_audio.status_poll_failed'));
+            },
+        });
+
+        try {
+            const { data } = await axios.get(
+                route('tracks.exportAudio', [project.id, chapter.id, trackId]),
+            );
+            if (data.status === 'ready' && data.url) {
+                // exportação cacheada: download imediato
+                setExportingAudio(false);
+                window.location.href = data.url;
+            } else {
+                poller.begin(data.id);
+            }
+        } catch (error) {
+            let message = t('editor.export_audio.start_failed');
+            if (axios.isAxiosError(error) && error.response?.data?.message) {
+                message = error.response.data.message;
+            }
+            setExportingAudio(false);
+            appAlert(message);
+        }
+    };
+
+    // ---- Mixdown do capítulo (todas as faixas -> um único FLAC) ----
+    const mixdownAudio = async () => {
+        if (mixingDown) return;
+        setMixingDown(true);
+
+        const poller = startJobPolling<{status: string; url?: string; error?: string | null}>({
+            statusUrlFor: (exportId) => route('chapters.mixdown.status', [project.id, chapter.id, exportId]),
+            onStatus: (data, api) => {
+                if (data.status === 'ready' && data.url) {
+                    api.stop();
+                    setMixingDown(false);
+                    window.location.href = data.url;
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setMixingDown(false);
+                    appAlert(data.error ?? t('editor.mixdown.failed'));
+                }
+            },
+            onGiveUp: () => {
+                setMixingDown(false);
+                appAlert(t('editor.mixdown.status_poll_failed'));
+            },
+        });
+
+        try {
+            const { data } = await axios.post(
+                route('chapters.mixdown', [project.id, chapter.id]),
+            );
+            if (data.status === 'ready' && data.url) {
+                setMixingDown(false);
+                window.location.href = data.url;
+            } else {
+                poller.begin(data.id);
+            }
+        } catch (error) {
+            let message = t('editor.mixdown.start_failed');
+            if (axios.isAxiosError(error) && error.response?.data?.message) {
+                message = error.response.data.message;
+            }
+            setMixingDown(false);
+            appAlert(message);
+        }
+    };
+
+    // ---- Exportação de vídeo (vídeo + mix da timeline, codecs da Multimídia) ----
+    const exportVideo = async () => {
+        if (videoExport?.active) return;
+        setVideoExport({active: true, progress: 0, frame: null, fps: null, totalFrames: null});
+
+        const poller = startJobPolling<{status: string; url?: string; error?: string | null; progress?: number; meta?: {frame?: number | null; fps?: number | null; total_frames?: number | null}}>({
+            statusUrlFor: (exportId) => route('chapters.videoExport.status', [project.id, chapter.id, exportId]),
+            intervalMs: 1000,
+            onStatus: (data, api) => {
+                const meta = data.meta ?? {};
+                if (data.status === 'ready' && data.url) {
+                    api.stop();
+                    setVideoExport(null);
+                    window.location.href = data.url;
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setVideoExport(null);
+                    appAlert(data.error ?? t('editor.video_export.failed'));
+                } else {
+                    setVideoExport({
+                        active: true,
+                        progress: data.progress ?? 0,
+                        frame: meta.frame ?? null,
+                        fps: meta.fps ?? null,
+                        totalFrames: meta.total_frames ?? null,
+                    });
+                }
+            },
+            onGiveUp: () => {
+                setVideoExport(null);
+                appAlert(t('editor.video_export.status_poll_failed'));
+            },
+        });
+
+        try {
+            const { data } = await axios.post(
+                route('chapters.videoExport', [project.id, chapter.id]),
+            );
+            if (data.status === 'ready' && data.url) {
+                poller.stop();
+                setVideoExport(null);
+                window.location.href = data.url;
+            } else {
+                poller.begin(data.id);
+            }
+        } catch (error) {
+            let message = t('editor.video_export.start_failed');
+            if (axios.isAxiosError(error) && error.response?.data?.message) {
+                message = error.response.data.message;
+            }
+            setVideoExport(null);
+            appAlert(message);
+        }
+    };
+
+    // ---- Atalhos de teclado ----
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const inField =
+                e.target instanceof HTMLInputElement ||
+                e.target instanceof HTMLTextAreaElement;
+            if (inField) return;
+
+            // Ctrl+Z = desfazer
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) {
+                    redo(); // Ctrl+Shift+Z = refazer
+                } else {
+                    undo();
+                }
+                return;
+            }
+
+            // 'S' = Split do clip sob o playhead
+            if (e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                handleSplitAtPlayhead(selectedTrackId);
+                return;
+            }
+
+            // Delete = excluir clip selecionado
+            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedClip) {
+                e.preventDefault();
+                deleteClip(selectedClip.trackId, selectedClip.clipId);
+                return;
+            }
+
+            if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+                e.preventDefault();
+                togglePlay();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [togglePlay, localTracks, currentTime, selectedTrackId, selectedClip]);
+
+    // ---- Upload do vídeo ----
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const {
+        setData: setVideoData,
+        post: postVideo,
+        processing: uploading,
+        errors: videoErrors,
+    } = useForm<{ video: File | null; duration_seconds: number }>({
+        video: null,
+        duration_seconds: 0,
+    });
+
+    const handleSelectVideo = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => {
+            setVideoData('duration_seconds', Math.round(probe.duration));
+            URL.revokeObjectURL(probe.src);
+        };
+        probe.src = URL.createObjectURL(file);
+
+        setVideoData('video', file);
+        void postVideo(route('chapters.video', [project.id, chapter.id]), {
+            forceFormData: true,
+        });
+    };
+
+    // ---- Tracks ----
+    const addTrack = (type: 'audio' | 'subtitle') => {
+        router.post(
+            route('tracks.store', [project.id, chapter.id]),
+            {
+                type,
+                name: type === 'audio' ? t('editor.tracks.new_audio_name') : t('editor.tracks.new_subtitle_name'),
+            },
+            { preserveScroll: true },
+        );
+    };
+
+    const toggleMute = (track: TrackData) => {
+        router.patch(
+            route('tracks.update', [project.id, chapter.id, track.id]),
+            { is_muted: !track.is_muted },
+            { preserveScroll: true },
+        );
+    };
+
+    // ---- Renomear faixa (persiste imediatamente) ----
+    const renameTrack = (trackId: number, name: string) => {
+        setLocalTracks((prev) =>
+            prev.map((t) => (t.id === trackId ? { ...t, name } : t)),
+        );
+        router.patch(
+            route('tracks.update', [project.id, chapter.id, trackId]),
+            { name },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    // ---- Volume da faixa (0-1; autosave persiste) ----
+    const changeVolume = (trackId: number, volume: number) => {
+        setLocalTracks((prev) =>
+            prev.map((t) =>
+                t.id === trackId ? { ...t, volume: Math.round(volume * 100) / 100 } : t,
+            ),
+        );
+        markDirty();
+    };
+
+    // ---- Reordenar faixas (Drag & Drop vertical) ----
+    const reorderTracks = (orderedIds: number[]) => {
+        // Atualização otimista local
+        setLocalTracks((prev) => {
+            const byId = new Map(prev.map((t) => [t.id, t]));
+            return orderedIds
+                .map((id) => byId.get(id))
+                .filter((t): t is TrackData => Boolean(t));
+        });
+
+        router.post(
+            route('tracks.reorder', [project.id, chapter.id]),
+            { order: orderedIds },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    // ---- Mover clip horizontalmente (drag) ----
+    const moveClip = (trackId: number, clipId: number, newStart: number) => {
+        pushUndo();
+        // Atualização otimista local
+        setLocalTracks((prev) =>
+            prev.map((track) => {
+                if (track.id !== trackId) return track;
+                return {
+                    ...track,
+                    clips: track.clips.map((clip) => {
+                        if (clip.id !== clipId) return clip;
+                        const dur = clip.end_time - clip.start_time;
+                        return {
+                            ...clip,
+                            start_time: newStart,
+                            end_time: newStart + dur,
+                        };
+                    }),
+                };
+            }),
+        );
+
+        router.patch(
+            route('clips.move', [project.id, chapter.id, trackId, clipId]),
+            { start_time: newStart },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    // ---- Mover clip entre faixas do mesmo tipo ----
+    const moveClipToTrack = (clipId: number, fromTrackId: number, toTrackId: number, newStart: number) => {
+        pushUndo();
+        // atualização otimista: remove da faixa origem, adiciona na destino
+        setLocalTracks((prev) => {
+            let movedClip: TrackData['clips'][number] | undefined;
+            const without = prev.map((t) => {
+                if (t.id !== fromTrackId) return t;
+                movedClip = t.clips.find((c) => c.id === clipId);
+                return { ...t, clips: t.clips.filter((c) => c.id !== clipId) };
+            });
+            if (!movedClip) return prev;
+            const dur = movedClip.end_time - movedClip.start_time;
+            const updated: typeof movedClip = {
+                ...movedClip,
+                start_time: newStart,
+                end_time: newStart + dur,
+            };
+            return without.map((t) =>
+                t.id === toTrackId ? { ...t, clips: [...t.clips, updated] } : t,
+            );
+        });
+
+        router.post(
+            route('clips.moveToTrack', [project.id, chapter.id, fromTrackId, clipId, toTrackId]),
+            { start_time: newStart },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    // ---- Split (tecla 'S') no clip sob o playhead ----
+    const splitClipAt = (
+        trackId: number,
+        clipId: number,
+        splitAt: number,
+    ): boolean => {
+        const track = localTracks.find((t) => t.id === trackId);
+        const clip = track?.clips.find((c) => c.id === clipId);
+        if (!track || !clip) return false;
+
+        if (
+            splitAt <= clip.start_time + MIN_CLIP_DURATION ||
+            splitAt >= clip.end_time - MIN_CLIP_DURATION
+        ) {
+            return false;
+        }
+
+        pushUndo();
+
+        // Atualização otimista: divide localmente
+        const tempId = -Date.now(); // id temporário negativo
+        setLocalTracks((prev) =>
+            prev.map((t) => {
+                if (t.id !== trackId) return t;
+                return {
+                    ...t,
+                    clips: t.clips.flatMap((c) => {
+                        if (c.id !== clipId) return [c];
+                        return [
+                            { ...c, end_time: splitAt },
+                            {
+                                ...c,
+                                id: tempId,
+                                start_time: splitAt,
+                                media_offset:
+                                    c.media_offset + (splitAt - c.start_time),
+                            },
+                        ];
+                    }),
+                };
+            }),
+        );
+
+        // Persiste no banco (sem reload; o estado local otimista já reflete o split)
+        router.post(
+            route('clips.split', [project.id, chapter.id, trackId, clipId]),
+            { split_at: splitAt },
+            {
+                preserveScroll: true,
+                preserveState: true,
+            },
+        );
+
+        return true;
+    };
+
+    const handleSplitAtPlayhead = (selectedTrackId: number | null) => {
+        const round = Math.round(currentTime * 1000) / 1000;
+        if (selectedTrackId !== null) {
+            // Split apenas na faixa selecionada
+            const track = localTracks.find((t) => t.id === selectedTrackId);
+            const clip = track?.clips.find(
+                (c) => currentTime > c.start_time && currentTime < c.end_time,
+            );
+            if (clip) splitClipAt(track!.id, clip.id, round);
+            return;
+        }
+        // Sem seleção: comportamento antigo (primeira faixa sob o playhead)
+        for (const track of localTracks) {
+            if (track.type === 'video') continue;
+            const clip = track.clips.find(
+                (c) => currentTime > c.start_time && currentTime < c.end_time,
+            );
+            if (clip && splitClipAt(track.id, clip.id, round)) return;
+        }
+    };
+
+    // ---- Importar Legenda (context menu em faixa de legenda) ----
+    const importSubtitle = (trackId: number) => {
+        setImportTargetTrackId(trackId);
+        subtitleInputRef.current?.click();
+    };
+
+    const handleSubtitleSelected = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || importTargetTrackId === null) return;
+
+        router.post(
+            route('tracks.importSubtitle', [project.id, chapter.id, importTargetTrackId]),
+            { subtitle: file },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    setImportTargetTrackId(null);
+                    e.target.value = '';
+                },
+                onError: () => {
+                    e.target.value = '';
+                },
+            },
+        );
+    };
+
+    // ---- Importar Áudio (context menu em faixa de áudio) ----
+    const importAudio = (trackId: number) => {
+        setImportAudioTargetTrackId(trackId);
+        audioFileInputRef.current?.click();
+    };
+
+    const handleAudioFileSelected = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || importAudioTargetTrackId === null) return;
+
+        router.post(
+            route('tracks.importAudio', [project.id, chapter.id, importAudioTargetTrackId]),
+            {
+                audio: file,
+                start_time: currentTime,
+            },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    setImportAudioTargetTrackId(null);
+                    e.target.value = '';
+                },
+                onError: () => {
+                    e.target.value = '';
+                },
+            },
+        );
+    };
+
+    // ---- Split Vocal/Instrumental (context menu em faixa de áudio vazia) ----
+    const splitStems = () => {
+        router.post(
+            route('chapters.splitStems', [project.id, chapter.id]),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    // status message chega via props flash 'status'
+                },
+            },
+        );
+    };
+
+    // ---- Transcrição do capítulo (WhisperX) ----
+    const startTranscription = (model: string, language: string) => {
+        setShowTranscribeModal(false);
+        setTranscribing(true);
+
+        const poller = startJobPolling<{
+            status: string;
+            error?: string | null;
+            segments_count?: number;
+            duration_seconds?: number | null;
+        }>({
+            statusUrlFor: (transcriptionId) => route('chapters.transcription.status', [project.id, chapter.id, transcriptionId]),
+            intervalMs: 3000,
+            onStatus: (data, api, jobId) => {
+                if (data.status === 'ready') {
+                    api.stop();
+                    setTranscribing(false);
+                    setTranscriptionReady({
+                        id: jobId,
+                        segments_count: data.segments_count ?? 0,
+                        duration_seconds: data.duration_seconds ?? null,
+                    });
+                    // Abre direto a opção de importar a legenda na timeline
+                    setShowApplyModal(true);
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setTranscribing(false);
+                    appAlert(data.error ?? t('editor.transcription.failed'));
+                }
+            },
+            onGiveUp: () => {
+                setTranscribing(false);
+                appAlert(t('editor.transcription.status_poll_failed'));
+            },
+        });
+
+        axios
+            .post(
+                route('chapters.transcribe', [project.id, chapter.id]),
+                { model, language },
+                { headers: { Accept: 'application/json' } },
+            )
+            .then(({ data }) => poller.begin(data.id))
+            .catch((error) => {
+                const message = error.response?.data?.message ?? t('editor.transcription.start_failed');
+                setTranscribing(false);
+                appAlert(message);
+            });
+    };
+
+    // ---- Separar Vocal/Instrumental (context menu em um clip de áudio) ----
+    const splitClipStems = (trackId: number, clipId: number, mode: 'vocal' | 'instrumental' | 'both') => {
+        if (splittingStems) return;
+        setSplittingStems(true);
+
+        const poller = startJobPolling<{status: string; error?: string | null}>({
+            statusUrlFor: (splitId) => route('clips.splitStems.status', [project.id, chapter.id, splitId]),
+            intervalMs: 3000,
+            onStatus: (data, api) => {
+                if (data.status === 'ready') {
+                    api.stop();
+                    setSplittingStems(false);
+                    router.reload();
+                } else if (data.status === 'failed') {
+                    api.stop();
+                    setSplittingStems(false);
+                    appAlert(data.error ?? t('editor.split_stems.failed'));
+                }
+            },
+            onGiveUp: () => {
+                setSplittingStems(false);
+                appAlert(t('editor.split_stems.status_poll_failed'));
+            },
+        });
+
+        axios
+            .post(
+                route('clips.splitStems', [project.id, chapter.id, trackId, clipId]),
+                { mode },
+            )
+            .then(({ data }) => {
+                if (data.status === 'ready') {
+                    setSplittingStems(false);
+                    router.reload();
+                } else {
+                    poller.begin(data.id);
+                }
+            })
+            .catch((error) => {
+                let message = t('editor.split_stems.start_failed');
+                if (axios.isAxiosError(error) && error.response?.data?.message) {
+                    message = error.response.data.message;
+                }
+                setSplittingStems(false);
+                appAlert(message);
+            });
+    };
+
+    // ---- Escolher Locutor ----
+    const chooseVoice = (trackId: number) => {
+        setVoiceModalTrackId(trackId);
+    };
+
+    // ---- Vincular voz canônica local à faixa (sem adopt) ----
+    const confirmLocalVoice = (voiceId: number) => {
+        if (voiceModalTrackId === null) return;
+        setLinkingVoice(true);
+
+        const voice = voices.find((v) => v.id === voiceId);
+        if (!voice) {
+            setLinkingVoice(false);
+            return;
+        }
+
+        setLocalTracks((prev) =>
+            prev.map((t) =>
+                t.id === voiceModalTrackId
+                    ? {...t, voice_id: voice.id, avatar: voice.avatar_url ?? null}
+                    : t,
+            ),
+        );
+
+        router.patch(
+            route('tracks.update', [project.id, chapter.id, voiceModalTrackId]),
+            {voice_id: voice.id, avatar: voice.avatar_url ?? null},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onFinish: () => {
+                    setLinkingVoice(false);
+                    setVoiceModalTrackId(null);
+                },
+            },
+        );
+    };
+
+    // ---- Voz de referência da track (botão direito no cabeçalho, TTS+STS) ----
+    const openReferenceVoiceModal = (trackId: number) => {
+        setReferenceVoiceTrackId(trackId);
+    };
+
+    const confirmReferenceVoice = (voice: ReferenceVoiceOption | null) => {
+        if (referenceVoiceTrackId === null) return;
+
+        setLocalTracks((prev) =>
+            prev.map((t) =>
+                t.id === referenceVoiceTrackId
+                    ? {
+                        ...t,
+                        reference_voice_id: voice?.id ?? null,
+                        reference_voice: voice ?? null,
+                    }
+                    : t,
+            ),
+        );
+
+        router.patch(
+            route('tracks.update', [project.id, chapter.id, referenceVoiceTrackId]),
+            {reference_voice_id: voice?.id ?? null},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onFinish: () => setReferenceVoiceTrackId(null),
+            },
+        );
+    };
+
+    const confirmVoice = async (fishVoiceId: string) => {
+        if (voiceModalTrackId === null) return;
+        setLinkingVoice(true);
+
+        try {
+            // Adota a voz do Fish Audio (cria/atualiza registro local) e usa o ID local
+            const response = await fetch(route('voices.adopt'), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '',
+                },
+                body: JSON.stringify({ fish_voice_id: fishVoiceId }),
+            });
+
+            if (!response.ok) throw new Error(t('editor.link_voice.failed'));
+            const json = await response.json();
+
+            setLocalVoices((prev) => {
+                if (prev.some((v) => v.id === json.id)) return prev;
+                return [...prev, {
+                    id: json.id,
+                    name: json.name,
+                    avatar: null,
+                    avatar_url: json.avatar ?? null,
+                    example_text: null,
+                }];
+            });
+
+            // Atualização otimista local
+            setLocalTracks((prev) =>
+                prev.map((t) =>
+                    t.id === voiceModalTrackId
+                        ? { ...t, voice_id: json.id, avatar: json.avatar ?? null }
+                        : t,
+                ),
+            );
+
+            router.patch(
+                route('tracks.update', [project.id, chapter.id, voiceModalTrackId]),
+                { voice_id: json.id, avatar: json.avatar ?? null },
+                {
+                    preserveScroll: true,
+                    preserveState: true,
+                    onFinish: () => {
+                        setLinkingVoice(false);
+                        setVoiceModalTrackId(null);
+                    },
+                },
+            );
+        } catch {
+            setLinkingVoice(false);
+        }
+    };
+
+    // Mapa trackId -> nome da voz vinculada
+    const voiceNames = useMemo(() => {
+        const names: Record<number, string> = {};
+        for (const track of localTracks) {
+            if (track.voice_id !== null) {
+                const voice = voices.find((v) => v.id === track.voice_id);
+                if (voice) names[track.id] = voice.name;
+            }
+        }
+        return names;
+    }, [localTracks, localVoices]);
+
+    // Mapa trackId -> avatar da voz (URL salva no track ou da voz local)
+    const voiceAvatars = useMemo(() => {
+        const avatars: Record<number, string> = {};
+        for (const track of localTracks) {
+            if (track.type !== 'audio') continue;
+            const localVoice = track.voice_id !== null
+                ? voices.find((v) => v.id === track.voice_id)
+                : null;
+            const avatar = track.avatar ?? localVoice?.avatar_url ?? null;
+            if (avatar) avatars[track.id] = avatar;
+        }
+        return avatars;
+    }, [localTracks, localVoices]);
+
+    const hasVideo = Boolean(chapter.video_url);
+
+    // Locutores disponíveis: vozes vinculadas às faixas de áudio
+    const speakers = useMemo(() => {
+        const list: {
+            trackId: number;
+            trackName: string;
+            voiceId: number;
+            voiceName: string;
+            avatarUrl: string | null;
+            engines: string[];
+        }[] = [];
+        for (const track of localTracks) {
+            if (track.type !== 'audio' || track.voice_id === null) continue;
+            const voice = voices.find((v) => v.id === track.voice_id);
+            if (!voice) continue;
+            list.push({
+                trackId: track.id,
+                trackName: track.name,
+                voiceId: voice.id,
+                voiceName: voice.name,
+                avatarUrl: track.avatar ?? voice.avatar_url ?? null,
+                engines: voice.engines ?? [],
+            });
+        }
+        return list;
+    }, [localTracks, localVoices]);
+
+    // Faixa-alvo quando nenhuma track tem voz compatível com o motor (o
+    // áudio gerado precisa de uma faixa para aterrissar): qualquer faixa de
+    // áudio comum — nunca o "Áudio Original" do vídeo, salvo única opção
+    const fallbackTrackId = useMemo(() => {
+        const audioTracks = localTracks.filter((t) => t.type === 'audio');
+        return (audioTracks.find((t) => t.name !== 'Áudio Original') ?? audioTracks[0])?.id ?? null;
+    }, [localTracks]);
+
+    // Engines com a flag `loaded` (círculo verde/cinza) para o modal Gerar
+    // Áudio. Memoizada: identidade ESTÁVEL entre renders — o modal reseta as
+    // seleções quando a prop engines muda de identidade, e criar um array
+    // novo a cada render do Editor zeraria voz/engine/texto do usuário
+    const generateAudioEngines = useMemo(
+        () =>
+            engines.map((engine) => ({
+                ...engine,
+                // verde = modelo local CARREGADO / nuvem com chave
+                loaded: engine.kind === 'local'
+                    ? engineStatuses[engine.id] === 'ready'
+                    : engine.configured,
+            })),
+        [engines, engineStatuses],
+    );
+
+    // Elementos de áudio: um por clip de áudio com media_path
+    const audioClipElements = localTracks
+        .filter((t) => t.type === 'audio')
+        .flatMap((t) =>
+            t.clips
+                .filter((c) => c.media_path && c.id > 0)
+                .map((c) => (
+                    <AudioClipPlayer
+                        key={`audio-clip-${t.id}-${c.id}`}
+                        track={t}
+                        clip={c}
+                        register={registerAudioClip}
+                        unregister={unregisterAudioClip}
+                        attachEvents={attachAudioEvents}
+                    />
+                )),
+        );
+
+    // Legenda ativa no tempo atual (para exibir sobre o vídeo)
+    const activeSubtitle = useMemo(() => {
+        for (const track of localTracks) {
+            if (track.type !== 'subtitle') continue;
+            const clip = track.clips.find(
+                (c) => currentTime >= c.start_time && currentTime < c.end_time,
+            );
+            if (clip?.content) return clip.content;
+        }
+        return null;
+    }, [localTracks, currentTime]);
+
+    // Autosave periódico: o hook useAutosave já cuida do intervalo de 1
+    // minuto e do beforeunload beacon — nada a fazer aqui.
+
+    return (
+        <div className="flex h-screen overflow-hidden bg-gray-950 text-white">
+            <AppSidebar />
+
+            <div id="editor-root" className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
+            <Head title={t('editor.page_title', {name: chapter.name})} />
+
+
+            {status && (
+                <div id="editor-status-toast" className="absolute right-4 top-16 z-50 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-sm text-sky-300 shadow-xl">
+                    {status}
+                </div>
+            )}
+
+            {transcribing && (
+                <div id="transcribing-toast" className="absolute right-4 top-16 z-50 flex items-center gap-2 rounded-lg border border-sky-500/30 bg-gray-900/95 px-4 py-2.5 text-sm text-sky-300 shadow-xl">
+                    <Loader2 size={14} className="animate-spin"/>
+                    {t('editor.transcribe.toast')}
+                </div>
+            )}
+
+            {transcriptionReady && !transcribing && (
+                <div id="transcription-ready-toast" className="absolute right-4 top-16 z-50 max-w-sm rounded-lg border border-emerald-500/30 bg-gray-900/95 px-4 py-3 text-sm shadow-xl">
+                    <div className="flex items-start gap-2">
+                        <Captions size={16} className="mt-0.5 text-emerald-400"/>
+                        <div className="min-w-0 flex-1">
+                            <p className="font-medium text-white">
+                                {t('editor.transcription_ready.title', {count: transcriptionReady.segments_count})}
+                                {transcriptionReady.duration_seconds
+                                    ? ` · ${Math.round(transcriptionReady.duration_seconds)}s`
+                                    : ''}
+                            </p>
+                            <div className="mt-2 flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowApplyModal(true)}
+                                    className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-gray-950 transition hover:bg-emerald-400"
+                                >
+                                    {t('editor.transcription_ready.create_clips')}
+                                </button>
+                                <a
+                                    href={route('chapters.transcription.srt', [project.id, chapter.id, transcriptionReady.id])}
+                                    className="flex items-center gap-1 rounded-md border border-white/10 px-3 py-1.5 text-xs text-gray-300 transition hover:bg-white/5"
+                                >
+                                    <Download size={12}/>
+                                    {t('editor.transcription_ready.download_srt')}
+                                </a>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setTranscriptionReady(null)}
+                            className="text-gray-500 transition hover:text-white"
+                        >
+                            <X size={14}/>
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <EditorHeader
+                project={project}
+                chapter={chapter}
+                chapters={chapters}
+                previousChapter={previousChapter}
+                nextChapter={nextChapter}
+                dirty={dirty}
+                lastSavedAt={lastSavedAt}
+                transcribing={transcribing}
+                onOpenTranscribe={() => setShowTranscribeModal(true)}
+                mixingDown={mixingDown}
+                onMixdown={mixdownAudio}
+                videoExportActive={videoExport?.active ?? false}
+                onExportVideo={exportVideo}
+                hasVideo={hasVideo}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={undo}
+                onRedo={redo}
+            />
+
+            <EditorPlayer
+                videoRef={videoRef}
+                chapter={chapter}
+                currentTime={currentTime}
+                duration={duration}
+                isPlaying={isPlaying}
+                activeSubtitle={activeSubtitle}
+                uploading={uploading}
+                videoError={videoErrors.video}
+                fileInputRef={fileInputRef}
+                onSelectVideo={handleSelectVideo}
+                onTogglePlay={togglePlay}
+                onPlay={handlePlay}
+                onPause={handlePause}
+                onRemoveVideo={removeVideo}
+            >
+                {audioClipElements}
+            </EditorPlayer>
+
+            {/* Timeline */}
+            <div id="timeline-wrapper" className="flex min-h-72 flex-1 flex-col">
+                <Timeline
+                    tracks={localTracks}
+                    duration={duration}
+                    currentTime={currentTime}
+                    pixelsPerSecond={PIXELS_PER_SECOND}
+                    hybridStsEnabled={generationStrategy === 'tts_sts'}
+                    onToggleMute={toggleMute}
+                    onAddTrack={addTrack}
+                    onReorderTracks={reorderTracks}
+                    onMoveClip={moveClip}
+                    onMoveClipToTrack={moveClipToTrack}
+                    onImportSubtitle={importSubtitle}
+                    onImportAudio={importAudio}
+                    onSplitStems={splitStems}
+                    onSplitClipStems={splitClipStems}
+                    onChooseVoice={chooseVoice}
+                    onOpenReferenceVoice={
+                        generationStrategy === 'tts_sts' ? openReferenceVoiceModal : undefined
+                    }
+                    onSeek={seekTo}
+                    voiceNames={voiceNames}
+                    voiceAvatars={voiceAvatars}
+                    onRename={renameTrack}
+                    onVolumeChange={changeVolume}
+                    onUpdateClip={updateClip}
+                    onResizeClip={resizeClip}
+                    onGenerateClipAudio={generateClipAudio}
+                    onRegenerateClipAudio={regenerateClipAudio}
+                    onClipAudioHistory={openClipHistory}
+                    onConvertClipVoice={startConvertVoice}
+                    onDeleteTrack={deleteTrack}
+                    onExportSrt={exportSrt}
+                    onExportAudio={exportAudio}
+                    onCreateClip={createClip}
+                    selectedTrackId={selectedTrackId}
+                    onSelectTrack={setSelectedTrackId}
+                    selectedClipId={selectedClip?.clipId ?? null}
+                    onSelectClip={(clipId, trackId) => setSelectedClip(clipId ? { clipId, trackId: trackId! } : null)}
+                    onDeleteClip={deleteClip}
+                />
+            </div>
+
+            {/* Modal: Escolher Locutor */}
+            <ChooseVoiceModal
+                show={voiceModalTrackId !== null}
+                onClose={() => setVoiceModalTrackId(null)}
+                usedVoices={usedVoices}
+                localVoices={voices}
+                onConfirmLocal={confirmLocalVoice}
+                selectedVoiceId={
+                    (localTracks.find((t) => t.id === voiceModalTrackId)
+                        ?.voice_id as unknown as string) ?? null
+                }
+                onConfirm={confirmVoice}
+                processing={linkingVoice}
+            />
+
+            {/* Modal: voz de referência da track (timbre-alvo do STS) */}
+            <ReferenceVoiceModal
+                show={referenceVoiceTrackId !== null}
+                trackName={
+                    localTracks.find((t) => t.id === referenceVoiceTrackId)?.name ?? ''
+                }
+                current={
+                    localTracks.find((t) => t.id === referenceVoiceTrackId)?.reference_voice ?? null
+                }
+                onClose={() => setReferenceVoiceTrackId(null)}
+                onSelect={confirmReferenceVoice}
+            />
+
+            {/* Modal: aguardando conversão STS do clip (timbre da voz de
+                referência da faixa) */}
+            <Modal
+                show={convertingVoice}
+                onClose={() => {}}
+                maxWidth="md"
+                dark
+            >
+                <div
+                    id="convert-voice-wait"
+                    className="flex flex-col items-center gap-4 text-center"
+                    style={{ padding: '48px 32px' }}
+                >
+                    <Loader2 size={40} className="animate-spin text-sky-400" />
+                    <h2 className="text-lg font-semibold text-white">
+                        {t('editor.wait_modal.convert_title')}
+                    </h2>
+                    <p className="text-sm text-gray-400">
+                        {t('editor.wait_modal.convert_text')}
+                    </p>
+                </div>
+            </Modal>
+
+            {/* Modal: Gerar Áudio da legenda */}
+            <GenerateAudioModal
+                show={generateAudioClip !== null}
+                initialText={
+                    (() => {
+                        const target = generateAudioClip;
+                        if (!target) return '';
+                        const track = localTracks.find((t) => t.id === target.trackId);
+                        return track?.clips.find((c) => c.id === target.clipId)?.content ?? '';
+                    })()
+                }
+                speakers={speakers}
+                emotions={emotions}
+                engines={generateAudioEngines}
+                engineDefault={engineDefault}
+                generationStrategy={generationStrategy}
+                voices={voices}
+                fallbackTrackId={fallbackTrackId}
+                onClose={() => setGenerateAudioClip(null)}
+                onGenerate={confirmGenerateAudio}
+                processing={generatingAudio}
+            />
+
+            {/* Modal bloqueante: progresso da geração (plano do job —
+                ejeção/carga de motor, TTS e STS quando precisarem) */}
+            {genSteps && (
+                <GenerationStepsModal
+                    show
+                    steps={buildModalSteps(genSteps, t)}
+                    error={genSteps.error}
+                    onErrorDismiss={() => {
+                        setGenSteps(null);
+                        refreshEngineStatuses();
+                    }}
+                />
+            )}
+
+            {/* Modal: Transcrever áudio do capítulo */}
+            <TranscribeModal
+                show={showTranscribeModal}
+                envProfile={envProfile}
+                downloadedModels={downloadedWhisperModels}
+                onClose={() => setShowTranscribeModal(false)}
+                onStart={startTranscription}
+            />
+
+            <ApplyTranscriptionModal
+                show={showApplyModal}
+                projectId={project.id}
+                chapterId={chapter.id}
+                transcriptionId={transcriptionReady?.id ?? null}
+                subtitleTracks={localTracks
+                    .filter((t) => t.type === 'subtitle')
+                    .map((t) => ({id: t.id, name: t.name}))}
+                onClose={() => setShowApplyModal(false)}
+                onApplied={() => {
+                    setShowApplyModal(false);
+                    setTranscriptionReady(null);
+                }}
+            />
+
+            {/* Modal: Histórico de Áudios do clip */}
+            <ClipHistoryModal
+                show={historyClip !== null}
+                clipId={historyClip?.clipId ?? null}
+                trackId={historyClip?.trackId ?? null}
+                project={project}
+                chapter={chapter}
+                onClose={() => setHistoryClip(null)}
+            />
+
+            {/* Input oculto para importar legenda */}
+            <input
+                ref={subtitleInputRef}
+                type="file"
+                accept=".srt,.ass,.ssa"
+                className="hidden"
+                onChange={handleSubtitleSelected}
+            />
+
+            {/* Input oculto para importar áudio */}
+            <input
+                ref={audioFileInputRef}
+                type="file"
+                accept=".mp3,.flac,.wav,.aac,.ogg,.opus,.wma,.m4a,audio/*"
+                className="hidden"
+                onChange={handleAudioFileSelected}
+            />
+
+            {/* Modal: Aguardando geração do áudio */}
+            <Modal
+                show={exportingAudio || mixingDown}
+                onClose={() => {}}
+                maxWidth="md"
+                dark
+            >
+                <div id="export-audio-wait" className="flex flex-col items-center gap-4 p-8 text-center">
+                    <Loader2 size={40} className="animate-spin text-sky-400" />
+                    <h2 className="text-lg font-semibold text-white">
+                        {t('editor.wait_modal.export_title')}
+                    </h2>
+                    <p className="text-sm text-gray-400">
+                        {t('editor.wait_modal.export_text')}
+                    </p>
+                </div>
+            </Modal>
+
+            {/* Modal: Progresso da conversão de vídeo (percentual + fps) */}
+            <Modal
+                show={videoExport?.active ?? false}
+                onClose={() => {}}
+                maxWidth="md"
+                dark
+            >
+                <div id="export-video-progress" className="flex flex-col items-center gap-4 p-8 text-center">
+                    <Loader2 size={40} className="animate-spin text-sky-400" />
+                    <h2 className="text-lg font-semibold text-white">
+                        {t('editor.video_export.progress_title')}
+                    </h2>
+                    <p className="text-sm text-gray-400">
+                        {t('editor.video_export.progress_text')}
+                    </p>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                            id="export-video-progress-bar"
+                            className="h-full rounded-full bg-sky-500 transition-all"
+                            style={{width: `${Math.min(100, videoExport?.progress ?? 0)}%`}}
+                        />
+                    </div>
+                    <p id="export-video-progress-percent" className="text-2xl font-semibold tabular-nums text-white">
+                        {videoExport?.progress ?? 0}%
+                    </p>
+                    {videoExport?.frame !== null && videoExport?.frame !== undefined && (
+                        <p className="text-xs text-gray-400">
+                            {t('editor.video_export.frames', {
+                                frame: videoExport.frame,
+                                total: videoExport.totalFrames ?? '—',
+                            })}
+                        </p>
+                    )}
+                    {videoExport?.fps !== null && videoExport?.fps !== undefined && (
+                        <p id="export-video-progress-fps" className="text-xs text-gray-500">
+                            {t('editor.video_export.fps', {fps: videoExport.fps})}
+                        </p>
+                    )}
+                </div>
+            </Modal>
+
+            {/* Modal: Aguardando separação de vocal/instrumental */}
+            <Modal
+                show={splittingStems}
+                onClose={() => {}}
+                maxWidth="md"
+                dark
+            >
+                <div
+                    id="split-stems-wait"
+                    className="flex flex-col items-center gap-4 text-center"
+                    style={{ padding: '48px 32px' }}
+                >
+                    <Loader2 size={40} className="animate-spin text-sky-400" />
+                    <h2 className="text-lg font-semibold text-white">
+                        {t('editor.wait_modal.split_title')}
+                    </h2>
+                    <p className="text-sm text-gray-400">
+                        {t('editor.wait_modal.split_text')}
+                    </p>
+                </div>
+            </Modal>
+            </div>
+
+            {/* Diálogos do sistema (appAlert/appConfirm) — nunca usar alert/confirm nativos */}
+            <DialogHost />
+        </div>
+    );
+}

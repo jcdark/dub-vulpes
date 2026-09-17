@@ -1,0 +1,20 @@
+{
+    "title": "管理用户",
+    "count": "已注册 {{count}} 位用户",
+    "empty": "没有已注册的用户。",
+    "create": "注册用户",
+    "create_title": "注册用户",
+    "edit": "编辑",
+    "edit_title": "编辑用户",
+    "save": "保存",
+    "cancel": "取消",
+    "col_name": "姓名",
+    "col_email": "电子邮箱",
+    "col_profile": "角色",
+    "col_created": "创建时间",
+    "password": "密码",
+    "password_optional": "密码（留空则保持不变）",
+    "unverified": "邮箱未验证",
+    "status_user_created": "用户已注册。",
+    "status_user_updated": "用户已更新。"
+}

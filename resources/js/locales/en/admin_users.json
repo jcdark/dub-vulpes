@@ -1,0 +1,20 @@
+{
+    "title": "Manage users",
+    "count": "{{count}} registered user(s)",
+    "empty": "No users registered.",
+    "create": "Create user",
+    "create_title": "Create user",
+    "edit": "Edit",
+    "edit_title": "Edit user",
+    "save": "Save",
+    "cancel": "Cancel",
+    "col_name": "Name",
+    "col_email": "E-mail",
+    "col_profile": "Profile",
+    "col_created": "Created at",
+    "password": "Password",
+    "password_optional": "Password (leave empty to keep)",
+    "unverified": "E-mail not verified",
+    "status_user_created": "User created.",
+    "status_user_updated": "User updated."
+}

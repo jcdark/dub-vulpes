@@ -1,0 +1,52 @@
+{
+    "welcome_title": "欢迎",
+    "welcome_text": "管理您的配音项目和克隆语音。",
+    "last_edition": "最后编辑",
+    "chapter": "章节：{{name}}",
+    "voices_used_one": "已使用 {{count}} 个语音",
+    "voices_used_other": "已使用 {{count}} 个语音",
+    "reference_voices": "参考语音",
+    "create_voice": "创建语音",
+    "reference_voices_empty": "还没有参考语音。请在项目编辑器中创建第一个。",
+    "listen": "播放",
+    "stop": "停止",
+    "engines": "引擎",
+    "loading": "加载中…",
+    "api": "API",
+    "api_not_configured": "API 未配置",
+    "load": "加载",
+    "eject": "卸载",
+    "operation_failed": "操作失败。",
+    "cloud_connected": "已连接",
+    "cloud_not_configured": "无 API 密钥",
+    "engine_status": {
+        "ready": "已加载",
+        "loading": "加载中…",
+        "down": "未运行 — 生成时自动启动",
+        "error": "错误",
+        "idle": "未加载"
+    },
+    "hardware": {
+        "title": "硬件",
+        "vram": "显存",
+        "ram": "内存",
+        "cpu": "CPU",
+        "gpu_missing": "未检测到 NVIDIA GPU",
+        "primary_gpu": "主卡",
+        "support_gpu": "支援"
+    },
+    "hf_token": {
+        "title": "Hugging Face 令牌",
+        "description": "下载本地引擎模型（在本机运行的 AI 配音）需要您自己的免费 Hugging Face 令牌。请在下方粘贴以启用引擎自动安装。",
+        "step_open": "打开 Hugging Face 令牌页面：",
+        "step_create": "创建一个新的 Read（只读）令牌——免费，只需注册账号。",
+        "step_paste": "复制生成的令牌（以 hf_ 开头）并粘贴到下面的输入框。",
+        "later": "稍后",
+        "save": "保存并安装引擎",
+        "saving": "保存中...",
+        "invalid": "令牌无效：必须以 hf_ 开头，且为 Hugging Face 生成的完整长度。",
+        "saved": "令牌已保存。正在启动本地引擎安装..."
+    },
+    "projects_empty": "您还没有任何项目。创建第一个项目即可开始配音。",
+    "projects_create": "创建项目"
+}

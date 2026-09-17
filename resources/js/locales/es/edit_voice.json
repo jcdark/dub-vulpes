@@ -1,0 +1,14 @@
+{
+    "title": "Editar Voz",
+    "name_label": "Nombre *",
+    "description_label": "Descripción",
+    "type_label": "Tipo",
+    "visibility_public": "Público",
+    "visibility_private": "Privado",
+    "visibility_unlisted": "No listado",
+    "update_error": "Error al actualizar la voz.",
+    "server_error": "Fallo de comunicación con el servidor.",
+    "cancel": "Cancelar",
+    "saving": "Guardando...",
+    "save": "Guardar"
+}

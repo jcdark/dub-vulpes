@@ -1,0 +1,7 @@
+{
+    "linked": "Google Drive linked successfully — the series folder was created in your Drive.",
+    "unlinked": "Project unlinked from Google Drive.",
+    "link_error": "Could not complete the Google Drive link. Please try again.",
+    "link_denied": "Google Drive permission was not granted.",
+    "not_configured": "Google Drive is not configured in this app yet — see docs/GOOGLE_DRIVE_SETUP.md."
+}

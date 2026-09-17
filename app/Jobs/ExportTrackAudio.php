@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\TrackExport;
+use App\Support\MediaCodecs;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
+
+/**
+ * Renderiza uma faixa de áudio em um único arquivo (lacunas com silêncio),
+ * no codec configurado em Configurações → Multimídia (padrão FLAC 48 kHz).
+ * Roda em background via queue worker; o frontend consulta o status do
+ * TrackExport e baixa o arquivo quando status = ready.
+ */
+class ExportTrackAudio implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $timeout = 1800;
+
+    public function __construct(
+        public TrackExport $export,
+    ) {}
+
+    public function handle(): void
+    {
+        $track = $this->export->track;
+        $clips = $track->clips()->orderBy('start_time')->get();
+
+        if ($clips->isEmpty()) {
+            $this->export->update([
+                'status' => 'failed',
+                'error' => 'Nenhum clip de áudio para exportar.',
+                'completed_at' => now(),
+            ]);
+
+            return;
+        }
+
+        $totalDuration = (float) $clips->max('end_time');
+        $tmpDir = storage_path('app/tmp/export-'.$this->export->id.'-'.uniqid('', true));
+        if (! mkdir($tmpDir, 0777, true) && ! is_dir($tmpDir)) {
+            $this->fail(new \RuntimeException('Falha ao criar diretório temporário.'));
+
+            return;
+        }
+
+        try {
+            $parts = [$this->renderSilence($tmpDir, $totalDuration)];
+
+            foreach ($clips as $i => $clip) {
+                $part = $this->renderClip($tmpDir, $i, $clip);
+                if ($part === null) {
+                    continue;
+                }
+                $parts[] = $this->mixOver($tmpDir, $i, end($parts), $part, (float) $clip->start_time);
+            }
+
+            // Codec final configurado em Configurações → Multimídia (os
+            // intermediários são FLAC sem perdas; só o arquivo final converte)
+            $settings = MediaCodecs::forUser($this->export->user);
+            $ext = MediaCodecs::audioExtension($settings['audio_codec']);
+
+            $final = $tmpDir.'/final.'.$ext;
+            $this->runFfmpeg(array_merge(
+                ['ffmpeg', '-y', '-i', end($parts)],
+                MediaCodecs::audioEncoderArgs(
+                    $settings['audio_codec'],
+                    'mkv',
+                    $settings['audio_bitrate'],
+                    $settings['audio_sample_rate'],
+                    $settings['audio_bit_depth'],
+                ),
+                ['-ac', '2', $final],
+            ));
+
+            // Move o resultado final para o disco público
+            $relativePath = "projects/{$track->chapter->project_id}/chapters/{$track->chapter_id}/exports/"
+                .Str::slug($track->name).'-'.$this->export->id.'.'.$ext;
+            Storage::disk('public')->writeStream(
+                $relativePath,
+                fopen($final, 'rb'),
+            );
+
+            $this->export->update([
+                'status' => 'ready',
+                'file_path' => $relativePath,
+                'completed_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            $this->export->update([
+                'status' => 'failed',
+                'error' => $e->getMessage(),
+                'completed_at' => now(),
+            ]);
+        } finally {
+            array_map('unlink', glob($tmpDir.'/*') ?: []);
+            @rmdir($tmpDir);
+        }
+    }
+
+    public function failed(\Throwable $e): void
+    {
+        $this->export->update([
+            'status' => 'failed',
+            'error' => $e->getMessage(),
+            'completed_at' => now(),
+        ]);
+    }
+
+    private function runFfmpeg(array $command): void
+    {
+        (new Process($command))->setTimeout($this->timeout)->mustRun();
+    }
+
+    private function renderSilence(string $tmpDir, float $duration): string
+    {
+        $silence = $tmpDir.'/silence.flac';
+        $this->runFfmpeg([
+            'ffmpeg', '-y',
+            '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+            '-t', (string) $duration,
+            '-c:a', 'flac', $silence,
+        ]);
+
+        return $silence;
+    }
+
+    private function renderClip(string $tmpDir, int $i, $clip): ?string
+    {
+        if (! $clip->media_path) {
+            return null;
+        }
+
+        // Nunca processa arquivos de vídeo — apenas áudio pertence à faixa
+        $ext = strtolower(pathinfo($clip->media_path, PATHINFO_EXTENSION));
+        if (in_array($ext, ['mkv', 'mp4', 'avi', 'mov', 'webm', 'wmv', 'm4v'], true)) {
+            return null;
+        }
+
+        $src = Storage::disk('public')->path($clip->media_path);
+        if (! file_exists($src)) {
+            return null;
+        }
+
+        $part = "{$tmpDir}/part-{$i}.flac";
+        $this->runFfmpeg([
+            'ffmpeg', '-y',
+            // trecho da mídia que o clip exibe (modelo Vegas)
+            '-ss', (string) ((float) $clip->media_offset),
+            '-i', $src,
+            '-map', '0:a:0',
+            '-t', (string) ((float) $clip->end_time - (float) $clip->start_time),
+            '-ar', '44100', '-ac', '2',
+            '-c:a', 'flac', $part,
+        ]);
+
+        return $part;
+    }
+
+    private function mixOver(string $tmpDir, int $i, string $base, string $part, float $startTime): string
+    {
+        $mixed = "{$tmpDir}/mixed-{$i}.flac";
+        $delayMs = (int) round($startTime * 1000);
+        $this->runFfmpeg([
+            'ffmpeg', '-y',
+            '-i', $base, '-i', $part,
+            '-filter_complex',
+            "[1:a]adelay={$delayMs}|{$delayMs}[d];[0:a][d]amix=inputs=2:duration=first:normalize=0[a]",
+            '-map', '[a]', '-c:a', 'flac', $mixed,
+        ]);
+
+        return $mixed;
+    }
+}

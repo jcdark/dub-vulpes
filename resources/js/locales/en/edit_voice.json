@@ -1,0 +1,14 @@
+{
+    "title": "Edit Voice",
+    "name_label": "Name *",
+    "description_label": "Description",
+    "type_label": "Type",
+    "visibility_public": "Public",
+    "visibility_private": "Private",
+    "visibility_unlisted": "Unlisted",
+    "update_error": "Error updating voice.",
+    "server_error": "Could not reach the server.",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "save": "Save"
+}

@@ -1,0 +1,52 @@
+{
+    "welcome_title": "Seja bem vindo",
+    "welcome_text": "Gerencie seus projetos de dublagem e vozes clonadas.",
+    "last_edition": "Última edição",
+    "chapter": "Capítulo: {{name}}",
+    "voices_used_one": "{{count}} voz usada",
+    "voices_used_other": "{{count}} vozes usadas",
+    "reference_voices": "Vozes de referência",
+    "create_voice": "Criar Voz",
+    "reference_voices_empty": "Nenhuma voz de referência ainda. Crie a primeira no editor de um projeto.",
+    "listen": "Ouvir",
+    "stop": "Parar",
+    "engines": "Motores",
+    "loading": "carregando…",
+    "api": "API",
+    "api_not_configured": "API não configurada",
+    "load": "Carregar",
+    "eject": "Ejetar",
+    "operation_failed": "Falha na operação.",
+    "cloud_connected": "Conectado",
+    "cloud_not_configured": "Sem chave de API",
+    "engine_status": {
+        "ready": "Carregado",
+        "loading": "Carregando…",
+        "down": "Inativo — sobe ao gerar",
+        "error": "Erro",
+        "idle": "Não carregado"
+    },
+    "hardware": {
+        "title": "Hardware",
+        "vram": "VRAM",
+        "ram": "RAM",
+        "cpu": "CPU",
+        "gpu_missing": "Nenhuma GPU NVIDIA detectada",
+        "primary_gpu": "Prioritária",
+        "support_gpu": "Apoio"
+    },
+    "hf_token": {
+        "title": "Token do Hugging Face",
+        "description": "Para baixar os modelos dos motores locais (dublagem com IA rodando na sua máquina), o Hugging Face exige um token gratuito seu. Cole abaixo para habilitar a instalação automática dos motores.",
+        "step_open": "Abra a página de tokens do Hugging Face:",
+        "step_create": "Crie um novo token do tipo Read (leitura) — é grátis, basta ter uma conta.",
+        "step_paste": "Copie o token gerado (começa com hf_) e cole no campo abaixo.",
+        "later": "Mais tarde",
+        "save": "Salvar e instalar motores",
+        "saving": "Salvando...",
+        "invalid": "Token inválido: deve começar com hf_ e ter o tamanho completo gerado pelo Hugging Face.",
+        "saved": "Token salvo. Iniciando a instalação dos motores locais..."
+    },
+    "projects_empty": "Você ainda não tem nenhum projeto. Crie o primeiro para começar a dublar.",
+    "projects_create": "Criar projeto"
+}

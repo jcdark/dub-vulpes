@@ -1,0 +1,14 @@
+{
+    "title": "编辑语音",
+    "name_label": "名称 *",
+    "description_label": "描述",
+    "type_label": "类型",
+    "visibility_public": "公开",
+    "visibility_private": "私密",
+    "visibility_unlisted": "不公开列出",
+    "update_error": "更新语音时出错。",
+    "server_error": "与服务器通信失败。",
+    "cancel": "取消",
+    "saving": "保存中...",
+    "save": "保存"
+}

@@ -1,0 +1,18 @@
+{
+    "header": {
+        "drag_reorder": "Drag to reorder the track",
+        "drag_reorder_sts": "Drag to reorder · right-click: reference voice (STS)",
+        "speaker": "Speaker: {{name}} (click to change)",
+        "choose_speaker": "Choose speaker",
+        "speaker_alt": "Speaker",
+        "reference_voice": "Reference voice: {{name}} — STS timbre (click to change)",
+        "subtitle_track": "Subtitle track",
+        "rename_hint": "Click to rename the track",
+        "mute": "Mute",
+        "unmute": "Unmute",
+        "reference_disabled": "Reference voice disabled (strategy: TTS only)"
+    },
+    "volume": {
+        "title": "Volume: {{value}}%"
+    }
+}

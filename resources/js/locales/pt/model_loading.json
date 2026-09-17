@@ -1,0 +1,4 @@
+{
+    "loading_model": "Carregando modelo {{label}}, aguarde...",
+    "first_load_hint": "O primeiro carregamento baixa o modelo (~2 GB) e pode demorar alguns minutos. Gerações seguintes usam o modelo já residente."
+}

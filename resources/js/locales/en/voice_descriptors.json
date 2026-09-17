@@ -1,0 +1,18 @@
+{
+    "title": "Voice Descriptions",
+    "count_prefix_one": "{{count}} description available for the autocomplete",
+    "count_prefix_other": "{{count}} descriptions available for the autocomplete",
+    "count_suffix": "of the “Describe the voice you want” field.",
+    "register": "Register Description",
+    "empty": "No descriptions registered yet.",
+    "remove_title": "Remove description",
+    "remove_confirm": "Remove the description \"{{name}}\"?",
+    "name_pt_label": "Name in Portuguese",
+    "name_pt_placeholder": "e.g. Warm narrator",
+    "name_en_label": "Name in English (inserted into the field)",
+    "name_en_placeholder": "e.g. warm narrator",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "save": "Save",
+    "remove_button": "Delete"
+}

@@ -1,0 +1,10 @@
+{
+    "view": "View",
+    "edit": "Edit",
+    "remove_project": "Remove project",
+    "duration": "Duration: {{duration}}",
+    "no_description": "No description.",
+    "voices_used": "Voices used:",
+    "none": "None",
+    "view_project": "View project"
+}

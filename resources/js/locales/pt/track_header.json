@@ -1,0 +1,18 @@
+{
+    "header": {
+        "drag_reorder": "Arraste para reordenar a faixa",
+        "drag_reorder_sts": "Arraste para reordenar · botão direito: voz de referência (STS)",
+        "speaker": "Locutor: {{name}} (clique para trocar)",
+        "choose_speaker": "Escolher locutor",
+        "speaker_alt": "Locutor",
+        "reference_voice": "Voz de referência: {{name}} — timbre do STS (clique para trocar)",
+        "subtitle_track": "Faixa de legenda",
+        "rename_hint": "Clique para renomear a faixa",
+        "mute": "Silenciar",
+        "unmute": "Ativar som",
+        "reference_disabled": "Voz de referência inativa (estratégia: Apenas TTS)"
+    },
+    "volume": {
+        "title": "Volume: {{value}}%"
+    }
+}

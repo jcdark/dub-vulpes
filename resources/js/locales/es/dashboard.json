@@ -1,0 +1,52 @@
+{
+    "welcome_title": "Bienvenido",
+    "welcome_text": "Gestiona tus proyectos de doblaje y voces clonadas.",
+    "last_edition": "Última edición",
+    "chapter": "Capítulo: {{name}}",
+    "voices_used_one": "{{count}} voz usada",
+    "voices_used_other": "{{count}} voces usadas",
+    "reference_voices": "Voces de referencia",
+    "create_voice": "Crear Voz",
+    "reference_voices_empty": "Aún no hay voces de referencia. Crea la primera en el editor de un proyecto.",
+    "listen": "Escuchar",
+    "stop": "Parar",
+    "engines": "Motores",
+    "loading": "cargando…",
+    "api": "API",
+    "api_not_configured": "API no configurada",
+    "load": "Cargar",
+    "eject": "Eyectar",
+    "operation_failed": "Fallo en la operación.",
+    "cloud_connected": "Conectado",
+    "cloud_not_configured": "Sin clave de API",
+    "engine_status": {
+        "ready": "Cargado",
+        "loading": "Cargando…",
+        "down": "Inactivo — se inicia al generar",
+        "error": "Error",
+        "idle": "No cargado"
+    },
+    "hardware": {
+        "title": "Hardware",
+        "vram": "VRAM",
+        "ram": "RAM",
+        "cpu": "CPU",
+        "gpu_missing": "No se detectó ninguna GPU NVIDIA",
+        "primary_gpu": "Principal",
+        "support_gpu": "Soporte"
+    },
+    "hf_token": {
+        "title": "Token de Hugging Face",
+        "description": "Para descargar los modelos de los motores locales (doblaje con IA en tu máquina), Hugging Face exige tu propio token gratuito. Pégalo abajo para habilitar la instalación automática de los motores.",
+        "step_open": "Abre la página de tokens de Hugging Face:",
+        "step_create": "Crea un token nuevo tipo Read (lectura) — es gratis, solo necesitas una cuenta.",
+        "step_paste": "Copia el token generado (empieza con hf_) y pégalo en el campo.",
+        "later": "Más tarde",
+        "save": "Guardar e instalar motores",
+        "saving": "Guardando...",
+        "invalid": "Token inválido: debe empezar con hf_ y tener el tamaño completo generado por Hugging Face.",
+        "saved": "Token guardado. Iniciando la instalación de los motores locales..."
+    },
+    "projects_empty": "Aún no tienes ningún proyecto. Crea el primero para empezar a doblar.",
+    "projects_create": "Crear proyecto"
+}

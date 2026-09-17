@@ -1,0 +1,18 @@
+{
+    "title": "Historial de Audios",
+    "versions_count_one": "{{count}} versión en el historial",
+    "versions_count_other": "{{count}} versiones en el historial",
+    "loading_history": "Cargando historial...",
+    "current": "Actual",
+    "empty_history": "Todavía no hay audios en el historial de este clip.",
+    "pause_audio": "Pausar audio",
+    "play_audio": "Reproducir audio",
+    "unknown_speaker": "Locutor no identificado",
+    "created_at": "Creación: {{date}}",
+    "selected": "Seleccionado: {{name}}",
+    "speaker": "locutor",
+    "select_version": "Selecciona una versión del historial para utilizar",
+    "cancel": "Cancelar",
+    "applying": "Aplicando...",
+    "use": "Utilizar"
+}
