@@ -81,7 +81,7 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
     };
 
     return (
-        <Modal show={open} onClose={onClose} maxWidth="lg" dark>
+        <Modal show={open} onClose={onClose} maxWidth="full" dark style={{ width: '50%', minWidth: '360px' }}>
             <form id="local-voice-modal" onSubmit={submit} className="p-6">
                 <div className="flex items-center gap-2 border-b border-white/10 pb-4">
                     <Mic size={20} className="text-sky-400"/>
@@ -132,16 +132,37 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                         <InputError message={errors.reference_audio ?? fileError ?? undefined} className="mt-1"/>
                     </div>
 
-                    <div>
-                        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                            {t('local_voice.language_label')}
-                        </span>
-                        <LanguageSelect
-                            id="local-voice-language"
-                            value={data.language}
-                            onChange={(value) => setData('language', value)}
-                            emptyLabel={t('local_voice.language_none')}
-                        />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
+                                {t('local_voice.language_label')}
+                            </span>
+                            <LanguageSelect
+                                id="local-voice-language"
+                                value={data.language}
+                                onChange={(value) => setData('language', value)}
+                                emptyLabel={t('local_voice.language_none')}
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor="local-voice-engine" className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
+                                {t('local_voice.engine_label')}
+                            </label>
+                            <select
+                                id="local-voice-engine"
+                                value={data.local_engine}
+                                onChange={(e) => setData('local_engine', e.target.value)}
+                                className="w-full rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none"
+                            >
+                                <option value="">{t('local_voice.engine_default')}</option>
+                                {localEngines.map((engine) => (
+                                    <option key={engine.id} value={engine.id}>
+                                        {engine.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
 
                     <div>
@@ -204,25 +225,6 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                             className="w-full rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-sky-400 focus:outline-none"
                             maxLength={1000}
                         />
-                    </div>
-
-                    <div>
-                        <label htmlFor="local-voice-engine" className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                            {t('local_voice.engine_label')}
-                        </label>
-                        <select
-                            id="local-voice-engine"
-                            value={data.local_engine}
-                            onChange={(e) => setData('local_engine', e.target.value)}
-                            className="w-full rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none"
-                        >
-                            <option value="">{t('local_voice.engine_default')}</option>
-                            {localEngines.map((engine) => (
-                                <option key={engine.id} value={engine.id}>
-                                    {engine.label}
-                                </option>
-                            ))}
-                        </select>
                     </div>
 
                     <div>
