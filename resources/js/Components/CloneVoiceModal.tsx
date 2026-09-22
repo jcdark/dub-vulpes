@@ -29,6 +29,9 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     const [coverImage, setCoverImage] = useState<File | null>(null);
     const [enhance, setEnhance] = useState(true);
     const [generateSample, setGenerateSample] = useState(false);
+    // Declaração legal de direitos sobre a voz clonada — reexigida a cada
+    // abertura do modal (não fica marcada de uma vez para as seguintes)
+    const [rightsConfirmed, setRightsConfirmed] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
     const formRef = useRef<HTMLFormElement | null>(null);
@@ -39,6 +42,8 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
 
     useEffect(() => {
         if (!open) return;
+
+        setRightsConfirmed(false);
 
         axios
             .get(route('tts.engines'))
@@ -120,7 +125,7 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
             <div
-                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6"
+                className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="mb-4 flex items-center justify-between">
@@ -278,6 +283,17 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                         </label>
                     </div>
 
+                    <label className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-xs text-gray-300">
+                        <input
+                            type="checkbox"
+                            checked={rightsConfirmed}
+                            onChange={(e) => setRightsConfirmed(e.target.checked)}
+                            required
+                            className="mt-0.5 rounded border-gray-600 bg-gray-800 text-sky-500"
+                        />
+                        <span>{t('clone_voice.rights_confirm')}</span>
+                    </label>
+
                     {Object.keys(errors).length > 0 && (
                         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
                             {Object.values(errors).map((err, i) => (
@@ -296,7 +312,8 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                         </button>
                         <button
                             type="submit"
-                            disabled={submitting}
+                            disabled={submitting || !rightsConfirmed}
+                            title={rightsConfirmed ? undefined : t('clone_voice.rights_required')}
                             className="rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {submitting ? t('clone_voice.cloning') : t('clone_voice.submit')}

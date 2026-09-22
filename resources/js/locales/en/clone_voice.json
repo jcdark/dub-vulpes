@@ -36,4 +36,8 @@
     "submit": "Clone Voice",
     "engine_label": "Engine the voice will be generated with",
     "engine_hint": "The voice is added to your voices already bound to this engine; the first uploaded audio becomes the local reference clip."
+
+,
+    "rights_confirm": "I declare that I own the rights to the voice I am cloning (or have the holder's express authorization) and I take full legal responsibility for its use in the app, aware that cloning or using third-party voices without authorization may violate copyright, personality rights and data protection laws.",
+    "rights_required": "Confirm the rights declaration to enable cloning."
 }

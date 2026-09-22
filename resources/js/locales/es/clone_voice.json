@@ -36,4 +36,8 @@
     "submit": "Clonar Voz",
     "engine_label": "Motor en el que se generará la voz",
     "engine_hint": "La voz queda disponible en tus voces ya vinculada a este motor; el primer audio subido se convierte en el clip de referencia local."
+
+,
+    "rights_confirm": "Declaro que poseo los derechos sobre la voz que estoy clonando (o cuento con la autorización expresa del titular) y asumo toda la responsabilidad legal por su uso en la aplicación, consciente de que clonar o usar la voz de terceros sin autorización puede violar derechos de autor, derechos de personalidad y leyes de protección de datos.",
+    "rights_required": "Confirme la declaración de derechos para habilitar la clonación."
 }
