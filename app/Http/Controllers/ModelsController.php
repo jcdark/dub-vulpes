@@ -81,6 +81,12 @@ class ModelsController extends Controller
             return $this->allStatus();
         }
 
+        // Engine desabilitada (enabled=false, ex.: pendente de desenvolvimento)
+        // não sobe o servidor dedicado pela UI
+        if (config("engines.tts.{$engine}.enabled", true) === false) {
+            return $this->allStatus();
+        }
+
         // Saúde tem cache de 30s: invalida para o probe refletir o boot novo
         Cache::forget('fishdub.health.fishspeech.'.$version);
 
@@ -195,6 +201,14 @@ class ModelsController extends Controller
 
         // Fish Speech v1/v2: servidor dedicado (php artisan fish:fishspeech)
         foreach (['v1' => 'fish_speech_v1', 'v2' => 'fish_speech_v2'] as $version => $id) {
+            // Engine desabilitada (enabled=false, ex.: pendente de
+            // desenvolvimento) não aparece no status — EXCETO se o servidor
+            // já estiver no ar (processo legado continua visível/ejetável)
+            if (config("engines.tts.{$id}.enabled", true) === false
+                && ! $this->fishSpeechHealthy($version)) {
+                continue;
+            }
+
             if ($this->fishSpeechHealthy($version)) {
                 $status[$id] = ['status' => 'ready', 'roles' => ['tts'], 'error' => null];
 

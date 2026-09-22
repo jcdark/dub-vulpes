@@ -109,6 +109,13 @@ class GenerationStepPlanner
             return;
         }
 
+        // Defesa contra gerações antigas persistidas com engine desabilitada
+        // (enabled=false, ex.: Fish Speech V2 em desenvolvimento): falha com
+        // erro claro em vez de subir o servidor dedicado
+        if (config("engines.tts.{$engineName}.enabled", true) === false) {
+            throw new RuntimeException("Engine {$engineName} está desabilitada no sistema.");
+        }
+
         if (! EnginePaths::fishSpeechInstalled($version)) {
             throw new RuntimeException("Engine {$engineName} não instalada — instale em Configurações → Engines.");
         }

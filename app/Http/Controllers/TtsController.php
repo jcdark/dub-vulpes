@@ -56,6 +56,14 @@ class TtsController extends Controller
         $engines = [];
         foreach (config('engines.tts', []) as $id => $config) {
             $id = (string) $id;
+
+            // Engine desabilitada (enabled=false, ex.: pendente de
+            // desenvolvimento) não aparece no select — mesmo padrão de
+            // TtsManager::available()
+            if (($config['enabled'] ?? true) === false) {
+                continue;
+            }
+
             $kind = (string) ($config['kind'] ?? 'cloud');
 
             $engines[] = [
@@ -84,8 +92,13 @@ class TtsController extends Controller
      */
     public function generate(Request $request)
     {
+        $enabledEngines = collect(config('engines.tts', []))
+            ->filter(fn ($config) => ($config['enabled'] ?? true) !== false)
+            ->keys()
+            ->all();
+
         $validated = $request->validate([
-            'engine' => ['required', 'string', Rule::in(array_keys(config('engines.tts', [])))],
+            'engine' => ['required', 'string', Rule::in($enabledEngines)],
             'voice_id' => ['required', 'integer'],
             'text' => ['required', 'string', 'max:2000'],
             // Voz de referência opcional (modo híbrido): converte o timbre

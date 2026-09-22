@@ -74,7 +74,9 @@ class EditorVoicesEnginesTest extends TestCase
         // OmniVoice idem: clonagem zero-shot pelo clipe de referência
         $this->assertContains('omnivoice', $localPayload['engines']);
         $this->assertContains('fish_speech_v1', $localPayload['engines']);
-        $this->assertContains('fish_speech_v2', $localPayload['engines']);
+        // fish_speech_v2: engine desabilitada (enabled=false, pendente de
+        // desenvolvimento) — não aparece nas engines da voz
+        $this->assertNotContains('fish_speech_v2', $localPayload['engines']);
     }
 
     public function test_editor_expoe_sts_e_modelos_whisper_baixados(): void

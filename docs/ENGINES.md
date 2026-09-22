@@ -12,7 +12,7 @@ pelo `kind` (`cloud`|`local`) e pelo `runtime` — nunca por id.
 | ElevenLabs | TTS nuvem | — | binding `elevenlabs` | chave de API por usuário |
 | Chatterbox **Multilingual V3** | TTS local | ai-runner (8765) | clipe de referência | MIT; 23 idiomas (`language=pt` default); pesos `t3_mtl23ls_v3` baixam na 1ª carga |
 | Fish Speech V1 (S1-mini) | TTS local | servidor próprio (8086) | referência **+ texto do clipe** (`example_text`) | pesos CC-BY-NC-SA — **uso pessoal** |
-| Fish Speech V2 (S2-Pro) | TTS local | servidor próprio (8087) | idem | 4B — recomendação oficial **≥24 GB VRAM** |
+| Fish Speech V2 (S2-Pro) | TTS local | servidor próprio (8087) | idem | 4B — recomendação oficial **≥24 GB VRAM** — ⚠️ **OCULTA** (`enabled=false`, pendente de desenvolvimento) |
 | Chatterbox **VC** | STS local | ai-runner (8765) | clipe de referência | modelo **próprio** de conversão de timbre — o Multilingual V3 é somente TTS |
 | Seed-VC V2 | STS local | sidecar próprio (8766) | clipe de referência | checkpoints baixam na 1ª carga |
 
@@ -24,6 +24,23 @@ pelo `kind` (`cloud`|`local`) e pelo `runtime` — nunca por id.
 Os labels do registry **não** carregam o sufixo “(local)” — a UI acrescenta
 “(local)/(nuvem)” a partir do `kind`, evitando duplicação tipo
 “Chatterbox Multilingual V3 (local) (local)”.
+
+### ⚠️ Engine oculta (fish_speech_v2)
+
+O **Fish Speech V2 (S2-Pro)** está marcado com `'enabled' => false` em
+`config/engines.php` (pendente de desenvolvimento). Com o flag ativo, a engine some de
+**todos** os caminhos do sistema — select do modal Clonar Voz e tela TTS
+(`tts.engines`), select de voz local e vozes por engine (`VoiceController`), badges do
+editor (`ChapterController`/`enginesOfVoice`), Configurações → Engines
+(`TtsManager::available()`), `/models/status` (a menos que o servidor 8087 legado
+esteja no ar), instalação automática (`pendingEngineInstalls`, `FishEnginesInstallAllCommand`)
+e validações de geração (`generate`, `GenerationStepPlanner::load`). CLI continua
+funcionando para dev.
+
+> **Para reabilitar:** flipar `'enabled' => true` no `fish_speech_v2` de
+> `config/engines.php`. Todo o resto volta automaticamente (é o único lugar com o
+> flag). Se os pesos não estiverem instalados, a instalação automática passa a
+> incluí-la novamente.
 
 ## Estratégia TTS + STS
 

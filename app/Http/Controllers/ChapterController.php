@@ -139,7 +139,8 @@ class ChapterController extends Controller
                     // Prévia do ElevenLabs (binding) funciona como amostra do card
                     'preview_url' => $this->elevenlabsPreviewUrl($voice),
                     // engines em que a voz está disponível (binding pronto) —
-                    // ids de engine, não booleanos (array_filter devolveria true/false)
+                    // ids de engine, não booleanos (array_filter devolveria true/false);
+                    // só engines ATIVAS (enabled=false não vira opção no editor)
                     'engines' => collect([
                         'fish' => ! empty($voice->fish_audio_voice_id),
                         'elevenlabs' => $voice->bindings->contains(
@@ -150,7 +151,10 @@ class ChapterController extends Controller
                         'omnivoice' => $voice->supportsTts('omnivoice'),
                         'fish_speech_v1' => $voice->supportsTts('fish_speech_v1'),
                         'fish_speech_v2' => $voice->supportsTts('fish_speech_v2'),
-                    ])->filter()->keys()->values()->all(),
+                    ])
+                        ->filter(fn ($supported, $id) => $supported
+                            && config("engines.tts.{$id}.enabled", true) !== false)
+                        ->keys()->values()->all(),
                     'categories' => $voice->categories
                         ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])
                         ->all(),

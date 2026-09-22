@@ -124,6 +124,30 @@ class LocalEnginesTest extends TestCase
         Http::assertNothingSent();
     }
 
+    /**
+     * Endpoint do select "Motor em que a voz será gerada" (modal Clonar Voz,
+     * tela TTS e filtro da página Vozes): engines desabilitadas não aparecem.
+     */
+    public function test_tts_engines_endpoint_oculta_engine_desabilitada(): void
+    {
+        Http::fake([
+            '*8086/v1/health' => Http::response(null, 500),
+            '*8087/v1/health' => Http::response(null, 500),
+        ]);
+
+        $user = User::factory()->create();
+
+        $ids = collect($this->actingAs($user)
+            ->getJson(route('tts.engines'))
+            ->assertOk()
+            ->json('engines'))
+            ->pluck('id');
+
+        $this->assertContains('fish', $ids);
+        $this->assertContains('fish_speech_v1', $ids);
+        $this->assertNotContains('fish_speech_v2', $ids);
+    }
+
     public function test_sts_available_tambem_nao_faz_rede(): void
     {
         Http::fake();
@@ -350,8 +374,9 @@ class LocalEnginesTest extends TestCase
             ->assertOk()
             ->assertJsonPath('chatterbox.status', 'ready')
             ->assertJsonPath('fish_speech_v1.status', 'ready')
-            ->assertJsonPath('fish_speech_v2.status', 'error')
-            ->assertJsonPath('fish_speech_v2.error', fn (string $error) => str_contains($error, 'instalação automática'));
+            // fish_speech_v2: engine desabilitada (enabled=false) e sem
+            // processo saudável — nem deve aparecer no status
+            ->assertJsonMissingPath('fish_speech_v2');
     }
 
     public function test_models_status_com_servicos_fora_do_ar_nao_manda_comandos_ao_usuario(): void

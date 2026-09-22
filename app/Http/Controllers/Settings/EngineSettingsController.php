@@ -499,11 +499,17 @@ class EngineSettingsController extends Controller
         if (! EnginePaths::omnivoiceInstalled()) {
             $missing[] = 'omnivoice';
         }
-        if (! EnginePaths::fishSpeechInstalled('v1')) {
-            $missing[] = 'fish_speech_v1';
+
+        // Fish Speech: versões ativas (enabled=false não entra na instalação
+        // automática — hoje v2; ao reabilitar o flag, volta sozinho aqui)
+        foreach (['v1' => 'fish_speech_v1', 'v2' => 'fish_speech_v2'] as $version => $id) {
+            if (config("engines.tts.{$id}.enabled", true) === false) {
+                continue;
+            }
+            if (! EnginePaths::fishSpeechInstalled($version)) {
+                $missing[] = $id;
+            }
         }
-        // fish_speech_v2 (S2-Pro): pendente de desenvolvimento — fora da
-        // instalação automática e oculto na UI (config engines enabled=false).
 
         return $missing;
     }

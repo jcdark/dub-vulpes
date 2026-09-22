@@ -8,6 +8,7 @@ use App\Services\ElevenLabs\ElevenLabsClient;
 use App\Services\Engines\EngineCredentials;
 use App\Services\FishAudioApi;
 use App\Services\LocalModelManager;
+use App\Services\Tts\TtsManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -81,11 +82,12 @@ class VoiceController extends Controller
         ]);
     }
 
-    /** Engines TTS locais (config/engines.php) para o select da voz local. */
+    /** Engines TTS locais ATIVAS (config/engines.php) para o select da voz local. */
     protected function localEngines(): array
     {
         return collect(config('engines.tts', []))
             ->filter(fn ($config) => ($config['kind'] ?? null) === 'local')
+            ->filter(fn ($config) => ($config['enabled'] ?? true) !== false)
             ->map(fn ($config, $id) => ['id' => $id, 'label' => $config['label']])
             ->values()
             ->all();
@@ -208,7 +210,13 @@ class VoiceController extends Controller
             }
         }
 
-        return $engines;
+        // Só expõe engines ativas (enabled=false, ex.: Fish Speech V2 em
+        // desenvolvimento, não vira badge/opção) — genérico para reabilitar
+        // bastando flipar o flag na config
+        return collect($engines)
+            ->filter(fn ($id) => config("engines.tts.{$id}.enabled", true) !== false)
+            ->values()
+            ->all();
     }
 
     public function myVoices(Request $request)
@@ -254,6 +262,7 @@ class VoiceController extends Controller
     {
         $localEngines = collect(config('engines.tts', []))
             ->filter(fn ($config) => ($config['kind'] ?? null) === 'local')
+            ->filter(fn ($config) => ($config['enabled'] ?? true) !== false)
             ->keys()
             ->all();
 
@@ -483,8 +492,8 @@ class VoiceController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'visibility' => ['required', 'string', 'in:public,unlist,private'],
-            // Motor em que a voz será gerada (engines TTS do sistema)
-            'engine' => ['nullable', 'string', Rule::in(array_keys(config('engines.tts', [])))],
+            // Motor em que a voz será gerada (engines TTS ativas do sistema)
+            'engine' => ['nullable', 'string', Rule::in(collect(app(TtsManager::class)->available())->pluck('id')->all())],
             'tags' => ['nullable', 'array', 'max:20'],
             'tags.*' => ['string', 'max:50'],
             'texts' => ['nullable', 'array', 'max:20'],
