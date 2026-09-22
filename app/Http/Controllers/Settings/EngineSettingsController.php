@@ -65,7 +65,25 @@ class EngineSettingsController extends Controller
             'uiLocale' => app(SettingsRepository::class)->get($user, SettingKeys::UI_LOCALE) ?? 'pt',
             'multimedia' => $this->multimediaSettings($user),
             'hardware' => $this->hardwareSettings(),
+            'hfToken' => $this->hfTokenSettings(),
         ]);
+    }
+
+    /**
+     * Estado do token do Hugging Face para a aba Sistema: ativo? qual a
+     * origem (salvo no app / arquivo legado / variáveis de ambiente)? e a
+     * máscara — o token inteiro nunca volta ao frontend.
+     */
+    private function hfTokenSettings(): array
+    {
+        $token = HfToken::resolve();
+
+        return [
+            'set' => $token !== '',
+            'source' => HfToken::source(),
+            'masked' => $token !== '' ? HfToken::mask($token) : null,
+            'env_detected' => HfToken::fromEnvironment() !== '',
+        ];
     }
 
     /**
@@ -380,9 +398,11 @@ class EngineSettingsController extends Controller
     }
 
     /**
-     * Grava o token do Hugging Face informado na primeira abertura do app
-     * desktop (storage/app/hf-token.json; no pacote o storage sobe para o
-     * appdata). Os spawns de Python leem dele via App\Support\HfToken.
+     * Salva o token do Hugging Face informado pelo usuário (modal da primeira
+     * abertura do desktop e Configurações → Sistema) no banco (settings,
+     * cifrado). Os spawns de Python leem dele via App\Support\HfToken — o
+     * token salvo no app especializa (e prevalece sobre) o das variáveis de
+     * ambiente da máquina.
      */
     public function storeHfToken(Request $request)
     {
@@ -395,11 +415,40 @@ class EngineSettingsController extends Controller
             ]);
         }
 
-        HfToken::store($token);
+        app(SettingsRepository::class)->set($request->user(), SettingKeys::HF_TOKEN, $token);
 
         return response()->json([
             'ok' => true,
             'message_key' => 'dashboard.hf_token.saved',
+            'hf' => [
+                'set' => true,
+                'source' => 'saved',
+                'masked' => HfToken::mask($token),
+                'env_detected' => HfToken::fromEnvironment() !== '',
+            ],
+        ]);
+    }
+
+    /**
+     * Remove o token especializado salvo no banco — a resolução volta para o
+     * arquivo legado da primeira abertura (se existir) ou para as variáveis
+     * de ambiente da máquina.
+     */
+    public function destroyHfToken(Request $request)
+    {
+        app(SettingsRepository::class)->set($request->user(), SettingKeys::HF_TOKEN, null);
+
+        $token = HfToken::resolve();
+
+        return response()->json([
+            'ok' => true,
+            'message_key' => 'settings.hf.removed',
+            'hf' => [
+                'set' => $token !== '',
+                'source' => HfToken::source(),
+                'masked' => $token !== '' ? HfToken::mask($token) : null,
+                'env_detected' => HfToken::fromEnvironment() !== '',
+            ],
         ]);
     }
 
@@ -453,9 +502,8 @@ class EngineSettingsController extends Controller
         if (! EnginePaths::fishSpeechInstalled('v1')) {
             $missing[] = 'fish_speech_v1';
         }
-        if (! EnginePaths::fishSpeechInstalled('v2')) {
-            $missing[] = 'fish_speech_v2';
-        }
+        // fish_speech_v2 (S2-Pro): pendente de desenvolvimento — fora da
+        // instalação automática e oculto na UI (config engines enabled=false).
 
         return $missing;
     }

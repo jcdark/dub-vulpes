@@ -35,7 +35,8 @@ A grande diferença: **você escolhe onde a IA roda**.
 - **Modo nuvem** — use sua própria chave de **Fish Audio** ou **ElevenLabs** para quem
   preferir qualidade de serviço gerenciado. As chaves são suas, salvas na sua aplicação.
 
-A interface é multilíngue: **português, inglês, espanhol, francês e chinês**.
+A interface está disponível em **português, inglês, espanhol, francês e chinês**
+(traduzidas por IA — revisões da comunidade são bem-vindas).
 
 ### Principais funcionalidades
 
@@ -73,9 +74,14 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 | **Qwen3-TTS 0.6B** (+ VoiceDesign 1.7B) | TTS + design de voz | Apache 2.0 | sidecar ai-runner |
 | **OmniVoice** | TTS zero-shot (600+ idiomas) | Apache 2.0 | sidecar dedicado |
 | **Fish Speech V1 — S1-mini** (~0,5B) | TTS | CC-BY-NC-SA (**uso pessoal**) | servidor próprio |
-| **Fish Speech V2 — S2-Pro** (4B) | TTS | modelo oficial | servidor próprio · **≥ 24 GB VRAM** |
+| **Fish Speech V2 — S2-Pro** (4B) | TTS | modelo oficial | ⚠️ **pendente de desenvolvimento** |
 | **Chatterbox VC** | STS (conversão de timbre) | MIT | sidecar ai-runner |
 | **Seed-VC V2** | STS (conversão de timbre) | modelo oficial | sidecar dedicado |
+
+> **Novos modelos estão por vir.** O Dub Volpes é um projeto open-source **sem fins
+> lucrativos**: novos motores e modelos de voz serão adicionados **aos poucos**, à
+> medida que se tornarem viáveis para a comunidade (licença dos pesos, requisitos de
+> hardware, qualidade). Sugestões são muito bem-vindas.
 
 ### Transcrição e stems (pipeline Python local)
 
@@ -106,7 +112,11 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 
 - Crie sua conta local (o banco é exclusivo da sua máquina).
 - **Configurações → Engines**: cadastre sua chave do Fish Audio/ElevenLabs (modo nuvem).
-- Dashboard: cadastre seu **token do Hugging Face** quando for instalar motores locais.
+- **Configurações → Sistema** (ou o modal da primeira abertura): cadastre seu **token
+  do Hugging Face** para instalar os motores locais. Se a máquina já tiver um token
+  nas variáveis de ambiente (`FISHDUB_HF_TOKEN`, `HF_TOKEN` ou
+  `HUGGING_FACE_HUB_TOKEN`), ele é usado automaticamente — o token salvo no app serve
+  para especializar o Dub Volpes e tem precedência.
 - Motores locais aparecem como *“runner inativo”* até o runtime Python embutido estar
   disponível (item em desenvolvimento no roteiro) — as engines de nuvem funcionam desde já.
 
@@ -154,7 +164,7 @@ Para desenvolvimento com hot reload: `npm run dev` (Vite) junto do `artisan serv
 
 ```bash
 php artisan fish:engines --install=fish-speech --weights=v1   # S1-mini (roda em 12 GB)
-php artisan fish:engines --install=fish-speech --weights=v2   # S2-Pro (≥ 24 GB VRAM)
+# Fish Speech V2 (S2-Pro): pendente de desenvolvimento
 php artisan fish:engines --install=seed-vc                    # Seed-VC V2 (STS)
 php artisan fish:engines                                      # relatório do instalado
 ```

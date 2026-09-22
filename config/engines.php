@@ -81,9 +81,12 @@ return [
         ],
         'fish_speech_v2' => [
             // s2-pro 4B: recomendação oficial ≥24 GB de VRAM
+            // PENDENTE DE DESENVOLVIMENTO: enabled=false oculta a engine da UI
+            // (selects, Configurações e instalação automática) — ver README.
             'label' => 'Fish Speech V2 — S2-Pro',
             'kind' => 'local',
             'runtime' => null,
+            'enabled' => false,
             'provider' => FishSpeechV2LocalProvider::class,
         ],
     ],

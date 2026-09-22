@@ -15,7 +15,11 @@ class TtsManager
 
     public function has(string $name): bool
     {
-        return config("engines.tts.{$name}") !== null;
+        $config = config("engines.tts.{$name}");
+
+        // Engine registrada E ativa — enabled=false (pendente de
+        // desenvolvimento) a tira dos selects e do default do usuário.
+        return $config !== null && ($config['enabled'] ?? true) === true;
     }
 
     /**
@@ -61,6 +65,10 @@ class TtsManager
         $engines = [];
 
         foreach (config('engines.tts', []) as $id => $config) {
+            if (($config['enabled'] ?? true) === false) {
+                continue; // desativada (pendente de desenvolvimento etc.)
+            }
+
             $provider = $this->engine((string) $id);
 
             $engines[] = [

@@ -160,4 +160,19 @@
         "audio_bit_depth": "Profundidade",
         "mp4_lossless_warning": "MP4 não aceita áudio sem perdas (FLAC/WAV): na exportação de vídeo a trilha de áudio será codificada em AAC 256k. Para manter sem perdas, escolha o contêiner MKV."
     }
+
+,
+    "hf": {
+        "title": "Token do Hugging Face",
+        "state_set": "Token ativo ({{source}}): {{masked}}",
+        "state_unset": "Nenhum token configurado — os pesos dos motores locais não podem ser baixados.",
+        "source_saved": "salvo no aplicativo",
+        "source_file": "primeira abertura do app",
+        "source_environment": "variáveis de ambiente",
+        "env_note": "Token detectado nas variáveis de ambiente (FISHDUB_HF_TOKEN, HF_TOKEN ou HUGGING_FACE_HUB_TOKEN): ele é usado automaticamente. Salve um token aqui apenas se quiser especializar um para o Dub Volpes — o token salvo tem precedência.",
+        "save": "Salvar token",
+        "saved": "Token salvo.",
+        "remove": "Remover token salvo",
+        "removed": "Token removido — a origem volta a ser o arquivo do app ou as variáveis de ambiente (se existirem)."
+    }
 }

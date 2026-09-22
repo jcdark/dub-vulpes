@@ -102,7 +102,10 @@ class FishEnginesInstallAllCommand extends Command
 
         $missingWeights = array_values(array_filter(
             ['v1', 'v2'],
-            fn (string $version) => ! EnginePaths::fishSpeechInstalled($version),
+            // Respeita o flag enabled da engine (v2 = pendente de
+            // desenvolvimento, oculta da UI e da instalação automática)
+            fn (string $version) => config("engines.tts.fish_speech_v{$version}.enabled", true)
+                && ! EnginePaths::fishSpeechInstalled($version),
         ));
         if ($missingWeights !== []) {
             $plan[] = [

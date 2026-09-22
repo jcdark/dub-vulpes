@@ -50,9 +50,10 @@ class EnginesInstallTest extends TestCase
             ->postJson(route('settings.engines.install.start'))
             ->assertOk();
 
-        // Nada instalado: as 4 pendências conhecidas; runningUnitTests
-        // impede o spawn (status blocked, sem arquivo de progresso)
-        $this->assertSame(['seed_vc', 'omnivoice', 'fish_speech_v1', 'fish_speech_v2'], $response->json('missing'));
+        // Nada instalado: as 3 pendências conhecidas (fish_speech_v2 está
+        // pendente de desenvolvimento e fora da instalação automática);
+        // runningUnitTests impede o spawn (status blocked, sem progresso)
+        $this->assertSame(['seed_vc', 'omnivoice', 'fish_speech_v1'], $response->json('missing'));
         $this->assertSame('blocked', $response->json('status'));
         $this->assertSame('idle', EnginesInstallStatus::read()['status']);
     }

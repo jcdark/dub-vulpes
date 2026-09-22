@@ -74,6 +74,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/engines/install-pending', [EngineSettingsController::class, 'startEnginesInstall'])->name('settings.engines.install.start');
     Route::get('/settings/engines/install-status', [EngineSettingsController::class, 'enginesInstallStatus'])->name('settings.engines.install.status');
     Route::post('/settings/hf-token', [EngineSettingsController::class, 'storeHfToken'])->name('settings.hf-token.store');
+    Route::delete('/settings/hf-token', [EngineSettingsController::class, 'destroyHfToken'])->name('settings.hf-token.destroy');
 
     Route::get('/voices/sample/download', [VoiceController::class, 'downloadSample'])->name('voices.sample.download');
     Route::get('/voices/sample/{voice}', [VoiceController::class, 'sample'])->name('voices.sample');

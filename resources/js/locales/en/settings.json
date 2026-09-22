@@ -160,4 +160,19 @@
         "audio_bit_depth": "Bit depth",
         "mp4_lossless_warning": "MP4 does not accept lossless audio (FLAC/WAV): when exporting video the audio track will be encoded as AAC 256k. To keep it lossless, choose the MKV container."
     }
+
+,
+    "hf": {
+        "title": "Hugging Face token",
+        "state_set": "Active token ({{source}}): {{masked}}",
+        "state_unset": "No token configured — local engine weights cannot be downloaded.",
+        "source_saved": "saved in the app",
+        "source_file": "app first run",
+        "source_environment": "environment variables",
+        "env_note": "A token was detected in your environment variables (FISHDUB_HF_TOKEN, HF_TOKEN or HUGGING_FACE_HUB_TOKEN): it is used automatically. Save a token here only if you want to dedicate one specifically to Dub Volpes — the saved token takes precedence.",
+        "save": "Save token",
+        "saved": "Token saved.",
+        "remove": "Remove saved token",
+        "removed": "Token removed — the source falls back to the app file or environment variables (if any)."
+    }
 }

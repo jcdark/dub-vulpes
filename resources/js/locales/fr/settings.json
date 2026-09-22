@@ -160,4 +160,19 @@
         "primary_badge": "principale",
         "invalid": "Sélection de GPU invalide."
     }
+
+,
+    "hf": {
+        "title": "Jeton Hugging Face",
+        "state_set": "Jeton actif ({{source}}) : {{masked}}",
+        "state_unset": "Aucun jeton configuré — les poids des moteurs locaux ne peuvent pas être téléchargés.",
+        "source_saved": "enregistré dans l'application",
+        "source_file": "premier lancement de l'app",
+        "source_environment": "variables d'environnement",
+        "env_note": "Un jeton a été détecté dans les variables d'environnement (FISHDUB_HF_TOKEN, HF_TOKEN ou HUGGING_FACE_HUB_TOKEN) : il est utilisé automatiquement. Enregistrez un jeton ici uniquement si vous souhaitez en dédier un spécifiquement à Dub Volpes — le jeton enregistré a la priorité.",
+        "save": "Enregistrer le jeton",
+        "saved": "Jeton enregistré.",
+        "remove": "Supprimer le jeton enregistré",
+        "removed": "Jeton supprimé — la source redevient le fichier de l'app ou les variables d'environnement (le cas échéant)."
+    }
 }

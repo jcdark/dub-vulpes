@@ -160,4 +160,19 @@
         "primary_badge": "主卡",
         "invalid": "GPU 选择无效。"
     }
+
+,
+    "hf": {
+        "title": "Hugging Face 令牌",
+        "state_set": "当前令牌（{{source}}）：{{masked}}",
+        "state_unset": "尚未配置令牌——无法下载本地引擎的模型权重。",
+        "source_saved": "应用内保存",
+        "source_file": "应用首次启动",
+        "source_environment": "环境变量",
+        "env_note": "已在环境变量中检测到令牌（FISHDUB_HF_TOKEN、HF_TOKEN 或 HUGGING_FACE_HUB_TOKEN）：将自动使用它。仅当您想为 Dub Volpes 专门指定一个令牌时才在此保存——已保存的令牌优先。",
+        "save": "保存令牌",
+        "saved": "令牌已保存。",
+        "remove": "删除已保存的令牌",
+        "removed": "令牌已删除——来源将回退到应用文件或环境变量（如存在）。"
+    }
 }

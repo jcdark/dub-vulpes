@@ -160,4 +160,19 @@
         "primary_badge": "principal",
         "invalid": "Selección de GPU no válida."
     }
+
+,
+    "hf": {
+        "title": "Token de Hugging Face",
+        "state_set": "Token activo ({{source}}): {{masked}}",
+        "state_unset": "Ningún token configurado: no se pueden descargar los pesos de los motores locales.",
+        "source_saved": "guardado en la aplicación",
+        "source_file": "primer arranque de la app",
+        "source_environment": "variables de entorno",
+        "env_note": "Se detectó un token en las variables de entorno (FISHDUB_HF_TOKEN, HF_TOKEN o HUGGING_FACE_HUB_TOKEN): se usa automáticamente. Guarde un token aquí solo si desea dedicar uno específico a Dub Volpes; el token guardado tiene prioridad.",
+        "save": "Guardar token",
+        "saved": "Token guardado.",
+        "remove": "Eliminar token guardado",
+        "removed": "Token eliminado: el origen vuelve al archivo de la app o a las variables de entorno (si existen)."
+    }
 }

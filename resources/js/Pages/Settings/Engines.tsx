@@ -17,6 +17,14 @@ import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import axios from 'axios';
 
+/** Estado do token do Hugging Face (backend: EngineSettingsController::hfTokenSettings). */
+interface HfTokenInfo {
+    set: boolean;
+    source: 'saved' | 'file' | 'environment' | null;
+    masked: string | null;
+    env_detected: boolean;
+}
+
 interface Props {
     engines: EngineCard[];
     engineDefault: string;
@@ -26,6 +34,7 @@ interface Props {
     uiLocale?: string;
     multimedia?: MultimediaSettings;
     hardware?: HardwareSettings;
+    hfToken?: HfTokenInfo;
 }
 
 const KEY_URLS: Record<string, string> = {
@@ -62,6 +71,7 @@ export default function Engines({
     uiLocale = 'pt',
     multimedia,
     hardware,
+    hfToken = {set: false, source: null, masked: null, env_detected: false},
 }: Props) {
     const {t} = useTranslation();
     const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
@@ -80,6 +90,12 @@ export default function Engines({
     const [defaultsMessage, setDefaultsMessage] = useState<{ok: boolean; messageKey: string} | null>(null);
     const [defaultsError, setDefaultsError] = useState<string | null>(null);
     const [section, setSection] = useState<'system' | 'models' | 'multimedia' | 'hardware'>('models');
+    // Token do Hugging Face (aba Sistema): estado espelha o backend; o token
+    // inteiro nunca chega ao frontend (só origem + máscara)
+    const [hf, setHf] = useState<HfTokenInfo>(hfToken);
+    const [hfInput, setHfInput] = useState('');
+    const [hfBusy, setHfBusy] = useState(false);
+    const [hfMessage, setHfMessage] = useState<{ok: boolean; messageKey: string} | null>(null);
     const [media, setMedia] = useState({
         video_codec: multimedia?.video_codec ?? 'x264',
         video_container: multimedia?.video_container ?? 'mp4',
@@ -329,6 +345,41 @@ export default function Engines({
         });
     };
 
+    // Token do Hugging Face: salva (banco, cifrado) ou remove o token
+    // especializado do app — o backend devolve o novo estado (origem+máscara)
+    const saveHfToken = async () => {
+        setHfBusy(true);
+        setHfMessage(null);
+        try {
+            const {data} = await axios.post(route('settings.hf-token.store'), {token: hfInput.trim()});
+            if (data.ok) {
+                if (data.hf) setHf(data.hf);
+                setHfInput('');
+                setHfMessage({ok: true, messageKey: 'settings.hf.saved'});
+            } else {
+                setHfMessage({ok: false, messageKey: data.message_key ?? 'settings.operation_failed'});
+            }
+        } catch {
+            setHfMessage({ok: false, messageKey: 'settings.operation_failed'});
+        } finally {
+            setHfBusy(false);
+        }
+    };
+
+    const removeHfToken = async () => {
+        setHfBusy(true);
+        setHfMessage(null);
+        try {
+            const {data} = await axios.delete(route('settings.hf-token.destroy'));
+            if (data.ok && data.hf) setHf(data.hf);
+            setHfMessage({ok: true, messageKey: data.message_key ?? 'settings.hf.removed'});
+        } catch {
+            setHfMessage({ok: false, messageKey: 'settings.operation_failed'});
+        } finally {
+            setHfBusy(false);
+        }
+    };
+
     // Multimídia: cada select salva o próprio campo nas preferências
     const saveMedia = (key: MediaKey, value: string | number) => {
         setMedia((prev) => ({...prev, [key]: value}));
@@ -425,6 +476,7 @@ export default function Engines({
 
                 <div className="min-w-0 flex-1 space-y-6">
                 {section === 'system' ? (
+                    <>
                     <section className="rounded-2xl border border-white/10 bg-gray-900/50 p-6">
                         <h2 className="text-base font-semibold text-white">{t('settings.locale.title')}</h2>
                         <p className="mt-1 text-sm text-gray-500">
@@ -448,6 +500,87 @@ export default function Engines({
                             </p>
                         )}
                     </section>
+
+                    <section className="rounded-2xl border border-white/10 bg-gray-900/50 p-6">
+                        <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+                            <KeyRound size={18} className="text-sky-400"/>
+                            {t('settings.hf.title')}
+                        </h2>
+                        <p className="mt-1 text-sm text-gray-500">{t('dashboard.hf_token.description')}</p>
+                        <ol className="mt-3 list-decimal space-y-1 ps-5 text-sm text-gray-400">
+                            <li>
+                                {t('dashboard.hf_token.step_open')}{' '}
+                                <a
+                                    href="https://huggingface.co/settings/tokens"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-sky-400 underline hover:text-sky-300"
+                                >
+                                    huggingface.co/settings/tokens
+                                </a>
+                            </li>
+                            <li>{t('dashboard.hf_token.step_create')}</li>
+                            <li>{t('dashboard.hf_token.step_paste')}</li>
+                        </ol>
+
+                        <p className="mt-3 text-sm">
+                            {hf.set ? (
+                                <span className="text-emerald-400">
+                                    {t('settings.hf.state_set', {
+                                        source: t(`settings.hf.source_${hf.source ?? 'environment'}`),
+                                        masked: hf.masked ?? '',
+                                    })}
+                                </span>
+                            ) : (
+                                <span className="text-gray-500">{t('settings.hf.state_unset')}</span>
+                            )}
+                        </p>
+                        {hf.env_detected && (
+                            <p className="mt-1 text-xs text-gray-500">{t('settings.hf.env_note')}</p>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <input
+                                type="text"
+                                value={hfInput}
+                                onChange={(e) => setHfInput(e.target.value)}
+                                placeholder="hf_xxxxxxxxxxxxxxxxxxxx"
+                                className="min-w-[280px] flex-1 rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-sky-400 focus:outline-none"
+                            />
+                            <button
+                                type="button"
+                                onClick={saveHfToken}
+                                disabled={hfBusy || hfInput.trim().length === 0}
+                                className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                {hfBusy ? <Loader2 size={14} className="animate-spin"/> : <KeyRound size={14}/>}
+                                {t('settings.hf.save')}
+                            </button>
+                            {hf.source === 'saved' && (
+                                <button
+                                    type="button"
+                                    onClick={removeHfToken}
+                                    disabled={hfBusy}
+                                    className="inline-flex items-center gap-2 rounded-md border border-red-500/30 px-4 py-2 text-sm text-red-300 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    <Trash2 size={14}/>
+                                    {t('settings.hf.remove')}
+                                </button>
+                            )}
+                        </div>
+                        {hfMessage && (
+                            <div
+                                className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
+                                    hfMessage.ok
+                                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                        : 'border-red-500/30 bg-red-500/10 text-red-300'
+                                }`}
+                            >
+                                {t(hfMessage.messageKey)}
+                            </div>
+                        )}
+                    </section>
+                    </>
                 ) : section === 'multimedia' ? (
                     <MultimediaSection
                         media={media}

@@ -104,7 +104,7 @@ class LocalEnginesTest extends TestCase
         $this->assertSame('Chatterbox VC', config('engines.sts.chatterbox_vc.label'));
     }
 
-    public function test_tts_manager_available_includes_fish_speech_engines(): void
+    public function test_tts_manager_available_includes_fish_speech_v1_e_oculta_v2(): void
     {
         Http::fake();
 
@@ -112,7 +112,10 @@ class LocalEnginesTest extends TestCase
         $ids = collect(app(TtsManager::class)->available($user))->pluck('id');
 
         $this->assertContains('fish_speech_v1', $ids);
-        $this->assertContains('fish_speech_v2', $ids);
+
+        // fish_speech_v2 (S2-Pro): pendente de desenvolvimento — enabled=false
+        // o tira dos selects e da página de Configurações
+        $this->assertNotContains('fish_speech_v2', $ids);
 
         // `configured` local é filesystem (installed), nunca health-check:
         // sem engines/ instaladas → não configurada, e nenhuma requisição sai
