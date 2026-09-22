@@ -1,144 +1,146 @@
 <p align="center">
-  <img src="public/images/logo-horizontal.png" alt="Dub Volpes" width="420">
-</p>
-
-<h1 align="center">Dub Volpes</h1>
-
-<p align="center">
-  <strong>Dublagem com IA — 100% local, 100% grátis.</strong><br>
-  Transcreva, gere vozes com clonagem, converta timbres e exporte a dublagem completa —
-  na sua máquina ou na nuvem, você escolhe.
+  <a href="README.md">🇺🇸 English</a> · <a href="README_PTBR.md">🇧🇷 Português (Brasil)</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.1-blue" alt="Versão 0.2.1">
-  <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-green" alt="Licença GPL-3.0">
-  <img src="https://img.shields.io/badge/plataforma-Windows%20%7C%20Web%20(self--hosted)-lightgrey" alt="Plataformas">
-  <img src="https://img.shields.io/badge/idiomas-pt%20%7C%20en%20%7C%20es%20%7C%20fr%20%7C%20zh-orange" alt="Idiomas da interface">
+  <img src="public/images/logo-horizontal.png" alt="Dub Vulpes" width="420">
+</p>
+
+<h1 align="center">Dub Vulpes</h1>
+
+<p align="center">
+  <strong>AI dubbing — 100% local, 100% free.</strong><br>
+  Transcribe, generate cloned voices, convert voice timbres and export the full dub —
+  on your machine or in the cloud, your choice.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.2.1-blue" alt="Version 0.2.1">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="License GPL-3.0">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Web%20(self--hosted)-lightgrey" alt="Platforms">
+  <img src="https://img.shields.io/badge/languages-pt%20%7C%20en%20%7C%20es%20%7C%20fr%20%7C%20zh-orange" alt="UI languages">
 </p>
 
 ---
 
-## O que é o Dub Volpes?
+## What is Dub Vulpes?
 
-O **Dub Volpes** é um estúdio de dublagem open-source para vídeos e audiolivros. Ele
-cobre o fluxo completo: você importa o vídeo (ou o SRT), o app **transcreve com
-diarização**, organiza o conteúdo em um **editor de áudio multi-trilha**, gera as vozes
-dubladas por IA (com **clonagem de voz** a partir de um clipe de referência), permite
-**converter o timbre** de cada trilha, separa **stems** (música/efeitos/diálogo) e
-faz o **mixdown** final em FLAC ou vídeo.
+**Dub Vulpes** is an open-source dubbing studio for videos and audiobooks. It covers
+the full workflow: import your video (or SRT), the app **transcribes with diarization**,
+organizes everything into a **multi-track audio editor**, generates AI dubbed voices
+(with **voice cloning** from a reference clip), lets you **convert the timbre** of each
+track, separates **stems** (music/effects/dialogue) and renders the final
+**mixdown** to FLAC or video.
 
-A grande diferença: **você escolhe onde a IA roda**.
+The key difference: **you choose where the AI runs**.
 
-- **Modo local** — motores de voz executam na **sua GPU** (Chatterbox, Qwen3, OmniVoice,
-  Fish Speech, Seed-VC, WhisperX). Nenhum áudio sai da sua máquina.
-- **Modo nuvem** — use sua própria chave de **Fish Audio** ou **ElevenLabs** para quem
-  preferir qualidade de serviço gerenciado. As chaves são suas, salvas na sua aplicação.
+- **Local mode** — voice engines run on **your GPU** (Chatterbox, Qwen3, OmniVoice,
+  Fish Speech, Seed-VC, WhisperX). No audio ever leaves your machine.
+- **Cloud mode** — use your own **Fish Audio** or **ElevenLabs** API key for managed
+  service quality. The keys are yours, stored in your own application.
 
-A interface está disponível em **português, inglês, espanhol, francês e chinês**
-(traduzidas por IA — revisões da comunidade são bem-vindas).
+The interface is available in **Portuguese, English, Spanish, French and Chinese**
+(AI-translated — community reviews are welcome).
 
-### Principais funcionalidades
+### Main features
 
-- 🎬 Projetos → capítulos → trilhas/clipes, com editor multi-trilha estilo DAW (autosave, mover, dividir)
-- 📝 Transcrição automática com diarização (**WhisperX**) e importação de SRT
-- 🗣️ TTS com **clonagem de voz** por clipe de referência (nuvem ou local)
-- 🎭 **Conversão de timbre (STS)** — inclusive com voz de referência por trilha
-- ✨ Criação/design de vozes (Qwen3 VoiceDesign, Fish Audio, ElevenLabs)
-- 🎚️ Separação de stems (**Demucs** / **MDX** via audio-separator)
-- 🔊 Mixdown e exportação (FLAC, áudio, SRT e vídeo)
-- 📚 Modo audiolivro (livros → capítulos → áudios ordenados)
-- 😊 Biblioteca de emoções e descritores de voz
-- ☁️ Backup por projeto no Google Drive (em desenvolvimento)
-- 🖥️ App **desktop** para Windows ou **web self-hosted**
+- 🎬 Projects → chapters → tracks/clips, with a DAW-style multi-track editor (autosave, move, split)
+- 📝 Automatic transcription with diarization (**WhisperX**) and SRT import
+- 🗣️ TTS with **voice cloning** from a reference clip (cloud or local)
+- 🎭 **Voice conversion (STS)** — including a per-track reference voice
+- ✨ Voice creation/design (Qwen3 VoiceDesign, Fish Audio, ElevenLabs)
+- 🎚️ Stem separation (**Demucs** / **MDX** via audio-separator)
+- 🔊 Mixdown and export (FLAC, audio, SRT and video)
+- 📚 Audiobook mode (books → chapters → ordered audios)
+- 😊 Emotion library and voice descriptors
+- ☁️ Per-project Google Drive backup (under development)
+- 🖥️ **Desktop** app for Windows or **self-hosted web**
 
 ---
 
-## Engines e modelos suportados
+## Supported engines and models
 
-Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é feita em
-**Configurações → Engines**, sem código.
+All engines (cloud and local) share the same internal contract — switching happens in
+**Settings → Engines**, no code required.
 
-### Nuvem (chave de API do próprio usuário)
+### Cloud (your own API key)
 
-| Engine | Uso | Modelo | Observação |
+| Engine | Use | Model | Notes |
 |---|---|---|---|
-| **Fish Audio** | TTS + clonagem | S2.1-Pro (configurável) | chave salva no app |
-| **ElevenLabs** | TTS | `eleven_multilingual_v2` (configurável) | chave por usuário |
+| **Fish Audio** | TTS + cloning | S2.1-Pro (configurable) | key stored in the app |
+| **ElevenLabs** | TTS | `eleven_multilingual_v2` (configurable) | per-user key |
 
-### Locais (rodam na sua GPU; pesos baixam na 1ª carga)
+### Local (run on your GPU; weights download on first load)
 
-| Engine | Uso | Licença do modelo | Requisito |
+| Engine | Use | Model license | Requirement |
 |---|---|---|---|
-| **Chatterbox Multilingual V3** | TTS (23 idiomas) | MIT | sidecar ai-runner |
-| **Qwen3-TTS 0.6B** (+ VoiceDesign 1.7B) | TTS + design de voz | Apache 2.0 | sidecar ai-runner |
-| **OmniVoice** | TTS zero-shot (600+ idiomas) | Apache 2.0 | sidecar dedicado |
-| **Fish Speech V1 — S1-mini** (~0,5B) | TTS | CC-BY-NC-SA (**uso pessoal**) | servidor próprio |
-| **Fish Speech V2 — S2-Pro** (4B) | TTS | modelo oficial | ⚠️ **pendente de desenvolvimento** |
-| **Chatterbox VC** | STS (conversão de timbre) | MIT | sidecar ai-runner |
-| **Seed-VC V2** | STS (conversão de timbre) | modelo oficial | sidecar dedicado |
+| **Chatterbox Multilingual V3** | TTS (23 languages) | MIT | ai-runner sidecar |
+| **Qwen3-TTS 0.6B** (+ VoiceDesign 1.7B) | TTS + voice design | Apache 2.0 | ai-runner sidecar |
+| **OmniVoice** | Zero-shot TTS (600+ languages) | Apache 2.0 | dedicated sidecar |
+| **Fish Speech V1 — S1-mini** (~0.5B) | TTS | CC-BY-NC-SA (**personal use**) | dedicated server |
+| **Fish Speech V2 — S2-Pro** (4B) | TTS | official model | ⚠️ **under development** |
+| **Chatterbox VC** | STS (timbre conversion) | MIT | ai-runner sidecar |
+| **Seed-VC V2** | STS (timbre conversion) | official model | dedicated sidecar |
 
-> **Novos modelos estão por vir.** O Dub Volpes é um projeto open-source **sem fins
-> lucrativos**: novos motores e modelos de voz serão adicionados **aos poucos**, à
-> medida que se tornarem viáveis para a comunidade (licença dos pesos, requisitos de
-> hardware, qualidade). Sugestões são muito bem-vindas.
+> **More models are coming.** Dub Vulpes is a **non-profit** open-source project: new
+> engines and voice models will be added **gradually**, as they become viable for the
+> community (weights license, hardware requirements, quality). Suggestions are very
+> welcome.
 
-### Transcrição e stems (pipeline Python local)
+### Transcription and stems (local Python pipeline)
 
-| Tarefa | Ferramenta | Nota |
+| Task | Tool | Notes |
 |---|---|---|
-| Transcrição + diarização | **WhisperX** | SRT pronto para dublar |
-| Separação de stems | **Demucs** / **MDX** (audio-separator) | música / efeitos / diálogo |
+| Transcription + diarization | **WhisperX** | SRT ready for dubbing |
+| Stem separation | **Demucs** / **MDX** (audio-separator) | music / effects / dialogue |
 
 ---
 
-## Instalação — Desktop (Windows)
+## Installation — Desktop (Windows)
 
-1. Baixe o instalador mais recente em **Releases** (`Dub Volpes-x.y.z-setup.exe`).
-2. Execute o assistente (4 passos): **idioma** → **Termo de Uso + Política de
-   Privacidade** → **GPL-3.0** → **pasta de destino**. Não pede administrador
-   (instala só para o seu usuário).
-3. Na primeira abertura o app prepara tudo sozinho: banco SQLite local migrado,
-   servidor PHP embutido e worker de fila — sem terminal, sem banco pra instalar.
+1. Download the latest installer from **Releases** (`Dub Vulpes-x.y.z-setup.exe`).
+2. Run the assisted setup (4 steps): **language** → **Terms of Use + Privacy Policy** →
+   **GPL-3.0** → **install folder**. No admin required (per-user install).
+3. On first launch the app sets everything up by itself: local SQLite database migrated,
+   embedded PHP server and queue worker — no terminal, no database to install.
 
-**Requisitos**
+**Requirements**
 
-- Windows 10 ou superior
-- GPU NVIDIA atualizada — recomendada para os **motores locais** (ver tabela acima)
-- `ffmpeg`/`ffprobe` no PATH para mixdown/exportação de vídeo (o empacotamento do
-  FFmpeg está no roteiro do projeto)
+- Windows 10 or later
+- Updated NVIDIA GPU — recommended for **local engines** (see table above)
+- `ffmpeg`/`ffprobe` on PATH for mixdown/video export (bundling FFmpeg is on the
+  project roadmap)
 
-**Primeiros passos dentro do app**
+**First steps inside the app**
 
-- Crie sua conta local (o banco é exclusivo da sua máquina).
-- **Configurações → Engines**: cadastre sua chave do Fish Audio/ElevenLabs (modo nuvem).
-- **Configurações → Sistema** (ou o modal da primeira abertura): cadastre seu **token
-  do Hugging Face** para instalar os motores locais. Se a máquina já tiver um token
-  nas variáveis de ambiente (`FISHDUB_HF_TOKEN`, `HF_TOKEN` ou
-  `HUGGING_FACE_HUB_TOKEN`), ele é usado automaticamente — o token salvo no app serve
-  para especializar o Dub Volpes e tem precedência.
-- Motores locais aparecem como *“runner inativo”* até o runtime Python embutido estar
-  disponível (item em desenvolvimento no roteiro) — as engines de nuvem funcionam desde já.
+- Create your local account (the database is exclusive to your machine).
+- **Settings → Engines**: add your Fish Audio/ElevenLabs key (cloud mode).
+- **Settings → System** (or the first-launch modal): add your **Hugging Face token** to
+  install local engines. If your machine already has a token in environment variables
+  (`FISHDUB_HF_TOKEN`, `HF_TOKEN` or `HUGGING_FACE_HUB_TOKEN`), it is used
+  automatically — a token saved in the app specializes Dub Vulpes and takes precedence.
+- Local engines show as *"runner inactive"* until the embedded Python runtime is
+  available (item under development on the roadmap) — cloud engines already work.
 
-> Instalação silenciosa (roteiros/CI): `setup.exe /S`. O instalador não é assinado
-> (projeto comunitário) — o SmartScreen pode pedir confirmação.
+> Silent install (scripts/CI): `setup.exe /S`. The installer is unsigned
+> (community project) — SmartScreen may ask for confirmation.
 
 ---
 
-## Instalação — Web (self-hosted / desenvolvimento)
+## Installation — Web (self-hosted / development)
 
-### Pré-requisitos
+### Prerequisites
 
-- **PHP ≥ 8.3** com extensões `curl`, `pdo_pgsql`/`pdo_sqlite`, `openssl`, `mbstring`,
+- **PHP ≥ 8.3** with extensions `curl`, `pdo_pgsql`/`pdo_sqlite`, `openssl`, `mbstring`,
   `fileinfo`, `dom`, `xml`, `zip`, `gd`
-- **Composer 2** e **Node 20+** (22 recomendado)
-- **Python 3.10–3.11** no PATH (para a venv dos motores locais)
-- **`ffmpeg`/`ffprobe`** no PATH (upload, mixdown, split, geração de áudio)
-- **PostgreSQL** (ou SQLite) — as migrations são agnósticas de banco
-- CA bundle configurado no `php.ini` (`curl.cainfo`) **ou** `FISH_CA_BUNDLE` no `.env`
-  (sem isso as chamadas HTTPS externas falham com erro de certificado)
+- **Composer 2** and **Node 20+** (22 recommended)
+- **Python 3.10–3.11** on PATH (for the local engines venv)
+- **`ffmpeg`/`ffprobe`** on PATH (upload, mixdown, split, audio generation)
+- **PostgreSQL** (or SQLite) — migrations are database-agnostic
+- CA bundle configured in `php.ini` (`curl.cainfo`) **or** `FISH_CA_BUNDLE` in `.env`
+  (otherwise external HTTPS calls fail with certificate errors)
 
-### Passo a passo
+### Step by step
 
 ```bash
 git clone https://github.com/jcdark/dub-vulpes.git
@@ -146,97 +148,103 @@ cd dub-vulpes
 
 composer install
 npm install
-cp .env.example .env        # ajuste o banco e as chaves
+cp .env.example .env        # set your database and keys
 php artisan key:generate
 php artisan migrate
 
-php artisan fish:env            # detecta GPU/hardware e mostra o perfil (não instala nada)
-php artisan fish:env --install  # cria a venv Python com o perfil certo (CUDA/DirectML/CPU)
+php artisan fish:env            # detects GPU/hardware and shows the profile (installs nothing)
+php artisan fish:env --install  # creates the Python venv with the right profile (CUDA/DirectML/CPU)
 
-php artisan queue:work        # fila (obrigatória para os jobs) — rode em outro terminal
-npm run build                 # assets de produção
-php artisan serve             # ou Apache/Nginx apontando para public/
+php artisan queue:work        # queue (required for jobs) — run in another terminal
+npm run build                 # production assets
+php artisan serve             # or Apache/Nginx pointing to public/
 ```
 
-Para desenvolvimento com hot reload: `npm run dev` (Vite) junto do `artisan serve`.
+For development with hot reload: `npm run dev` (Vite) alongside `artisan serve`.
 
-### Motores locais adicionais (opcional)
+### Additional local engines (optional)
 
 ```bash
-php artisan fish:engines --install=fish-speech --weights=v1   # S1-mini (roda em 12 GB)
-# Fish Speech V2 (S2-Pro): pendente de desenvolvimento
+php artisan fish:engines --install=fish-speech --weights=v1   # S1-mini (runs on 12 GB)
+# Fish Speech V2 (S2-Pro): under development
 php artisan fish:engines --install=seed-vc                    # Seed-VC V2 (STS)
-php artisan fish:engines                                      # relatório do instalado
+php artisan fish:engines                                      # installed report
 ```
 
-Cada motor ganha clone e venv próprios em `engines/` e sobe automaticamente quando um
-job precisa dele — dia a dia sem terminal.
+Each engine gets its own clone and venv under `engines/` and starts automatically when
+a job needs it — day-to-day use requires no terminal.
 
 ---
 
 ## Hardware
 
-| Perfil | Requisito | O que roda acelerado |
+| Profile | Requirement | What runs accelerated |
 |---|---|---|
-| **CUDA** (recomendado) | NVIDIA, driver ≥ 12.4 | tudo: TTS/STS locais, WhisperX (`float16`), stems |
-| **DirectML** | AMD/Intel | stems MDX; resto em CPU |
-| **CPU** | qualquer máquina | tudo roda (`int8`), porém mais lento |
+| **CUDA** (recommended) | NVIDIA, driver ≥ 12.4 | everything: local TTS/STS, WhisperX (`float16`), stems |
+| **DirectML** | AMD/Intel | MDX stems; rest on CPU |
+| **CPU** | any machine | everything runs (`int8`), just slower |
 
-Referência prática: uma **RTX 3060 12 GB** roda S1-mini, Chatterbox, Qwen3-TTS,
-OmniVoice, WhisperX e separação de stems com folga. O **S2-Pro (4B)** pede **≥ 24 GB
-de VRAM**. As vozes locais escolhem a GPU sozinhas (política de GPU primária + apoio,
-com fallback automático por VRAM).
+**Dual-GPU ready:** the system is prepared to use **two video cards in parallel** — you
+pick a **primary** GPU and a **support** GPU (Settings → Hardware) and models are loaded
+on separate boards according to available VRAM, with automatic fallback. Cards are
+matched by name (the `nvidia-smi` order can differ from torch's), so the assignment is
+stable across reboots.
 
----
-
-## Licença
-
-O **código-fonte** do Dub Volpes é distribuído sob a
-**GNU General Public License v3.0 (GPL-3.0)** — software livre, **gratuito para
-sempre**: usar, estudar, modificar e redistribuir são liberdades garantidas pela
-licença (o texto oficial está no arquivo [`LICENSE`](LICENSE)).
-
-**Atenção aos pesos dos modelos**: cada motor de IA carrega a licença do projeto que o
-mantém — **Chatterbox** (MIT), **Qwen3-TTS** e **OmniVoice** (Apache 2.0) são
-permissivas; os pesos do **Fish Speech V1 (S1-mini)** são **CC-BY-NC-SA** (**uso
-pessoal/não comercial**). Os pesos não fazem parte deste repositório: são baixados das
-fontes oficiais na primeira carga, sob as respectivas licenças.
-
-O **Termo de Uso** e a **Política de Privacidade** estão em [`docs/`](docs/)
-(revisão jurídica em andamento).
+Practical reference: an **RTX 3060 12 GB** comfortably runs S1-mini, Chatterbox,
+Qwen3-TTS, OmniVoice, WhisperX and stem separation. The **S2-Pro (4B)** needs
+**≥ 24 GB of VRAM**. Local voices pick GPUs automatically (primary + support policy,
+with VRAM-based fallback).
 
 ---
 
-## Apoiar o projeto
+## License
 
-Dub Volpes é um **projeto comunitário, sem empresa por trás**: sem CNPJ, sem
-assinatura, **gratuito para sempre** — a filosofia é 100% local e liberdade do usuário.
+The **source code** of Dub Vulpes is distributed under the
+**GNU General Public License v3.0 (GPL-3.0)** — free software, **free forever**: to
+use, study, modify and redistribute are freedoms guaranteed by the license (official
+text in the [`LICENSE`](LICENSE) file).
 
-Você pode apoiar de várias formas:
+**Attention to model weights**: each AI engine carries the license of the project that
+maintains it — **Chatterbox** (MIT), **Qwen3-TTS** and **OmniVoice** (Apache 2.0) are
+permissive; the **Fish Speech V1 (S1-mini)** weights are **CC-BY-NC-SA** (**personal /
+non-commercial use**). Weights are not part of this repository: they are downloaded
+from official sources on first load, under their respective licenses.
 
-- ⭐ **Usando e divulgando** — feedback de uso real é o que mais ajuda
-- 🐞 **Reportando issues** — bugs, hardware variado, sugestões de melhoria
-- 💻 **Contribuindo com código** — PRs são bem-vindos (correções, motores novos,
-  traduções das 5 línguas da interface)
-- 💰 **Apoio financeiro voluntário** — doações são processadas exclusivamente por
-  plataformas externas (ex.: GitHub Sponsors, Ko-fi, Apoia.se); o canal oficial está
-  sendo definido e será anunciado aqui
+The **Terms of Use** and **Privacy Policy** are in [`docs/`](docs/)
+(legal review in progress).
 
 ---
 
-## Documentação
+## Supporting the project
 
-| Doc | Conteúdo |
+Dub Vulpes is a **community project with no company behind it**: no legal entity, no
+subscription, **free forever** — the philosophy is 100% local and user freedom.
+
+You can support it in several ways:
+
+- ⭐ **Using and spreading the word** — real-world feedback is what helps most
+- 🐞 **Reporting issues** — bugs, varied hardware, improvement suggestions
+- 💻 **Contributing code** — PRs are welcome (fixes, new engines, translations for the
+  5 interface languages)
+- 💰 **Voluntary financial support** — donations are processed exclusively by external
+  platforms (e.g. GitHub Sponsors, Ko-fi, Apoia.se); the official channel is being
+  defined and will be announced here
+
+---
+
+## Documentation
+
+| Doc | Content |
 |---|---|
-| [`docs/INSTALACAO.md`](docs/INSTALACAO.md) | Ambiente de desenvolvimento completo |
-| [`docs/ENGINES.md`](docs/ENGINES.md) | Engines de voz: contratos, instalação e operação |
-| [`docs/BUILD_DESKTOP.md`](docs/BUILD_DESKTOP.md) | Compilando o instalador desktop (NativePHP) |
-| [`docs/DOCUMENTACAO_TECNICA.md`](docs/DOCUMENTACAO_TECNICA.md) | Arquitetura e referência técnica |
-| [`docs/ROTEIRO_EVOLUCAO.md`](docs/ROTEIRO_EVOLUCAO.md) | Roteiro de evolução do projeto |
-| [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md) | Configurando o backup no Google Drive |
+| [`docs/INSTALACAO.md`](docs/INSTALACAO.md) | Full development environment |
+| [`docs/ENGINES.md`](docs/ENGINES.md) | Voice engines: contracts, install and operation |
+| [`docs/BUILD_DESKTOP.md`](docs/BUILD_DESKTOP.md) | Building the desktop installer (NativePHP) |
+| [`docs/DOCUMENTACAO_TECNICA.md`](docs/DOCUMENTACAO_TECNICA.md) | Architecture and technical reference |
+| [`docs/ROTEIRO_EVOLUCAO.md`](docs/ROTEIRO_EVOLUCAO.md) | Project roadmap |
+| [`docs/GOOGLE_DRIVE_SETUP.md`](docs/GOOGLE_DRIVE_SETUP.md) | Setting up Google Drive backup |
 
 ---
 
 <p align="center">
-  <strong>Dub Volpes</strong> · GPL-3.0 · feito pela comunidade, para a comunidade 🦊
+  <strong>Dub Vulpes</strong> · GPL-3.0 · built by the community, for the community 🦊
 </p>
