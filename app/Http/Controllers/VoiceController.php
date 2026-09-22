@@ -456,7 +456,8 @@ class VoiceController extends Controller
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_TIMEOUT => 30,
             CURLOPT_SSL_VERIFYPEER => (bool) config('fish.verify_ssl', true),
-        ] + (config('fish.ca_bundle') ? [CURLOPT_CAINFO => config('fish.ca_bundle')] : []));
+        ] + (config('fish.ca_bundle') && is_file((string) config('fish.ca_bundle'))
+            ? [CURLOPT_CAINFO => config('fish.ca_bundle')] : []));
         $audio = curl_exec($curl);
         $err = curl_error($curl);
         $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
@@ -872,7 +873,8 @@ class VoiceController extends Controller
                 CURLOPT_FOLLOWLOCATION => true,
                 CURLOPT_TIMEOUT => 30,
                 CURLOPT_SSL_VERIFYPEER => (bool) config('fish.verify_ssl', true),
-            ] + (config('fish.ca_bundle') ? [CURLOPT_CAINFO => config('fish.ca_bundle')] : []));
+            ] + (config('fish.ca_bundle') && is_file((string) config('fish.ca_bundle'))
+            ? [CURLOPT_CAINFO => config('fish.ca_bundle')] : []));
             $audio = curl_exec($curl);
             $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
             curl_close($curl);

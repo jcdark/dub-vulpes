@@ -256,7 +256,11 @@ class FishAudioApi
      */
     protected function sslOptions(): array
     {
-        if ($this->caBundle) {
+        // Só aponta o CAINFO se o arquivo existir: um FISH_CA_BUNDLE velho
+        // (arquivo apagado/reinstalação) derruba a chamada inteira com
+        // "error setting certificate file" — sem o guard, nem o fallback
+        // do curl.cainfo do php.ini é usado.
+        if ($this->caBundle && is_file($this->caBundle)) {
             return [CURLOPT_CAINFO => $this->caBundle];
         }
 
