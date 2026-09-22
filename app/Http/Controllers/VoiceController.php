@@ -494,6 +494,9 @@ class VoiceController extends Controller
             'visibility' => ['required', 'string', 'in:public,unlist,private'],
             // Motor em que a voz será gerada (engines TTS ativas do sistema)
             'engine' => ['nullable', 'string', Rule::in(collect(app(TtsManager::class)->available())->pluck('id')->all())],
+            // Idioma da voz (select do modal, mesmo do "Nova Voz Local") —
+            // persiste no registro local; a Fish API não recebe idioma
+            'language' => ['nullable', 'string', 'max:10'],
             'tags' => ['nullable', 'array', 'max:20'],
             'tags.*' => ['string', 'max:50'],
             'texts' => ['nullable', 'array', 'max:20'],
@@ -571,8 +574,11 @@ class VoiceController extends Controller
             [
                 'name' => $validated['title'],
                 'description' => $validated['description'] ?? null,
-                // Mesmos campos do modelo Fish: idioma (veio da API) e tags
-                'language' => is_string($model['languages'][0] ?? null) ? $model['languages'][0] : null,
+                // Mesmos campos do modelo Fish: idioma e tags. O idioma
+                // escolhido no modal tem precedência sobre o que a API
+                // devolve no modelo criado
+                'language' => $validated['language']
+                    ?? (is_string($model['languages'][0] ?? null) ? $model['languages'][0] : null),
                 'tags' => $validated['tags'] ?? null,
             ],
         );

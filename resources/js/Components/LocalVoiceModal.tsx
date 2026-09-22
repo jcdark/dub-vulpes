@@ -44,11 +44,15 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
     const fileInputRef = useRef<HTMLInputElement>(null);
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const [fileError, setFileError] = useState<string | null>(null);
+    // Declaração legal de direitos sobre a voz — mesma do modal "Clonar Voz"
+    // (mesma chave i18n): reexigida a cada abertura
+    const [rightsConfirmed, setRightsConfirmed] = useState(false);
 
     useEffect(() => {
         if (open) {
             reset();
             setFileError(null);
+            setRightsConfirmed(false);
         }
     }, [open, reset]);
 
@@ -234,6 +238,17 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                             maxLength={2000}
                         />
                     </div>
+
+                    <label className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-xs text-gray-300">
+                        <input
+                            type="checkbox"
+                            checked={rightsConfirmed}
+                            onChange={(e) => setRightsConfirmed(e.target.checked)}
+                            required
+                            className="mt-0.5 rounded border-gray-600 bg-gray-800 text-sky-500"
+                        />
+                        <span>{t('clone_voice.rights_confirm')}</span>
+                    </label>
                 </div>
 
                 <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-4">
@@ -245,7 +260,12 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                     >
                         {t('local_voice.cancel')}
                     </button>
-                    <PrimaryButton type="submit" disabled={processing} className="!bg-sky-500 !text-gray-950">
+                    <PrimaryButton
+                        type="submit"
+                        disabled={processing || !rightsConfirmed}
+                        title={rightsConfirmed ? undefined : t('clone_voice.rights_required')}
+                        className="!bg-sky-500 !text-gray-950"
+                    >
                         {processing ? t('local_voice.sending') : t('local_voice.submit')}
                     </PrimaryButton>
                 </div>

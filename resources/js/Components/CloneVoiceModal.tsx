@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
+import LanguageSelect from '@/Components/LanguageSelect';
 
 interface Props {
     open: boolean;
@@ -25,6 +26,9 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     const [visibility, setVisibility] = useState('private');
     const [tags, setTags] = useState<string[]>([]);
     const [newTag, setNewTag] = useState('');
+    // Idioma da voz (mesmo select do modal "Nova Voz Local") — persiste no
+    // registro local da voz
+    const [language, setLanguage] = useState('pt-BR');
     const [voices, setVoices] = useState<File[]>([]);
     const [coverImage, setCoverImage] = useState<File | null>(null);
     const [enhance, setEnhance] = useState(true);
@@ -88,6 +92,7 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
         data.append('title', title);
         data.append('description', description);
         data.append('visibility', visibility);
+        data.append('language', language);
         if (engineId) data.append('engine', engineId);
         tags.forEach((tag) => data.append('tags[]', tag));
         voices.forEach((file) => data.append('voices[]', file));
@@ -178,6 +183,16 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                         <span className="text-[10px] text-gray-500">
                             {t('clone_voice.engine_hint')}
                         </span>
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-gray-300">{t('local_voice.language_label')}</span>
+                        <LanguageSelect
+                            id="clone-voice-language"
+                            value={language}
+                            onChange={setLanguage}
+                            emptyLabel={t('local_voice.language_none')}
+                        />
                     </label>
 
                     <div className="flex flex-col gap-1">
