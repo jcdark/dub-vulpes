@@ -55,10 +55,11 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                 const list = (data.engines ?? []) as TtsEngineOption[];
                 setEngines(list);
                 setEngineId((current) => {
+                    // Padrão = "Todos os Modelos" (value vazio): sem motor
+                    // preferido, a voz fica utilizável em todos. Só valida a
+                    // seleção do usuário se ele escolheu um motor específico
                     if (current && list.some((engine) => engine.id === current)) return current;
-                    // padrão: primeira nuvem configurada; senão o primeiro local
-                    const cloud = list.find((engine) => engine.kind === 'cloud' && engine.configured);
-                    return cloud?.id ?? list.find((engine) => engine.kind === 'local')?.id ?? list[0]?.id ?? '';
+                    return '';
                 });
             })
             .catch(() => setEngines([]));
@@ -130,7 +131,7 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
             <div
-                className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6"
+                className="max-h-[90vh] w-[60%] min-w-[340px] overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="mb-4 flex items-center justify-between">
@@ -166,34 +167,55 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                         />
                     </label>
 
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs font-medium text-gray-300">{t('clone_voice.engine_label')}</span>
-                        <select
-                            id="clone-engine-select"
-                            value={engineId}
-                            onChange={(e) => setEngineId(e.target.value)}
-                            className="rounded-md border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
-                        >
-                            {engines.map((engine) => (
-                                <option key={engine.id} value={engine.id}>
-                                    {engineOptionLabel(engine)}
-                                </option>
-                            ))}
-                        </select>
-                        <span className="text-[10px] text-gray-500">
-                            {t('clone_voice.engine_hint')}
-                        </span>
-                    </label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-gray-300">{t('local_voice.language_label')}</span>
+                            <LanguageSelect
+                                id="clone-voice-language"
+                                value={language}
+                                onChange={setLanguage}
+                                emptyLabel={t('local_voice.language_none')}
+                            />
+                        </label>
 
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs font-medium text-gray-300">{t('local_voice.language_label')}</span>
-                        <LanguageSelect
-                            id="clone-voice-language"
-                            value={language}
-                            onChange={setLanguage}
-                            emptyLabel={t('local_voice.language_none')}
-                        />
-                    </label>
+                        <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-gray-300">{t('clone_voice.engine_label')}</span>
+                            <select
+                                id="clone-engine-select"
+                                value={engineId}
+                                onChange={(e) => setEngineId(e.target.value)}
+                                className="rounded-md border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
+                            >
+                                <option value="">{t('clone_voice.engine_all')}</option>
+                                {engines.map((engine) => (
+                                    <option key={engine.id} value={engine.id}>
+                                        {engineOptionLabel(engine)}
+                                    </option>
+                                ))}
+                            </select>
+                            <span className="text-[10px] text-gray-500">
+                                {t('clone_voice.engine_hint')}
+                            </span>
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-gray-300">{t('clone_voice.visibility_label')}</span>
+                            <select
+                                value={visibility}
+                                onChange={(e) => setVisibility(e.target.value)}
+                                className="rounded-md border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
+                            >
+                                <option value="private">{t('clone_voice.visibility_private')}</option>
+                                <option value="unlist">{t('clone_voice.visibility_unlisted')}</option>
+                                <option value="public">{t('clone_voice.visibility_public')}</option>
+                            </select>
+                            {visibility === 'public' && (
+                                <span className="text-[10px] text-amber-400">
+                                    {t('clone_voice.public_requires_cover')}
+                                </span>
+                            )}
+                        </label>
+                    </div>
 
                     <div className="flex flex-col gap-1">
                         <span className="text-xs font-medium text-gray-300">{t('clone_voice.tags_label')}</span>
@@ -232,24 +254,6 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                     </div>
 
                     <label className="flex flex-col gap-1">
-                        <span className="text-xs font-medium text-gray-300">{t('clone_voice.visibility_label')}</span>
-                        <select
-                            value={visibility}
-                            onChange={(e) => setVisibility(e.target.value)}
-                            className="rounded-md border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
-                        >
-                            <option value="private">{t('clone_voice.visibility_private')}</option>
-                            <option value="unlist">{t('clone_voice.visibility_unlisted')}</option>
-                            <option value="public">{t('clone_voice.visibility_public')}</option>
-                        </select>
-                        {visibility === 'public' && (
-                            <span className="text-[10px] text-amber-400">
-                                {t('clone_voice.public_requires_cover')}
-                            </span>
-                        )}
-                    </label>
-
-                    <label className="flex flex-col gap-1">
                         <span className="text-xs font-medium text-gray-300">
                             {t('clone_voice.reference_audios_label')}
                         </span>
@@ -277,7 +281,7 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                         />
                     </label>
 
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                         <label className="flex items-center gap-2 text-xs text-gray-300">
                             <input
                                 type="checkbox"

@@ -34,7 +34,8 @@
     "cancel": "Cancelar",
     "cloning": "Clonando...",
     "submit": "Clonar Voz",
-    "engine_label": "Motor en el que se generará la voz",
+    "engine_label": "Motor de voz",
+    "engine_all": "Todos los Modelos",
     "engine_hint": "La voz queda disponible en tus voces ya vinculada a este motor; el primer audio subido se convierte en el clip de referencia local."
 
 ,

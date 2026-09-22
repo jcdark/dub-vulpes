@@ -34,7 +34,8 @@
     "cancel": "Cancel",
     "cloning": "Cloning...",
     "submit": "Clone Voice",
-    "engine_label": "Engine the voice will be generated with",
+    "engine_label": "Voice Engine",
+    "engine_all": "All Models",
     "engine_hint": "The voice is added to your voices already bound to this engine; the first uploaded audio becomes the local reference clip."
 
 ,

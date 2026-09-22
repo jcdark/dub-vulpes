@@ -34,7 +34,8 @@
     "cancel": "取消",
     "cloning": "克隆中...",
     "submit": "克隆语音",
-    "engine_label": "语音将生成的引擎",
+    "engine_label": "语音引擎",
+    "engine_all": "所有模型",
     "engine_hint": "该语音将添加到已绑定此引擎的语音中；第一个上传的音频将成为本地参考片段。"
 
 ,
