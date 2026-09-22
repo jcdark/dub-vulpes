@@ -75,7 +75,7 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     };
 
     const toggleTag = (tag: string) => {
-        setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+        setTags((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]));
     };
 
     const addTag = () => {
@@ -131,7 +131,7 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
             <div
-                className="max-h-[90vh] w-[60%] min-w-[340px] overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6"
+                className="max-h-[90vh] w-[60%] min-w-[340px] overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6 pb-8"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="mb-4 flex items-center justify-between">
@@ -235,11 +235,38 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                                 </button>
                             ))}
                         </div>
+                        {tags.filter((tag) => !COMMON_TAGS.includes(tag)).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                                {tags
+                                    .filter((tag) => !COMMON_TAGS.includes(tag))
+                                    .map((tag) => (
+                                        <span
+                                            key={tag}
+                                            className="flex items-center gap-1 rounded-full bg-sky-500/20 px-2.5 py-1 text-xs text-sky-300"
+                                        >
+                                            {tag}
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleTag(tag)}
+                                                className="text-sky-400 transition hover:text-white"
+                                            >
+                                                <X size={12} />
+                                            </button>
+                                        </span>
+                                    ))}
+                            </div>
+                        )}
                         <div className="flex gap-1.5">
                             <input
                                 type="text"
                                 value={newTag}
                                 onChange={(e) => setNewTag(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        addTag();
+                                    }
+                                }}
                                 placeholder={t('clone_voice.add_tag_placeholder')}
                                 className="flex-1 rounded-md border-gray-700 bg-gray-800 px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:ring-sky-500"
                             />
@@ -253,33 +280,35 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                         </div>
                     </div>
 
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs font-medium text-gray-300">
-                            {t('clone_voice.reference_audios_label')}
-                        </span>
-                        <input
-                            type="file"
-                            accept="audio/*"
-                            multiple
-                            onChange={(e) => setVoices([...(e.target.files ?? [])])}
-                            required
-                            className="text-xs text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:text-white"
-                        />
-                    </label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-gray-300">
+                                {t('clone_voice.reference_audios_label')}
+                            </span>
+                            <input
+                                type="file"
+                                accept="audio/*"
+                                multiple
+                                onChange={(e) => setVoices([...(e.target.files ?? [])])}
+                                required
+                                className="text-xs text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:text-white"
+                            />
+                        </label>
 
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs font-medium text-gray-300">
-                            {visibility === 'public'
-                                ? t('clone_voice.cover_image_required')
-                                : t('clone_voice.cover_image_optional')}
-                        </span>
-                        <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => setCoverImage(e.target.files?.[0] ?? null)}
-                            className="text-xs text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:text-white"
-                        />
-                    </label>
+                        <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-gray-300">
+                                {visibility === 'public'
+                                    ? t('clone_voice.cover_image_required')
+                                    : t('clone_voice.cover_image_optional')}
+                            </span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => setCoverImage(e.target.files?.[0] ?? null)}
+                                className="text-xs text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:text-white"
+                            />
+                        </label>
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                         <label className="flex items-center gap-2 text-xs text-gray-300">
