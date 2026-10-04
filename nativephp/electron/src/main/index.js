@@ -1,5 +1,6 @@
 import NativePHP from '#plugin';
 import { app, BrowserWindow } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import splashLogo from './splash-logo';
 
@@ -14,6 +15,37 @@ const certificate = path.join(buildPath, 'cacert.pem');
 const executable = process.platform === 'win32' ? 'php.exe' : 'php';
 const phpBinary = path.join(buildPath, 'php', executable);
 const appPath = path.join(buildPath, 'app');
+
+/**
+ * T7 — binários embutidos no pacote na frente do PATH e como env explícita:
+ *
+ * - resources/bin/ffmpeg (ffmpeg/ffprobe estáticos): o PHP chama 'ffmpeg'
+ *   hardcoded em vários pontos e o Python (audio-split.py) lê do PATH — a
+ *   env FISHDUB_FFMPEG cobre o AudioProbe;
+ * - resources/python-runtime (CPython 3.11 do python-build-standalone): é o
+ *   fallback de config('fishdub.python') — FISHDUB_PYTHON nunca viaja no
+ *   instalador (cleanup_env_keys).
+ *
+ * O servidor PHP, o queue worker e qualquer filho herdam: os spawns do
+ * plugin (callPhp/ChildProcess) fazem spread de ...process.env.
+ */
+const appResources = path.join(appPath, 'resources');
+const embeddedFfmpegDir = path.join(appResources, 'bin', 'ffmpeg');
+const embeddedPythonDir = path.join(appResources, 'python-runtime');
+
+const embeddedExe = (dir, name) =>
+    path.join(dir, process.platform === 'win32' ? `${name}.exe` : name);
+
+if (fs.existsSync(embeddedExe(embeddedFfmpegDir, 'ffmpeg'))) {
+    process.env.PATH = `${embeddedFfmpegDir}${path.delimiter}${process.env.PATH}`;
+    process.env.FISHDUB_FFMPEG = embeddedExe(embeddedFfmpegDir, 'ffmpeg');
+    process.env.FISHDUB_FFPROBE = embeddedExe(embeddedFfmpegDir, 'ffprobe');
+}
+
+if (fs.existsSync(embeddedExe(embeddedPythonDir, 'python'))) {
+    process.env.PATH = `${embeddedPythonDir}${path.delimiter}${process.env.PATH}`;
+    process.env.FISHDUB_PYTHON = embeddedExe(embeddedPythonDir, 'python');
+}
 
 /**
  * Splash flutuante (estilo Photoshop): retangular sem moldura, fundo cinza

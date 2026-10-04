@@ -133,6 +133,18 @@ class NativeAppServiceProvider implements ProvidesPhpIni
             return;
         }
 
+        // O runtime embutido (T7/M3) nasce limpo, sem as dependências do
+        // runner: só suba o sidecar quando o ambiente IA já foi preparado
+        // (o setup_env.py grava o profile). Sem esse marker o runner nasceria
+        // morto (ImportError) — no pacote ele é preparado pelo fluxo
+        // assistido de primeiro run (T7/M5). No dev (debug) o marker sempre
+        // existe; o gate é só para produção.
+        if (config('app.debug') !== true && ! is_file(storage_path('app/env-profile.json'))) {
+            $this->markRunner(false);
+
+            return;
+        }
+
         ChildProcess::start(
             [$python, 'main.py'],
             alias: 'ai-runner',

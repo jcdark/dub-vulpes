@@ -60,3 +60,8 @@ dev-certs-server.key
 # Pesos MDX de separação de stems (baixados à mão para audio-split.py —
 # o próprio script avisa quando faltam; ver resources/python/audio-split.py)
 /resources/python/models/
+
+# Binários embutidos baixados no build (T7 M2/M3 — scripts/fetch-*.php,
+# rodados pelo prebuild do native:build; não versionar ~250 MB)
+/resources/bin/ffmpeg/
+/resources/python-runtime/

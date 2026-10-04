@@ -43,42 +43,42 @@ denied em **todo** boot (`laravel.log`), pois o bloco só marcava
       `dist` com `npm run plugin:build` — o `dist/` é gitignored e o bundle
       do main (`out/main`) embala `electron-plugin/dist` via alias `#plugin`).
 
-### M2 — FFmpeg/ffprobe embutidos
+### M2 — FFmpeg/ffprobe embutidos — ✅ núcleo (04/10/2026)
 
-- Script de fetch (`scripts/fetch-ffmpeg.php`, idempotente) baixa build
-  estático win-x64 (gyan.dev "essentials" ou BtbN) e extrai
-  `ffmpeg.exe`/`ffprobe.exe` para `resources/bin/ffmpeg/` (NÃO entrar em
-  `cleanup_exclude_files`; o instalador cresce ~100–170 MB).
-- `config/fishdub.php`: cadeia de resolução `FISHDUB_FFMPEG` (dev) →
-  embutido (`base_path('resources/bin/ffmpeg/...')` se existir) → `'ffmpeg'`
-  (PATH). Idem ffprobe.
-- Refatorar os call sites hardcoded para a config (convenção já escrita em
-  `docs/tasks/README.md`): `TtsController.php:358`, `ChapterController.php:552,578`,
-  `ConvertClipVoiceSts.php:136`, `ExportChapterVideo.php:77,177`,
-  `MixdownChapterAudio.php:73`, `ExportTrackAudio.php:73,127,155,173`,
-  `GenerateClipAudio.php:280`, `GenerateTtsAudio.php:224`,
-  `OmnivoiceProvider.php:93`, `QwenTtsProvider.php:91`,
-  `ChatterboxProvider.php:110`, `MediaCodecs.php:208` (conferir ao abrir).
-- Spawns Python (jobs, `fish:*`, `LocalServerSupervisor`, boot do runner)
-  passam `PATH` com o diretório do ffmpeg embutido na frente (`audio-split.py`
-  lê ffmpeg do PATH).
+Implementação (abordagem revisada — mais enxuta que o rascunho original):
 
-### M3 — Runtime Python embutido
+- `scripts/fetch-media-bin.php` (idempotente, no `prebuild` do
+  `native:build`): baixa build estático win-x64 do gyan.dev ("essentials") e
+  extrai `ffmpeg.exe`/`ffprobe.exe` para `resources/bin/ffmpeg/`
+  (~210 MB; binários gitignored).
+- `nativephp/electron/src/main/index.js`: no boot do main, se existirem,
+  entram **na frente do PATH** e viram env explícita (`FISHDUB_FFMPEG`/
+  `FISHDUB_FFPROBE`) — servidor PHP, queue worker e qualquer filho herdam
+  (os spawns do plugin fazem spread de `...process.env`). Isso cobre os
+  call sites hardcoded de ffmpeg/ffprobe SEM refatorá-los e cobre o
+  `audio-split.py` (que lê ffmpeg do PATH).
+- Refatorar os ~20 call sites para `config('fishdub.ffmpeg')` segue como
+  **M2b (limpeza opcional)** — convenção do projeto, não bloqueia a
+  autossuficiência.
 
-- Script de fetch baixa **python-build-standalone 3.11** (install_only,
-  win-x64, ~45 MB zip) e extrai para `resources/python-runtime/` com
-  `python.exe` na raiz — a convenção que `NativeAppServiceProvider` já lê
-  para subir o ai-runner.
-- `config('fishdub.python')`: cadeia `FISHDUB_PYTHON` (dev) →
-  `resources/python-runtime/python.exe` (se existir) → `'python'` (PATH).
-- `fish:env --install` e `setup_engines.py` passam a nascer do runtime
-  embutido no pacote (venvs de engines usam `sys.executable` — resolve sozinho
-  uma vez que o interpretante correto seja usado).
-- `LocalServerSupervisor`/`config('fishdub.php_binary')`: no EXE resolver
-  pelo `PHP_BINARY` (o php empacotado em execução) em vez da descoberta por
-  WAMP/httpd.
-- Overlays cuda/dml/cpu do `setup_env.py` continuam válidos; DirectML/CPU
-  cobrem máquinas sem NVIDIA.
+### M3 — Runtime Python embutido — ✅ núcleo (04/10/2026)
+
+- `scripts/fetch-python-runtime.php` (idempotente, no `prebuild`): baixa o
+  **CPython 3.11.9** (python-build-standalone, install_only win-x64, URL
+  pinada; descoberta via API como fallback) e extrai para
+  `resources/python-runtime/python.exe` — a convenção que
+  `NativeAppServiceProvider::desktopPython()` já lia.
+- Mesma injeção do `index.js`: `FISHDUB_PYTHON` + PATH →
+  `config('fishdub.python')` do pacote aponta para o runtime embutido (sem
+  depender do PATH do usuário, que pode ser Python 3.13/3.14 sem wheels de
+  torch).
+- `NativeAppServiceProvider::startAiRunner()` ganhou guard: em produção só
+  sobe o sidecar quando `storage/app/env-profile.json` existe (o runtime
+  embutido nasce sem as dependências do runner; sem o guard ele nasceria
+  morto). O preparo da venv base é o M5.
+- Venvs dos engines (`setup_engines.py`) nascem do interpretante resolvido
+  (sys.executable) — com o FISHDUB_PYTHON embutido, ficam em Python 3.11
+  compatível com os pins de torch.
 
 ### M4 — Engines sem git
 

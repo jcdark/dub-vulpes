@@ -216,6 +216,10 @@ return [
      * Define your own scripts to run before and after the build process.
      */
     'prebuild' => [
+        // T7 M2/M3: garante ffmpeg/ffprobe e o runtime Python embutidos no
+        // pacote (idempotentes — baixam só quando falta algo)
+        'php scripts/fetch-media-bin.php',
+        'php scripts/fetch-python-runtime.php',
         'npm run build',
     ],
 

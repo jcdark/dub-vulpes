@@ -37,9 +37,12 @@ T0A Segurança/ambiente ──→ T0B Fundações de engines ──→ T1 Detec�
 >   engines falhou no desktop porque o pacote levava `FISHDUB_PYTHON` do dev e
 >   a venv apontava para um Python que não existe mais). Nova spec com marcos
 >   M1–M6: [T7-desktop-autossuficiente.md](T7-desktop-autossuficiente.md).
->   **M1 concluído** (env limpo + optimize uma vez por versão); M2 (ffmpeg
->   embutido), M3 (runtime Python embutido), M4 (engines sem git), M5
->   (primeiro run assistido) e M6 (build 0.2.2 + máquina limpa) pendentes.
+>   **M1 concluído** (env limpo + optimize 1×/versão), **M2 e M3 concluídos
+>   no núcleo** (ffmpeg/ffprobe e runtime CPython 3.11 embutidos via
+>   `scripts/fetch-*.php` no prebuild + injeção de PATH/env no main do
+>   Electron; refatoração dos call sites de ffmpeg = M2b opcional). Pendentes:
+>   M4 (engines sem git), M5 (primeiro run assistido) e M6 (validação em
+>   máquina limpa). Build 0.2.2 gerado para teste do dono.
 > - **Fish Speech V2** segue **inativo** (`enabled=false` em
 >   `config/engines.php`) até haver GPU com ~25 GB de VRAM para testes.
 > - **Assinatura Free × Premium (F6) REMOVIDA** — projeto Open Source (GPL),
