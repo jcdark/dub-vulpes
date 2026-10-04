@@ -76,6 +76,11 @@ O Pinokio é um "gerenciador de apps de IA" que o usuário instala, e cada app v
 
 **Recomendação de uso:** publique no Pinokio **agora** (beta) enquanto constrói a estratégia A para o produto final.
 
+> **Decisão do dono (04/10/2026):** esta estratégia foi **recusada/adiada** — o
+> Pinokio só recebe o Dub Vulpes **após a migração full-TS** (`MIGRACAO_FULL_TS.md`,
+> pós-F6), com launcher 100% Node/TS, **sem PHP em nenhum momento** (nem PHP
+> portable embutido no script).
+
 ---
 
 ## 3. O ambiente Python que se auto-gerencia (o coração do pedido)

@@ -10,6 +10,11 @@
 > React, teria como transformar ele 100% em React e na compilação ser só um
 > compilado de React?") · **Documentos-irmãos:** `ROTEIRO_EVOLUCAO.md`,
 > `ANALISE_DESKTOP.md`
+>
+> **Decisão do dono (04/10/2026):** a distribuição via **Pinokio** acontece
+> **somente após a conclusão desta migração (pós-F6), sem PHP em nenhum
+> momento** — o launcher Pinokio será 100% Node/TS. Proposta de launcher com
+> PHP portable (Estratégia E do `ANALISE_DESKTOP.md`) foi recusada/adiada.
 
 ---
 
