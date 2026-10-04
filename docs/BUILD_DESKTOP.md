@@ -281,7 +281,7 @@ boot do PHP e fecha quando a janela principal carrega.
   `%APPDATA%\dub-vulpes`) — só identidade de instalador/taskbar. Máquinas
   com a instalação antiga: desinstalar manualmente uma vez (Configurações →
   Apps). Alternativa à prova de falhas para testadores: **ZIP portátil**
-  (`Dub Volpes-0.2.1-portable.zip`, win-unpacked + LEIA-ME.txt — extrair e
+  (`Dub Vulpes-0.2.1-portable.zip`, win-unpacked + LEIA-ME.txt — extrair e
   rodar `dub-volpes.exe`, sem instalar nada).
 
 ### ⚠️ `native:install --publish` REGENERA `nativephp/electron/`

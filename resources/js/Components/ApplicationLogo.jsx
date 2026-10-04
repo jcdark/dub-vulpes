@@ -3,7 +3,7 @@ export default function ApplicationLogo(props) {
         <img
             {...props}
             src="/images/logo.png"
-            alt="Dub Volpes"
+            alt="Dub Vulpes"
         />
     );
 }

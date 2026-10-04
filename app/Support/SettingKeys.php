@@ -14,7 +14,7 @@ final class SettingKeys
 
     public const API_KEY_ELEVENLABS = 'api_key_elevenlabs';
 
-    // Token do Hugging Face "especializado" do Dub Volpes (Configurações →
+    // Token do Hugging Face "especializado" do Dub Vulpes (Configurações →
     // Sistema). Precedência do resolve(): este setting → arquivo legado da
     // primeira abertura do desktop → variáveis de ambiente da máquina.
     public const HF_TOKEN = 'hf_token';

@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * "Criar Voz" da página Vozes: voice design com escolha do motor (Dub Volpes /
+ * "Criar Voz" da página Vozes: voice design com escolha do motor (Dub Vulpes /
  * ElevenLabs / Qwen3 TTS / OmniVoice, as duas últimas locais) via
  * VoiceDesignPanel. Cada candidata pode ser salva direto como voz de
  * referência — o botão abre o modal de cadastro de referência com o áudio já

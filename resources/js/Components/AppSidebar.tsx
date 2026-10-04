@@ -67,11 +67,11 @@ export default function AppSidebar() {
             <nav className="flex flex-col items-center space-y-6">
                 <SidebarItem
                     href={route('dashboard')}
-                    label="Dub Volpes"
+                    label="Dub Vulpes"
                     icon={
                         <img
                             src={route('logo-white')}
-                            alt="Dub Volpes"
+                            alt="Dub Vulpes"
                             className="h-7 w-7"
                         />
                     }

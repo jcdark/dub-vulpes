@@ -8,7 +8,7 @@ use App\Models\UserSetting;
  * Token do Hugging Face usado pelos processos Python (runner, sidecars, jobs
  * e instalador de engines) via env FISHDUB_HF_TOKEN. Fontes, em ordem de
  * precedência: o token salvo em Configurações → Sistema (settings, cifrado —
- * a "especialização" do Dub Volpes), o arquivo legado gravado na primeira
+ * a "especialização" do Dub Vulpes), o arquivo legado gravado na primeira
  * abertura do desktop (storage/app/hf-token.json — no pacote o storage sobe
  * para o appdata) e, por fim, as variáveis de ambiente da máquina
  * (FISHDUB_HF_TOKEN, HF_TOKEN, HUGGING_FACE_HUB_TOKEN). Leitura fresca a cada

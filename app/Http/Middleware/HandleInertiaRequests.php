@@ -46,7 +46,7 @@ class HandleInertiaRequests extends Middleware
             // Marca e versão do app (header da tela inicial; a versão vem do
             // NativePHP — no desktop é a NATIVEPHP_APP_VERSION do build)
             'app' => [
-                'name' => 'Dub Volpes',
+                'name' => 'Dub Vulpes',
                 'version' => (string) config('nativephp.version'),
             ],
             // Contexto desktop (app empacotado): o CloseAppButton só existe lá

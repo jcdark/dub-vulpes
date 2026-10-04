@@ -169,7 +169,7 @@
         "source_saved": "salvo no aplicativo",
         "source_file": "primeira abertura do app",
         "source_environment": "variáveis de ambiente",
-        "env_note": "Token detectado nas variáveis de ambiente (FISHDUB_HF_TOKEN, HF_TOKEN ou HUGGING_FACE_HUB_TOKEN): ele é usado automaticamente. Salve um token aqui apenas se quiser especializar um para o Dub Volpes — o token salvo tem precedência.",
+        "env_note": "Token detectado nas variáveis de ambiente (FISHDUB_HF_TOKEN, HF_TOKEN ou HUGGING_FACE_HUB_TOKEN): ele é usado automaticamente. Salve um token aqui apenas se quiser especializar um para o Dub Vulpes — o token salvo tem precedência.",
         "save": "Salvar token",
         "saved": "Token salvo.",
         "remove": "Remover token salvo",
