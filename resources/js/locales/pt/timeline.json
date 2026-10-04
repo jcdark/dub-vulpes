@@ -30,5 +30,8 @@
     "delete_confirm_suffix": "e todos os seus clips ({{count}}) serão removidos permanentemente.",
     "cancel": "Cancelar",
     "save": "Salvar",
-    "confirm": "Confirmar"
+    "confirm": "Confirmar",
+    "menu_reference_voice": "Gerar Voz de Referência",
+    "menu_reference_voice_bad_size": "O áudio do clip precisa ter entre 3 e 60 segundos",
+    "menu_reference_voice_need_video": "O capítulo precisa de vídeo para capturar o avatar"
 }

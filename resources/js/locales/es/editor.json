@@ -115,5 +115,9 @@
         "progress_text": "La descarga comienza automáticamente al terminar — elige dónde guardar el archivo.",
         "frames": "Fotogramas convertidos: {{frame}} de {{total}}",
         "fps": "Velocidad de conversión: {{fps}} fotogramas por segundo"
+    },
+    "reference_voice": {
+        "preparing": "Preparando voz de referencia…",
+        "prepare_failed": "No se pudo preparar la voz de referencia a partir del clip."
     }
 }

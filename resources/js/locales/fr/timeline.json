@@ -30,5 +30,8 @@
     "delete_confirm_suffix": "et tous ses clips ({{count}}) seront définitivement supprimés.",
     "cancel": "Annuler",
     "save": "Enregistrer",
-    "confirm": "Confirmer"
+    "confirm": "Confirmer",
+    "menu_reference_voice": "Générer une voix de référence",
+    "menu_reference_voice_bad_size": "L'audio du clip doit durer entre 3 et 60 secondes",
+    "menu_reference_voice_need_video": "Le chapitre a besoin d'une vidéo pour capturer l'avatar"
 }

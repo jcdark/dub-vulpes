@@ -30,5 +30,8 @@
     "delete_confirm_suffix": "及其所有片段（{{count}}）将被永久移除。",
     "cancel": "取消",
     "save": "保存",
-    "confirm": "确认"
+    "confirm": "确认",
+    "menu_reference_voice": "生成参考声音",
+    "menu_reference_voice_bad_size": "剪辑音频长度需在 3 到 60 秒之间",
+    "menu_reference_voice_need_video": "章节需要视频才能截取头像"
 }

@@ -218,6 +218,8 @@ Route::middleware('auth')->group(function () {
         ->name('chapters.videoExport.status');
     Route::get('/projects/{project}/chapters/{chapter}/export-video/{export}/download', [ChapterController::class, 'exportVideoDownload'])
         ->name('chapters.videoExport.download');
+    Route::post('/projects/{project}/chapters/{chapter}/reference-frame', [ChapterController::class, 'referenceFrame'])
+        ->name('chapters.referenceFrame');
 });
 
 require __DIR__.'/auth.php';

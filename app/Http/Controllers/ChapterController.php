@@ -809,6 +809,76 @@ class ChapterController extends Controller
     }
 
     /**
+     * Captura um frame do vídeo original no instante pedido (segundos) e
+     * devolve o JPEG. Usado pelo editor para pré-preencher o avatar de uma
+     * voz de referência criada a partir de um clip da timeline.
+     */
+    public function referenceFrame(Request $request, Project $project, Chapter $chapter)
+    {
+        $this->authorizeAccess($project);
+        abort_unless($chapter->project_id === $project->id, 404);
+
+        $data = $request->validate([
+            'time' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        abort_unless(
+            is_string($chapter->original_video_path) && $chapter->original_video_path !== '',
+            422,
+            'O capítulo não tem vídeo para capturar o frame.'
+        );
+
+        $videoAbs = Storage::disk('public')->path($chapter->original_video_path);
+        abort_unless(is_file($videoAbs), 422, 'O arquivo de vídeo do capítulo não foi encontrado.');
+
+        $tmpDir = storage_path('app/tmp/ref-frame-'.uniqid('', true));
+        if (! mkdir($tmpDir, 0777, true) && ! is_dir($tmpDir)) {
+            abort(500, 'Falha ao criar diretório temporário.');
+        }
+
+        try {
+            $output = $tmpDir.'/frame.jpg';
+            $process = new Process([
+                config('fishdub.ffmpeg', 'ffmpeg'),
+                '-y',
+                '-ss', (string) $data['time'],
+                '-i', $videoAbs,
+                '-frames:v', '1',
+                '-q:v', '2',
+                $output,
+            ]);
+            $process->setTimeout(60);
+            $process->run();
+
+            if (! $process->isSuccessful() || ! is_file($output)) {
+                logger()->error('Falha ao capturar frame do vídeo para voz de referência', [
+                    'chapter_id' => $chapter->id,
+                    'exit_code' => $process->getExitCode(),
+                    'stderr_tail' => substr($process->getErrorOutput(), -500),
+                ]);
+                abort(500, 'Falha ao capturar o frame do vídeo.');
+            }
+
+            $bytes = file_get_contents($output);
+            abort_if($bytes === false, 500, 'Falha ao ler o frame capturado.');
+
+            return response($bytes, 200, [
+                'Content-Type' => 'image/jpeg',
+                'Cache-Control' => 'no-store',
+            ]);
+        } finally {
+            // Windows/antivírus pode segurar o diretório: pequena tentativa de retry
+            array_map('unlink', glob($tmpDir.'/*') ?: []);
+            for ($i = 0; $i < 5; $i++) {
+                if (@rmdir($tmpDir)) {
+                    break;
+                }
+                usleep(150_000);
+            }
+        }
+    }
+
+    /**
      * Prévia do ElevenLabs (binding) como amostra do card de voz — mesma
      * regra do VoiceController::localVoices na página Vozes.
      */

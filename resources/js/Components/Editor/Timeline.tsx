@@ -32,6 +32,7 @@ import {
     Piano,
     Layers,
     Trash2,
+    UserRoundPlus,
 } from 'lucide-react';
 import {
     MouseEvent as ReactMouseEvent,
@@ -81,6 +82,8 @@ interface TimelineProps {
     pixelsPerSecond: number;
     /** Estratégia híbrida TTS+STS ativa (habilita o menu "Converter com STS"). */
     hybridStsEnabled?: boolean;
+    /** O capítulo tem vídeo? (avatar da voz de referência vem do frame do vídeo) */
+    hasVideo?: boolean;
     onToggleMute: (track: TrackData) => void;
     onRename: (trackId: number, name: string) => void;
     onVolumeChange: (trackId: number, volume: number) => void;
@@ -101,6 +104,8 @@ interface TimelineProps {
     onRegenerateClipAudio: (trackId: number, clipId: number) => void;
     onClipAudioHistory: (trackId: number, clipId: number) => void;
     onConvertClipVoice: (trackId: number, clipId: number) => void;
+    /** Cria voz de referência a partir do áudio do clip (menu de contexto). */
+    onGenerateReferenceVoice?: (trackId: number, clipId: number) => void;
     onDeleteTrack: (trackId: number) => void;
     onExportSrt: (trackId: number) => void;
     onExportAudio: (trackId: number) => void;
@@ -629,6 +634,7 @@ export default function Timeline({
     currentTime,
     pixelsPerSecond,
     hybridStsEnabled = false,
+    hasVideo = false,
     onToggleMute,
     onRename,
     onVolumeChange,
@@ -649,6 +655,7 @@ export default function Timeline({
     onRegenerateClipAudio,
     onClipAudioHistory,
     onConvertClipVoice,
+    onGenerateReferenceVoice,
     onDeleteTrack,
     onExportSrt,
     onExportAudio,
@@ -828,6 +835,28 @@ export default function Timeline({
                         : t('sts_enable_hybrid'),
                 onSelect: () => {
                     onConvertClipVoice(track.id, clip.id);
+                    closeClipContextMenu();
+                },
+            });
+        }
+
+        // "Gerar voz de referência" — qualquer clip com áudio na janela
+        // compatível do cadastro (3–60s, regra do backend) e vídeo no capítulo
+        // (o avatar vem do frame do vídeo)
+        if (clip.media_path && onGenerateReferenceVoice) {
+            const clipDuration = clip.end_time - clip.start_time;
+            const sizeOk = clipDuration >= 3 && clipDuration <= 60;
+            items.push({
+                label: t('menu_reference_voice'),
+                icon: <UserRoundPlus size={15} />,
+                disabled: !sizeOk || !hasVideo,
+                title: !hasVideo
+                    ? t('menu_reference_voice_need_video')
+                    : !sizeOk
+                        ? t('menu_reference_voice_bad_size')
+                        : undefined,
+                onSelect: () => {
+                    onGenerateReferenceVoice(track.id, clip.id);
                     closeClipContextMenu();
                 },
             });

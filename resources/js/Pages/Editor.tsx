@@ -9,7 +9,7 @@ import EditorPlayer from '@/Components/Editor/EditorPlayer';
 import GenerateAudioModal from '@/Components/Editor/GenerateAudioModal';
 import GenerationStepsModal from '@/Components/Editor/GenerationStepsModal';
 import {buildModalSteps, type PlanStep} from '@/Components/Editor/generationSteps';
-import ReferenceVoiceModal, {ReferenceVoiceOption} from '@/Components/Editor/ReferenceVoiceModal';
+import ReferenceVoiceModal, {AddReferenceVoiceModal, ReferenceVoiceOption} from '@/Components/Editor/ReferenceVoiceModal';
 import Timeline, { TrackData } from '@/Components/Editor/Timeline';
 import TranscribeModal, {ApplyTranscriptionModal} from '@/Components/Editor/TranscribeModal';
 import {useAutosave} from '@/Components/Editor/useAutosave';
@@ -223,6 +223,10 @@ export default function Editor({
 
     // ---- Modal Voz de Referência (timbre-alvo do STS por track) ----
     const [referenceVoiceTrackId, setReferenceVoiceTrackId] = useState<number | null>(null);
+    // Cadastro de referência a partir de um clip da timeline: áudio do clip +
+    // frame do vídeo no playhead já preparados (abre o modal pré-preenchido)
+    const [preparedReferenceVoice, setPreparedReferenceVoice] = useState<{ audio: File; avatar: File } | null>(null);
+    const [preparingReferenceVoice, setPreparingReferenceVoice] = useState(false);
 
     // ---- Modal Gerar Áudio (clip de legenda) ----
     const [generateAudioClip, setGenerateAudioClip] = useState<{ trackId: number; clipId: number } | null>(null);
@@ -1165,6 +1169,36 @@ export default function Editor({
         setReferenceVoiceTrackId(trackId);
     };
 
+    // Voz de referência a partir de um clip de áudio da timeline: busca o
+    // áudio do clip e captura o frame do vídeo na posição ATUAL do playhead
+    // (avatar), abrindo o modal de cadastro já preenchido.
+    const generateReferenceVoiceFromClip = async (trackId: number, clipId: number) => {
+        const track = localTracks.find((t) => t.id === trackId);
+        const clip = track?.clips.find((c) => c.id === clipId);
+        if (!track || !clip?.media_path) return;
+
+        setPreparingReferenceVoice(true);
+        try {
+            const fileName = clip.media_path.split('/').pop() ?? 'clip-audio';
+            const [audioRes, frameRes] = await Promise.all([
+                axios.get(route('storage.public', {path: clip.media_path}), {responseType: 'blob'}),
+                axios.post(
+                    route('chapters.referenceFrame', [project.id, chapter.id]),
+                    {time: videoRef.current?.currentTime ?? currentTime},
+                    {responseType: 'blob'},
+                ),
+            ]);
+            setPreparedReferenceVoice({
+                audio: new File([audioRes.data], fileName, {type: audioRes.data.type || 'audio/mpeg'}),
+                avatar: new File([frameRes.data], 'frame.jpg', {type: 'image/jpeg'}),
+            });
+        } catch {
+            await appAlert(t('editor.reference_voice.prepare_failed'));
+        } finally {
+            setPreparingReferenceVoice(false);
+        }
+    };
+
     const confirmReferenceVoice = (voice: ReferenceVoiceOption | null) => {
         if (referenceVoiceTrackId === null) return;
 
@@ -1500,6 +1534,8 @@ export default function Editor({
                     selectedClipId={selectedClip?.clipId ?? null}
                     onSelectClip={(clipId, trackId) => setSelectedClip(clipId ? { clipId, trackId: trackId! } : null)}
                     onDeleteClip={deleteClip}
+                    hasVideo={Boolean(chapter.video_url)}
+                    onGenerateReferenceVoice={generateReferenceVoiceFromClip}
                 />
             </div>
 
@@ -1530,6 +1566,37 @@ export default function Editor({
                 onClose={() => setReferenceVoiceTrackId(null)}
                 onSelect={confirmReferenceVoice}
             />
+
+            {/* Modal: cadastro de voz de referência a partir de um clip da
+                timeline (áudio do clip + frame do vídeo como avatar). Ao criar,
+                a voz entra na biblioteca e aparece no modal de vínculo. */}
+            <AddReferenceVoiceModal
+                show={preparedReferenceVoice !== null}
+                initialAudio={preparedReferenceVoice?.audio ?? null}
+                initialAvatar={preparedReferenceVoice?.avatar ?? null}
+                onClose={() => setPreparedReferenceVoice(null)}
+                onCreated={() => setPreparedReferenceVoice(null)}
+            />
+
+            {/* Modal: preparando a voz de referência do clip (baixando o
+                áudio e capturando o frame do vídeo) */}
+            <Modal
+                show={preparingReferenceVoice}
+                onClose={() => {}}
+                maxWidth="md"
+                dark
+            >
+                <div
+                    id="reference-voice-wait"
+                    className="flex flex-col items-center gap-4 text-center"
+                    style={{ padding: '48px 32px' }}
+                >
+                    <Loader2 size={40} className="animate-spin text-sky-400" />
+                    <h2 className="text-lg font-semibold text-white">
+                        {t('editor.reference_voice.preparing')}
+                    </h2>
+                </div>
+            </Modal>
 
             {/* Modal: aguardando conversão STS do clip (timbre da voz de
                 referência da faixa) */}

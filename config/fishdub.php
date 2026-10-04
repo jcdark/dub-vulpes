@@ -14,6 +14,20 @@ return [
 
     'python' => env('FISHDUB_PYTHON', 'python'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Binários ffmpeg/ffprobe
+    |--------------------------------------------------------------------------
+    | O serviço do Apache (WAMP/fcgid) roda com o PATH do SISTEMA, que pode
+    | não incluir a pasta do ffmpeg (no CLI o PATH do usuário resolve).
+    | Aponte FISHDUB_FFMPEG/FISHDUB_FFPROBE para os executáveis quando o
+    | nome simples não for encontrado no contexto web.
+    */
+
+    'ffmpeg' => env('FISHDUB_FFMPEG', 'ffmpeg'),
+
+    'ffprobe' => env('FISHDUB_FFPROBE', 'ffprobe'),
+
     'hf_token' => env('FISHDUB_HF_TOKEN', ''),
 
     'models_dir' => env('FISHDUB_MODELS_DIR', storage_path('app/models')),

@@ -30,5 +30,8 @@
     "delete_confirm_suffix": "and all its clips ({{count}}) will be permanently removed.",
     "cancel": "Cancel",
     "save": "Save",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "menu_reference_voice": "Generate Reference Voice",
+    "menu_reference_voice_bad_size": "The clip audio must be between 3 and 60 seconds",
+    "menu_reference_voice_need_video": "The chapter needs a video to capture the avatar"
 }

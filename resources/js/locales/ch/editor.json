@@ -115,5 +115,9 @@
         "progress_text": "完成后下载将自动开始 — 请选择保存文件的位置。",
         "frames": "已转换帧数：{{frame}} / {{total}}",
         "fps": "转换速度：{{fps}} 帧/秒"
+    },
+    "reference_voice": {
+        "preparing": "正在准备参考声音…",
+        "prepare_failed": "无法从该剪辑准备参考声音。"
     }
 }

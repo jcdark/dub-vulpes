@@ -347,6 +347,8 @@ interface AddReferenceVoiceModalProps {
     onCreated: (voice: ReferenceVoiceOption) => void;
     /** Áudio que já entra anexado (ex.: candidata do "Criar Voz"). */
     initialAudio?: File | null;
+    /** Avatar que já entra pronto (ex.: frame do vídeo capturado no editor). */
+    initialAvatar?: File | Blob | null;
 }
 
 type SourceTab = 'fish' | 'design' | 'elevenlabs';
@@ -358,7 +360,7 @@ type SourceTab = 'fish' | 'design' | 'elevenlabs';
  * do ElevenLabs (prévia baixada). As abas de catálogo só existem com a chave
  * da respectiva API configurada.
  */
-export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio = null}: AddReferenceVoiceModalProps) {
+export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio = null, initialAvatar = null}: AddReferenceVoiceModalProps) {
     const {t} = useTranslation('translation', {keyPrefix: 'reference_voice'});
     const [name, setName] = useState('');
     const [nameTouched, setNameTouched] = useState(false);
@@ -404,8 +406,10 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
         setName('');
         setNameTouched(false);
         setAudioFile(initialAudio);
-        setAvatarBlob(null);
-        resetPreview(null);
+        // Avatar pré-preenchido (frame do vídeo capturado no editor): entra
+        // como se já tivesse passado pelo recorte — o usuário pode trocar
+        setAvatarBlob(initialAvatar);
+        resetPreview(initialAvatar ? URL.createObjectURL(initialAvatar) : null);
         setCropFile(null);
         setError(null);
         setFishQuery('');
@@ -431,7 +435,7 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
             // Candidata anexada: o usuário só completa nome/avatar
             setTab('design');
         }
-    }, [show, initialAudio]);
+    }, [show, initialAudio, initialAvatar]);
 
     // Player do áudio escolhido: object URL + duração lida dos metadados
     useEffect(() => {
