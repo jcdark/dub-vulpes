@@ -84,6 +84,12 @@ return [
         // ser resolvido pelo PATH do sistema até a T7 embutir o ffmpeg
         'FISHDUB_FFMPEG',
         'FISHDUB_FFPROBE',
+        // Mesmo caso: a venv .venv-fishdub do dev não existe na máquina do
+        // usuário (e o pyvenv dela pode apontar para um Python base que não
+        // existe mais — "No Python at ..." em todo install de engines). No
+        // pacote o interpretante é resolvido pelo PATH/fallback do
+        // fishdub.python até a T7 embutir o runtime (resources/python-runtime)
+        'FISHDUB_PYTHON',
         'AWS_*',
         'AZURE_*',
         'GITHUB_*',

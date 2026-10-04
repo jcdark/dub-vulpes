@@ -32,8 +32,14 @@ T0A Segurança/ambiente ──→ T0B Fundações de engines ──→ T1 Detec�
 >   OAuth por projeto) está implementado, mas falta `GOOGLE_CLIENT_ID`/`SECRET`
 >   no `.env`; T11 (upload) e T12 (restauração) nem começaram. Executar quando
 >   o backup voltar a ser prioridade.
-> - **T7** (continuação desktop: runtime Python embutido, downloads com splash,
->   auto-update, assinatura de código, mac/linux) permanece **futura**.
+> - **T7** (**REATIVADA em 04/10/2026** por decisão do dono: "a aplicação tem
+>   que ser instalável, independente do ambiente do usuário" — o install dos
+>   engines falhou no desktop porque o pacote levava `FISHDUB_PYTHON` do dev e
+>   a venv apontava para um Python que não existe mais). Nova spec com marcos
+>   M1–M6: [T7-desktop-autossuficiente.md](T7-desktop-autossuficiente.md).
+>   **M1 concluído** (env limpo + optimize uma vez por versão); M2 (ffmpeg
+>   embutido), M3 (runtime Python embutido), M4 (engines sem git), M5
+>   (primeiro run assistido) e M6 (build 0.2.2 + máquina limpa) pendentes.
 > - **Fish Speech V2** segue **inativo** (`enabled=false` em
 >   `config/engines.php`) até haver GPU com ~25 GB de VRAM para testes.
 > - **Assinatura Free × Premium (F6) REMOVIDA** — projeto Open Source (GPL),
@@ -145,7 +151,9 @@ landing page (F2) · gravação de voz no navegador
 > workspaces)** — o pedido original de réplica colaborativa foi reposcopado
 > pelo dono para backup.
 
-Desktop — **T7 futura** (após T6): bundling/on-demand do runtime Python
-(python-build-standalone/micromamba), downloads de modelos com splash e perfis
-lite/core/full, detecção de GPU no primeiro run, FFmpeg embutido, auto-update,
-assinatura de código efetiva (Azure Trusted Signing), build mac/linux.
+Desktop — **T7 reativada (04/10/2026)**, spec em
+[T7-desktop-autossuficiente.md](T7-desktop-autossuficiente.md): runtime Python
+embutido (python-build-standalone/micromamba), downloads com progresso e
+perfis lite/core/full, FFmpeg embutido, engines sem git, boot sem erro de
+escrita; auto-update e assinatura efetiva (Azure Trusted Signing) ficam para a
+sequência; build mac/linux depois.

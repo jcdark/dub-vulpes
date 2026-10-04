@@ -46,6 +46,18 @@ function shouldOptimize() {
     // return runningSecureBuild();
 }
 
+function shouldAttemptOptimize(store) {
+    /*
+     * Attempt once per app version: on per-machine installs (Program Files)
+     * bootstrap/cache is read-only, so `artisan optimize` fails with
+     * Permission denied — without this gate it would fail on EVERY launch.
+     * The app runs fine without the config cache; the next version bump
+     * retries automatically.
+     */
+
+    return store.get('optimized_version') !== app.getVersion();
+}
+
 function hasNightwatchInstalled(appPath: string) {
     const candidateRoots = [appPath, join(appPath, 'build', '__nativephp_app_bundle')];
 
@@ -419,16 +431,19 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
     }
 
     // Cache the project
-    if (shouldOptimize()) {
+    if (shouldOptimize() && shouldAttemptOptimize(store)) {
         console.log('Caching view and routes...');
 
         const result = callPhpSync(['artisan', 'optimize'], phpOptions, phpIniSettings);
 
         if (result.status !== 0) {
-            console.error('Failed to cache view and routes:', result.stderr.toString());
-        } else {
-            store.set('optimized_version', app.getVersion());
+            console.error('Failed to cache view and routes (will not retry this version):', result.stderr.toString());
         }
+
+        // Grava a versão independentemente do resultado: em instalação
+        // per-machine (Program Files) o bootstrap/cache é read-only e o
+        // optimize falharia em todo boot. A próxima versão volta a tentar.
+        store.set('optimized_version', app.getVersion());
     }
 
     // Migrate the database

@@ -315,9 +315,13 @@ NATIVEPHP_AZURE_CODE_SIGNING_ACCOUNT_NAME=...
 NATIVEPHP_AZURE_CERTIFICATE_PROFILE_NAME=...
 ```
 
-## Fora do escopo agora (T7)
+## Fora do escopo agora → **T7 REATIVADA (04/10/2026)**
 
-Bundling/on-demand do runtime Python (python-build-standalone), downloads de
-modelos com splash e perfis (lite/core/full), detecção de GPU no primeiro
-run, FFmpeg embutido, auto-update (updater do NativePHP já tem config pronta
-para github/s3/spaces), assinatura efetiva, build mac/linux.
+O escopo abaixo agora tem spec própria com marcos M1–M6:
+[docs/tasks/T7-desktop-autossuficiente.md](tasks/T7-desktop-autossuficiente.md).
+**M1 concluído** (04/10/2026): `FISHDUB_PYTHON` fora do pacote
+(`cleanup_env_keys`) e `artisan optimize` tenta uma vez por versão no boot
+(`electron-plugin/src/server/php.ts` — instalações per-machine em Program
+Files têm bootstrap/cache read-only; o erro "Permission denied" repetia em
+todo boot). Auto-update, assinatura efetiva e mac/linux continuam para a
+sequência da T7.
