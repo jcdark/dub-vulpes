@@ -1,12 +1,16 @@
 # Roteiro de Evolução — fishDub
 
 > **Escopo:** plano de implementação das novas frentes (transcrição WhisperX, TTS
-> multi-provedor com ElevenLabs, TTS/STS locais, conversão de timbre, nova página
-> inicial e modelo de assinatura/licença) **dentro do Laravel/PHP atual**, na ordem
+> multi-provedor com ElevenLabs, TTS/STS locais, conversão de timbre e nova página
+> inicial) **dentro do Laravel/PHP atual**, na ordem
 > correta de dependências, para **só depois** empacotar como desktop (NativePHP v2 —
 > ver `ANALISE_DESKTOP.md`).
 >
-> **Data:** 2026-09-04 (rev. 3 — Fish Speech no plano Free/uso pessoal; tiers Free × Premium) · **Documentos-irmãos:** `DOCUMENTACAO_TECNICA.md`, `ANALISE_DESKTOP.md`
+> **Data:** 2026-09-04 (rev. 3) · **Rev. 4 — 04/10/2026:** **assinatura/licença
+> Free × Premium (Fase 6) REMOVIDA do escopo** — o projeto é Open Source (GPL-3.0),
+> grátis para sempre, com versões antecipadas para patrocinadores. Menções pontuais
+> a planos/gating nas seções §7.4, §9, §10, §12 e §13 ficam obsoletas com esta
+> decisão. **Documentos-irmãos:** `DOCUMENTACAO_TECNICA.md`, `ANALISE_DESKTOP.md`
 
 ---
 
@@ -15,7 +19,7 @@
 | Papel | Motores | Observações |
 |---|---|---|
 | **TTS (nuvem)** | Fish Audio API (S2.1-Pro) · ElevenLabs API (`eleven_multilingual_v2` default, `eleven_v3` opt-in) | BYO key do usuário |
-| **TTS (local)** | **Chatterbox Multilingual V3** (MIT, finetune pt-BR) · **Fish Speech local V1 (OpenAudio S1-mini) e V2 (S2/S2-Pro)** | ⚠️ Fish Speech: licença **não-comercial** → motor do plano **Free/uso pessoal** com aviso NC (§7.3) |
+| **TTS (local)** | **Chatterbox Multilingual V3** (MIT, finetune pt-BR) · **Fish Speech local V1 (OpenAudio S1-mini) e V2 (S2/S2-Pro)** | ⚠️ Fish Speech: licença **não-comercial** → disponível para **uso pessoal** com aviso NC (§7.3) |
 | **STS (conversão de timbre)** | **ChatterboxVC** (`ChatterboxVC.generate()`, MIT) · **Seed-VC V2** (zero-shot, GPL-3.0 por processo separado) | Default: **Chatterbox V3 para TTS e STS** |
 | **Default de fábrica** | TTS = Chatterbox V3 · STS = Chatterbox V3 | Um único modelo residente cumpre os dois papéis (menos VRAM/disco) |
 
@@ -26,15 +30,14 @@ RVC/Applio (plan B do STS local, caso Seed-VC/ChatterboxVC decepcionem na POC).
 **MulliVC**: mantido apenas como **referência de qualidade** (paper sem código/pesos
 públicos — 0 modelos/0 Spaces no HF, sem reimplementação comunitária).
 
-**Planos (decisão rev. 3):**
-- **Free** (login e senha obrigatórios, sem custo): acesso ao editor completo e ao
-  **Fish Speech local V1/V2 para uso pessoal** — ao selecionar o motor, o usuário aceita
-  o aviso de que **áudios gerados não podem ser comercializados** (§7.3). Estratégia
-  `tts` apenas; STS bloqueado.
-- **Premium** (assinatura): demais motores TTS (Chatterbox V3, Fish Audio API,
-  ElevenLabs API) + estratégia **TTS+STS** e STS manual.
-- Default de fábrica: **Chatterbox V3 (TTS e STS)** no Premium; no Free o default
-  efetivo é **Fish Speech** (único motor do plano).
+**Modelo de distribuição (decisão rev. 4, 04/10/2026):**
+- **Sem planos e sem assinatura** — a Fase 6 (licenciamento Free × Premium, §11)
+  foi **removida do escopo**: o projeto é **Open Source (GPL-3.0), grátis para
+  sempre** (decisão do dono em 12/09/2026). Versões antecipadas para
+  patrocinadores substituem a monetização.
+- Todos os motores ficam disponíveis a todos os usuários. O **aviso NC do Fish
+  Speech** (§7.3) permanece: é limitação da licença do modelo, não gating de plano.
+- Default de fábrica: **Chatterbox V3 (TTS e STS)**.
 
 ---
 
@@ -45,9 +48,9 @@ públicos — 0 modelos/0 Spaces no HF, sem reimplementação comunitária).
 | 1 | **Transcrição WhisperX** | Fecha o ciclo da dublagem sem SRT externo: vídeo → texto → vozes → mix | Média | 1 |
 | 2 | **Nova página inicial** | Identidade de produto (hoje cai na Welcome do Laravel) | Baixa | 2 |
 | 3 | **TTS multi-provedor (Fish + ElevenLabs) + vozes unificadas** | Usuário escolhe provedor; uma voz serve em todos os motores | Média | 3 |
-| 4 | **TTS local (Chatterbox V3 + Fish Speech)** | Geração sem chave de API — pré-requisito do instalador; Fish Speech vira o motor do plano Free | Média/Alta | 4 |
+| 4 | **TTS local (Chatterbox V3 + Fish Speech)** | Geração sem chave de API — pré-requisito do instalador; Fish Speech fica com aviso NC de uso pessoal (§7.3) | Média/Alta | 4 |
 | 5 | **STS — troca de timbre (ChatterboxVC + Seed-VC)** | "TTS qualquer + timbre da voz escolhida" e "performance humana + timbre" | Alta | 5 |
-| 6 | **Assinatura / licença de uso** | Monetização: planos, chave de licença, ativação, gating | Média/Alta | 6 |
+| ~~6~~ | ~~**Assinatura / licença de uso**~~ | **REMOVIDA (rev. 4)** — projeto Open Source, sem monetização por assinatura | — | — |
 | 7 | **Empacotamento desktop** | Instalador "só instalar e usar" (NativePHP v2 + micromamba) | Alta | 7 |
 
 Princípio de ordenação (pedido explícito): **tudo novo é feito no PHP/Laravel
@@ -62,15 +65,14 @@ F0 Fundações (interfaces TTS/STS, vozes canônicas, settings, lockfile, segura
  ├──→ F3 Multi-provedor TTS + vozes .. precisa das interfaces e do modelo de vozes da F0
  │       └──→ F4 TTS local ........... reusa interface + Model Registry
  │              └──→ F5 STS .......... reusa vozes canônicas + Model Registry
- ├──→ F6 Licenciamento ............... independente após F0
  └──────────────────────────────────→ F7 Desktop (consome todas)
 ```
 
 ### Estimativa total (1 desenvolvedor, dias úteis aproximados)
 
-| Fase | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | **Total** |
-|------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:---:|
-| Dias | 3–5 | 4–7 | 1–2 | 4–6 | 6–10 | 7–12 | 5–8 | 10–20 | **~40–70** |
+| Fase | 0 | 1 | 2 | 3 | 4 | 5 | 7 | **Total** |
+|------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:---:|
+| Dias | 3–5 | 4–7 | 1–2 | 4–6 | 6–10 | 7–12 | 10–20 | **~35–62** |
 
 ---
 
@@ -428,59 +430,16 @@ emoção, artefatos, velocidade na GPU alvo.
 
 ---
 
-## 11. Fase 6 — Assinatura / licença de uso
+## 11. ~~Fase 6 — Assinatura / licença de uso~~ — REMOVIDA (rev. 4)
 
-**Um núcleo serve dois contextos:** (a) web/SaaS público e (b) app desktop validando
-contra o servidor central.
-
-### 11.1 Modelo de dados
-- `plans`: `code`, `name`, `price_cents`, `features` json, `limits` json
-  (ex.: `{max_projects, exports_mes, engines:[...], sts: bool, fish_speech_local: bool}`).
-- `licenses`: `user_id` nullable, `key` única, `plan_code`, `status`
-  (`trial|active|past_due|canceled`), `expires_at`.
-- `license_activations`: `license_id`, `fingerprint`, `hostname`, `platform`,
-  `activated_at`, `last_seen_at`, `revoked_at` — limite de N dispositivos/plano.
-- `payments`/`subscriptions` (gateway_id, status, payload).
-
-### 11.2 Núcleo técnico
-- Middleware `EnsureLicense` gateando features/rotas (web + API desktop).
-- Ativação: `POST /api/license/activate {key, fingerprint}` → **token assinado
-  Ed25519 (libsodium)** com plano, features, expiração, fingerprint. Desktop valida
-  **offline** com chave pública embutida, grace period e revalidação periódica.
-- Admin: painel (Filament opcional; MVP = geração manual de chaves).
-- Pagamentos (6b): Stripe ou Mercado Pago/Pagar.me (BR/PIX) → webhook ativa licença.
-- **Free também exige login** (conta criada in-app; no desktop, tela de login no
-  primeiro boot). É o que amarra o aceite NC do Fish Speech ao usuário (§7.3) e
-  alimenta a conversão Free → Premium. Grace period offline de login: 7 dias.
-
-### 11.3 Gating de planos (rev. 3 — Free × Premium)
-
-| Recurso | Free | Premium |
-|---|---|---|
-| Login (obrigatório nos dois planos) | ✔ | ✔ |
-| Editor + stems + mixdown + transcrição WhisperX | ✔ | ✔ |
-| **Fish Speech local V1/V2** (uso pessoal, aceite NC §7.3) | ✔ | ✔\* |
-| Chatterbox V3 (TTS local) | — | ✔ |
-| Fish Audio API / ElevenLabs API (BYO key) | — | ✔ |
-| Estratégia **TTS+STS** + STS manual | — | ✔ |
-| Batch/treinos (futuro "Studio") | — | — |
-
-O Free é o **tier de entrada para uso pessoal**: sem custo e sem chave de API, o
-usuário dubla projetos pessoais com Fish Speech — e migra para Premium quando precisa
-dos demais motores ou do modo TTS+STS.
-
-\* No Premium o Fish Speech continua disponível **apenas com o mesmo aceite NC**
-(áudios não-comerciais); quem gera para comercializar usa Chatterbox (MIT) ou a API.
-(Ajustável via `plans.features.fish_speech_local` se preferir confinar 100% ao Free.)
-
-### 11.4 Critérios de aceite
-- Licença expirada → features bloqueadas com aviso, **dados preservados**.
-- Ativar/desativar dispositivo; limite respeitado.
-- Token offline deixa de valer após revogação dentro da janela de tolerância.
-- Conta Free gera com Fish Speech **somente após** o aceite NC (registro em
-  `users.nc_fish_speech_ack_at`); engines Premium e `tts_sts` bloqueadas com cadeado.
-- Downgrade Premium → Free: projetos e vozes preservados; clips existentes intactos,
-  novas gerações restritas ao Fish Speech + estratégia `tts`.
+> **Removida em 04/10/2026 (rev. 4, decisão do dono):** o projeto é **Open Source
+> (GPL-3.0), grátis para sempre** — não há planos, licenças de uso nem gating de
+> features. A monetização é substituída por **apoios voluntários com acesso
+> antecipado a versões para patrocinadores** (ver docs legais v2.0). O texto
+> original desta seção (planos Free × Premium, tokens Ed25519, gateways de
+> pagamento) permanece no histórico do Git (rev. 3). O **aceite NC do Fish
+> Speech** (§7.3) continua obrigatório na UI: é limitação da licença do modelo,
+> não gating de plano.
 
 ---
 
@@ -491,12 +450,11 @@ Conforme `ANALISE_DESKTOP.md` (estratégia A). Novidades herdadas das fases:
 1. **Lockfile por perfil**: `lite` (Chatterbox + stems MDX), `core` (+ WhisperX +
    Seed-VC), `full` (+ Fish Speech local + CUDA torch). **Pesos do Fish Speech nunca
    vão no instalador**: download on-demand a partir da fonte original com aceite NC
-   (§7.3); o kill-switch do motor responde ao plano/licença.
+   (§7.3); o kill-switch do motor segue o flag `enabled` de `config/engines.php`.
 2. **Downloads on-demand**: modelos Whisper, Chatterbox, Fish Speech, Seed-VC —
    pela tela "Modelos locais" (§7.4), apontando para `%APPDATA%/models-cache`.
 3. **Splash bootstrap estendido**: detectar GPU (`nvidia-smi`) → CUDA/DirectML/CPU
    e instalar o perfil certo; incluir boot do sidecar ai-runner (§9.2).
-4. **Licença**: checagem do token Ed25519 na inicialização (F6).
 
 Entregáveis: instalador Windows assinado (NSIS/Inno), POC driver Tauri, auto-update,
 canal beta Pinokio se desejado.

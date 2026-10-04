@@ -74,6 +74,11 @@ return [
         // abertura, vai em storage/app/hf-token.json) — nunca embutir o token
         // da máquina de dev no pacote
         'FISHDUB_HF_TOKEN',
+        // Chaves de nuvem também são por usuário (Configurações → Engines,
+        // settings cifrados): o fallback global do .env de dev não pode vazar
+        // para o instalador
+        'FISH_API_KEY',
+        'ELEVENLABS_API_KEY',
         'AWS_*',
         'AZURE_*',
         'GITHUB_*',

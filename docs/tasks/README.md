@@ -26,6 +26,19 @@ T0A Segurança/ambiente ──→ T0B Fundações de engines ──→ T1 Detec�
 > executar com o dono reativando o pedido). Sem servidor próprio (decisão do
 > dono); provedor primeiro = Google Drive atrás da interface
 > `CloudStorageProvider`.
+>
+> **Atualização (04/10/2026, decisão do dono):**
+> - **T10–T12 (backup Google Drive) viraram TASK FUTURA** — o T10 (vínculo
+>   OAuth por projeto) está implementado, mas falta `GOOGLE_CLIENT_ID`/`SECRET`
+>   no `.env`; T11 (upload) e T12 (restauração) nem começaram. Executar quando
+>   o backup voltar a ser prioridade.
+> - **T7** (continuação desktop: runtime Python embutido, downloads com splash,
+>   auto-update, assinatura de código, mac/linux) permanece **futura**.
+> - **Fish Speech V2** segue **inativo** (`enabled=false` em
+>   `config/engines.php`) até haver GPU com ~25 GB de VRAM para testes.
+> - **Assinatura Free × Premium (F6) REMOVIDA** — projeto Open Source (GPL),
+>   grátis para sempre; versões antecipadas para patrocinadores (rev. 4 do
+>   ROTEIRO_EVOLUCAO.md).
 
 | Task | Arquivo | Depende de | Item do pedido | Tamanho |
 |---|---|---:|---|:--:|
@@ -39,9 +52,9 @@ T0A Segurança/ambiente ──→ T0B Fundações de engines ──→ T1 Detec�
 | T6 | [T6-nativephp-executavel.md](T6-nativephp-executavel.md) | T5 (mín. T4) | **executável desktop** | G |
 | T8 | [T8-omnivoice-tts.md](T8-omnivoice-tts.md) | T4, T5 | **OmniVoice como TTS** (clonagem local) | G |
 | T9 | [T9-omnivoice-voice-design.md](T9-omnivoice-voice-design.md) | T8 | OmniVoice no Criar Voz | M |
-| T10 | [T10-backup-conta-google.md](T10-backup-conta-google.md) | — | **Backup: conta Google + provider de nuvem** | G |
-| T11 | [T11-backup-projetos.md](T11-backup-projetos.md) | T10 | **Backup: projetos (gerados + manifesto)** | G |
-| T12 | [T12-backup-banco-restauracao.md](T12-backup-banco-restauracao.md) | T10 | **Backup: base de dados + restauração** | M |
+| T10 | [T10-backup-conta-google.md](T10-backup-conta-google.md) | — | **Backup: conta Google + provider de nuvem** (futura — 04/10) | G |
+| T11 | [T11-backup-projetos.md](T11-backup-projetos.md) | T10 | **Backup: projetos (gerados + manifesto)** (futura — 04/10) | G |
+| T12 | [T12-backup-banco-restauracao.md](T12-backup-banco-restauracao.md) | T10 | **Backup: base de dados + restauração** (futura — 04/10) | M |
 | T13 | [T13-workspaces-colaboracao.md](T13-workspaces-colaboracao.md) | T10–T12 | (esboço futuro — não executar sem o dono) | — |
 
 Mapeamento pedido → tasks: **#1** = T2 · **#2** = T1 · **#3** = T5 (com T4 como
@@ -108,7 +121,8 @@ base) · **#4** = T3 (com T0B como base) · **executável** = T6.
 ## Fora desta leva (não implementar; já previstas no roteiro)
 
 Clonagem de voz via API do ElevenLabs (a T0B cobre importação/consumo) ·
-gating Free × Premium (F6) · landing page (F2) · gravação de voz no navegador
+gating Free × Premium (F6 — **removido do projeto**, rev. 4 do roteiro) ·
+landing page (F2) · gravação de voz no navegador
 (MediaRecorder) · diarização no modo transcrição.
 
 > **Atualização (04/09/2026, pós-implementação):** ElevenLabs (T0B), Fish
