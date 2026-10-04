@@ -79,6 +79,11 @@ return [
         // para o instalador
         'FISH_API_KEY',
         'ELEVENLABS_API_KEY',
+        // Caminhos de ffmpeg/ffprobe são específicos da máquina de dev (o
+        // Apache/fcgid não tem o PATH do usuário); no pacote o binário deve
+        // ser resolvido pelo PATH do sistema até a T7 embutir o ffmpeg
+        'FISHDUB_FFMPEG',
+        'FISHDUB_FFPROBE',
         'AWS_*',
         'AZURE_*',
         'GITHUB_*',
