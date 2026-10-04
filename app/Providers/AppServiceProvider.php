@@ -6,8 +6,10 @@ use App\Models\User;
 use App\Services\FishAudioApi;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -51,5 +53,28 @@ class AppServiceProvider extends ServiceProvider
         // (Gate::has() = false). Este define resolve; non-admin continua
         // barrado pelo Gate normal.
         Gate::define('viewLogViewer', fn (User $user) => $user->hasRole('Admin'));
+
+        // /storage/{path} (disco public, serve=true) precisa responder a
+        // Range com 206/Content-Range: o default do framework (StreamedResponse)
+        // devolve 200 com o arquivo inteiro e sem Accept-Ranges, e sem isso o
+        // <video> do editor não consegue posicionar o meio de um vídeo grande —
+        // o seek falha e o playhead da timeline volta para 0 (bug visto com o
+        // episódio de 30 MB). BinaryFileResponse trata Range/Accept-Ranges/
+        // Last-Modified nativamente (Router::toResponse chama prepare()).
+        // Preserva os headers de no-store/CSP do ServeFile e o MIME deduzido
+        // pelo adapter (igual ao response() antigo — extensão, não conteúdo).
+        Storage::disk('public')->serveUsing(function ($request, $path, $headers) {
+            $disk = Storage::disk('public');
+            $headers['Content-Type'] ??= $disk->mimeType($path);
+            $headers['Content-Length'] ??= $disk->size($path);
+
+            return new BinaryFileResponse(
+                $disk->path($path),
+                200,
+                $headers,
+                true,
+                'inline',
+            );
+        });
     }
 }
