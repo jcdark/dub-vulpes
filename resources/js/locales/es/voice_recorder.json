@@ -1,0 +1,10 @@
+{
+  "record": "Grabar mi voz",
+  "stop": "Detener grabación",
+  "discard": "Descartar grabación",
+  "recording": "Grabando",
+  "processing": "Procesando audio…",
+  "error_permission": "No se pudo acceder al micrófono — revisa el permiso del navegador.",
+  "error_unavailable": "La grabación no es compatible con este navegador.",
+  "error_process": "Error al procesar la grabación."
+}

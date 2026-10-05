@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import LanguageSelect from '@/Components/LanguageSelect';
+import VoiceRecorderButton from '@/Components/VoiceRecorderButton';
 
 interface Props {
     open: boolean;
@@ -285,14 +286,24 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
                             <span className="text-xs font-medium text-gray-300">
                                 {t('clone_voice.reference_audios_label')}
                             </span>
-                            <input
-                                type="file"
-                                accept="audio/*"
-                                multiple
-                                onChange={(e) => setVoices([...(e.target.files ?? [])])}
-                                required
-                                className="text-xs text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:text-white"
-                            />
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="file"
+                                    accept="audio/*"
+                                    multiple
+                                    onChange={(e) => setVoices([...(e.target.files ?? [])])}
+                                    // A gravação pelo microfone já entrega o
+                                    // arquivo: o input nativo não pode travar
+                                    // o submit com required nesse caso.
+                                    required={voices.length === 0}
+                                    className="min-w-0 flex-1 text-xs text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:text-white"
+                                />
+                                {/* Gravar a própria voz (até 2 min) → soma às
+                                    amostras de clonagem */}
+                                <VoiceRecorderButton
+                                    onRecorded={(file) => setVoices((current) => [...current, file])}
+                                />
+                            </div>
                         </label>
 
                         <label className="flex flex-col gap-1">

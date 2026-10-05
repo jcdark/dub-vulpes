@@ -2,6 +2,7 @@ import Modal from '@/Components/Modal';
 import AvatarCropper from '@/Components/AvatarCropper';
 import VoiceCard from '@/Components/VoiceCard';
 import VoiceDesignPanel from '@/Components/VoiceDesignPanel';
+import VoiceRecorderButton from '@/Components/VoiceRecorderButton';
 import type {FishVoice} from '@/Pages/Voices/Index';
 import {AudioLines, CheckCircle2, Clock3, CloudDownload, Image as ImageIcon, Loader2, Music, Play, Plus, Search, Trash2, UserRound, X} from 'lucide-react';
 import {KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState} from 'react';
@@ -752,18 +753,31 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
                                     className="hidden"
                                     onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
                                 />
-                                <button
-                                    type="button"
-                                    onClick={() => audioInputRef.current?.click()}
-                                    className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition ${
-                                        audioFile
-                                            ? 'border-emerald-500/40 bg-emerald-500/5 text-emerald-300'
-                                            : 'border-dashed border-gray-600 text-gray-400 hover:border-sky-400 hover:text-sky-400'
-                                    }`}
-                                >
-                                    <Music size={14}/>
-                                    {audioFile ? audioFile.name : t('choose_audio_file')}
-                                </button>
+                                <div className="flex items-stretch gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => audioInputRef.current?.click()}
+                                        className={`flex w-full flex-1 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition ${
+                                            audioFile
+                                                ? 'border-emerald-500/40 bg-emerald-500/5 text-emerald-300'
+                                                : 'border-dashed border-gray-600 text-gray-400 hover:border-sky-400 hover:text-sky-400'
+                                        }`}
+                                    >
+                                        <Music size={14}/>
+                                        {audioFile ? audioFile.name : t('choose_audio_file')}
+                                    </button>
+                                    {/* Gravar a própria voz (até 2 min) → vira
+                                        o áudio de referência (descarta a voz
+                                        escolhida nas abas, mesmo fluxo do
+                                        "Criar Voz") */}
+                                    <VoiceRecorderButton
+                                        onRecorded={(file) => {
+                                            setFishVoice(null);
+                                            setElevenVoice(null);
+                                            setAudioFile(file);
+                                        }}
+                                    />
+                                </div>
 
                                 {audioFile && audioUrl && (
                                     <div className="mt-2 space-y-1.5 rounded-md border border-white/10 bg-gray-900/50 p-2.5">

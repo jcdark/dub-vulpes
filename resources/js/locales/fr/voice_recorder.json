@@ -1,0 +1,10 @@
+{
+  "record": "Enregistrer ma voix",
+  "stop": "Arrêter l'enregistrement",
+  "discard": "Annuler l'enregistrement",
+  "recording": "Enregistrement",
+  "processing": "Traitement de l'audio…",
+  "error_permission": "Impossible d'accéder au micro — vérifiez l'autorisation du navigateur.",
+  "error_unavailable": "L'enregistrement n'est pas pris en charge par ce navigateur.",
+  "error_process": "Échec du traitement de l'enregistrement."
+}

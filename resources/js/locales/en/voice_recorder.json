@@ -1,0 +1,10 @@
+{
+  "record": "Record my voice",
+  "stop": "Stop recording",
+  "discard": "Discard recording",
+  "recording": "Recording",
+  "processing": "Processing audio…",
+  "error_permission": "Could not access the microphone — check the browser permission.",
+  "error_unavailable": "Recording is not supported in this browser.",
+  "error_process": "Failed to process the recording."
+}

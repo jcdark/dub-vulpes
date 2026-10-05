@@ -2,6 +2,7 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import InputError from '@/Components/InputError';
 import LanguageSelect from '@/Components/LanguageSelect';
+import VoiceRecorderButton from '@/Components/VoiceRecorderButton';
 import {Image as ImageIcon, Mic, Upload} from 'lucide-react';
 import {FormEvent, useEffect, useRef, useState} from 'react';
 import {router, useForm} from '@inertiajs/react';
@@ -109,16 +110,25 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                         <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
                             {t('local_voice.clip_label')}
                         </span>
-                        <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="flex w-full items-center gap-2 rounded-md border border-dashed border-white/15 bg-gray-900/50 px-3 py-3 text-sm text-gray-400 transition hover:border-sky-400/50 hover:text-white"
-                        >
-                            <Upload size={16} className="text-sky-400"/>
-                            {data.reference_audio
-                                ? data.reference_audio.name
-                                : t('local_voice.choose_file')}
-                        </button>
+                        <div className="flex items-stretch gap-2">
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="flex w-full flex-1 items-center gap-2 rounded-md border border-dashed border-white/15 bg-gray-900/50 px-3 py-3 text-sm text-gray-400 transition hover:border-sky-400/50 hover:text-white"
+                            >
+                                <Upload size={16} className="text-sky-400"/>
+                                {data.reference_audio
+                                    ? data.reference_audio.name
+                                    : t('local_voice.choose_file')}
+                            </button>
+                            {/* Gravar a própria voz (até 2 min) → vira o clipe */}
+                            <VoiceRecorderButton
+                                onRecorded={(file) => {
+                                    setData('reference_audio', file);
+                                    setFileError(null);
+                                }}
+                            />
+                        </div>
                         <input
                             ref={fileInputRef}
                             type="file"

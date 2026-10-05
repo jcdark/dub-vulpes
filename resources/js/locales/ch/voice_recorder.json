@@ -1,0 +1,10 @@
+{
+  "record": "录制我的声音",
+  "stop": "停止录音",
+  "discard": "放弃录音",
+  "recording": "录音中",
+  "processing": "处理音频…",
+  "error_permission": "无法访问麦克风——请检查浏览器权限。",
+  "error_unavailable": "此浏览器不支持录音。",
+  "error_process": "处理录音失败。"
+}
