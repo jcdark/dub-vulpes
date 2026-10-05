@@ -362,6 +362,9 @@ type SourceTab = 'fish' | 'design' | 'elevenlabs';
  */
 export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio = null, initialAvatar = null}: AddReferenceVoiceModalProps) {
     const {t} = useTranslation('translation', {keyPrefix: 'reference_voice'});
+    // Tradutor sem keyPrefix para chaves compartilhadas fora do bloco
+    // reference_voice.* (ex.: o aceite legal do clone_voice).
+    const {t: tRoot} = useTranslation('translation');
     const [name, setName] = useState('');
     const [nameTouched, setNameTouched] = useState(false);
     const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -370,6 +373,7 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
     const [avatarBlob, setAvatarBlob] = useState<Blob | null>(null);
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
     const [cropFile, setCropFile] = useState<File | null>(null);
+    const [rightsConfirmed, setRightsConfirmed] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -411,6 +415,7 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
         setAvatarBlob(initialAvatar);
         resetPreview(initialAvatar ? URL.createObjectURL(initialAvatar) : null);
         setCropFile(null);
+        setRightsConfirmed(false);
         setError(null);
         setFishQuery('');
         setFishItems([]);
@@ -586,6 +591,12 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
         }
         if (!fishVoice && !elevenVoice && audioOutOfRange) {
             setError(t('error_audio_out_of_range'));
+            return;
+        }
+        if (!rightsConfirmed) {
+            // Mesmo aceite legal do Clonar Voz / Nova Local (chave compartilhada
+            // clone_voice.rights_confirm) — obrigatório para cadastrar a voz.
+            setError(t('rights_confirm_required'));
             return;
         }
 
@@ -1011,6 +1022,18 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
                         {error}
                     </p>
                 )}
+
+                {/* Aceite legal de direitos — mesma mensagem/chave do Clonar Voz
+                    e da Nova Voz Local (clone_voice.rights_confirm) */}
+                <label className="flex shrink-0 items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-xs text-gray-300">
+                    <input
+                        type="checkbox"
+                        checked={rightsConfirmed}
+                        onChange={(e) => setRightsConfirmed(e.target.checked)}
+                        className="mt-0.5 rounded border-gray-600 bg-gray-800 text-sky-500"
+                    />
+                    <span>{tRoot('clone_voice.rights_confirm')}</span>
+                </label>
 
                 <div className="mt-4 flex shrink-0 justify-end gap-2 border-t border-white/10 pt-4">
                     <button

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\WorkGroup;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,12 @@ class RegisteredUserController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('Auth/Register');
+        // Grupos de trabalho: o cadastro é obrigatório e o grupo pode ser
+        // criado na hora pelo modal da própria tela — a lista inicial vem
+        // nas props (não há rota de listagem).
+        return Inertia::render('Auth/Register', [
+            'workGroups' => WorkGroup::orderBy('name')->get(['id', 'name']),
+        ]);
     }
 
     /**
@@ -36,12 +42,14 @@ class RegisteredUserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'work_group_id' => ['required', 'integer', 'exists:work_groups,id'],
         ]);
 
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'work_group_id' => $request->integer('work_group_id'),
         ]);
 
         // No desktop não há mailer: sem isso o middleware 'verified' da home

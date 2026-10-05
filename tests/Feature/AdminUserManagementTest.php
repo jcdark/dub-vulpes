@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\WorkGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Role;
@@ -110,27 +111,34 @@ class AdminUserManagementTest extends TestCase
 
     public function test_first_registered_user_becomes_admin(): void
     {
+        // O grupo de trabalho é obrigatório no cadastro (decisão do dono).
+        $group = WorkGroup::create(['name' => 'Dub Principal']);
+
         $this->post('/register', [
             'name' => 'Dono',
             'email' => 'dono@fishdub.local',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'work_group_id' => $group->id,
         ]);
 
         $user = User::query()->where('email', 'dono@fishdub.local')->first();
         $this->assertNotNull($user);
         $this->assertTrue($user->hasRole('Admin'));
+        $this->assertSame($group->id, $user->work_group_id);
     }
 
     public function test_second_registered_user_is_not_admin(): void
     {
         User::factory()->create();
+        $group = WorkGroup::create(['name' => 'Dub Apoio']);
 
         $this->post('/register', [
             'name' => 'Segundo',
             'email' => 'segundo@fishdub.local',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'work_group_id' => $group->id,
         ]);
 
         $user = User::query()->where('email', 'segundo@fishdub.local')->first();

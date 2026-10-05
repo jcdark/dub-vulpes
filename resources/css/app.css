@@ -25,3 +25,16 @@
 #nprogress .peg {
     box-shadow: 0 0 10px #38bdf8, 0 0 5px #38bdf8 !important;
 }
+
+/* Barra de rolagem dark — a nativa clara (com setas) "acesa" demais no
+   layout escuro (o app só existe em tema dark). color-scheme escurece os
+   controles nativos e as propriedades padrão deixam a barra fina e escura
+   (Chromium 121+ e Firefox; sobrepõem as pseudo-classes ::-webkit-*). */
+:root {
+    color-scheme: dark;
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
+}

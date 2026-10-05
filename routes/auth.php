@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\WorkGroupController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -16,6 +17,12 @@ Route::middleware('guest')->group(function () {
         ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
+
+    // Grupo de trabalho criado no modal da própria tela de registro
+    // (usuário ainda sem sessão) — throttle generoso para a UI.
+    Route::post('work-groups', [WorkGroupController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('work-groups.store');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
