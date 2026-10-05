@@ -209,7 +209,7 @@ def install_fish_speech(weights: str) -> None:
     targets = ["v1", "v2"] if weights == "both" else [weights]
     for version in targets:
         repo_id, local_dir = FISH_SPEECH_WEIGHTS[version]
-        log(f"Baixando pesos {repo_id} ({local_dir}) — V2 são ~16 GB")
+        log(f"Baixando pesos {repo_id} ({local_dir})")
         download_weights(python, repo_id, local_dir, cwd=home)
 
     log("Fish Speech pronto. Suba com: php artisan fish:fishspeech --weights=v1")

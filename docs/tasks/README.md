@@ -42,7 +42,10 @@ T0A Segurança/ambiente ──→ T0B Fundações de engines ──→ T1 Detec�
 >   `scripts/fetch-*.php` no prebuild + injeção de PATH/env no main do
 >   Electron; refatoração dos call sites de ffmpeg = M2b opcional). Pendentes:
 >   M4 (engines sem git), M5 (primeiro run assistido) e M6 (validação em
->   máquina limpa). Build 0.2.2 gerado para teste do dono.
+>   máquina limpa). O teste do 0.2.2 pelo dono expôs 2 regressões (boots
+>   seguintes presos na splash — cache de config congelava secret/porta
+>   voláteis; e o S2-Pro instalava junto por typo `fish_speech_vv2` na
+>   chave do flag) — **corrigidas no 0.2.3** (detalhes na spec da T7).
 > - **Fish Speech V2** segue **inativo** (`enabled=false` em
 >   `config/engines.php`) até haver GPU com ~25 GB de VRAM para testes.
 > - **Assinatura Free × Premium (F6) REMOVIDA** — projeto Open Source (GPL),

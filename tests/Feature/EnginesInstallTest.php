@@ -99,13 +99,27 @@ class EnginesInstallTest extends TestCase
     {
         $plan = (new FishEnginesInstallAllCommand)->plan();
 
-        // Seed-VC primeiro (mais rápido); OmniVoice e Fish Speech depois —
-        // este numa passada só (both, compartilha clone/venv)
+        // Seed-VC primeiro (mais rápido); OmniVoice e Fish Speech depois.
+        // v2 está pendente de desenvolvimento (enabled=false): só o v1 entra.
         $this->assertSame('seed_vc', $plan[0]['key']);
         $this->assertSame('omnivoice', $plan[1]['key']);
         $this->assertSame('fish_speech', $plan[2]['key']);
-        $this->assertSame(['v1', 'v2'], $plan[2]['weights']);
-        $this->assertSame('both', $plan[2]['args'][3]);
+        $this->assertSame(['v1'], $plan[2]['weights']);
+        $this->assertSame('v1', $plan[2]['args'][3]);
+    }
+
+    public function test_plano_inclui_v2_apenas_com_flag_enabled(): void
+    {
+        config(['engines.tts.fish_speech_v2.enabled' => true]);
+
+        $plan = (new FishEnginesInstallAllCommand)->plan();
+
+        // Com o flag do v2 ativo, os dois pesos vão numa passada só (both,
+        // compartilha clone/venv) — guarda o typo fish_speech_vv2, que fazia
+        // o lookup do flag cair no default true e instalar o V2 de sempre.
+        $fish = collect($plan)->firstWhere('key', 'fish_speech');
+        $this->assertSame(['v1', 'v2'], $fish['weights']);
+        $this->assertSame('both', $fish['args'][3]);
     }
 
     #[DataProvider('lineProvider')]

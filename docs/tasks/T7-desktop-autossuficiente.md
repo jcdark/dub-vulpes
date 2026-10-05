@@ -31,6 +31,31 @@ Bug adicional no mesmo dia: `artisan optimize` no boot tentava escrever em
 denied em **todo** boot (`laravel.log`), pois o bloco só marcava
 `optimized_version` no sucesso.
 
+### Regressões do teste real do 0.2.2 (04/10, noite) — corrigidas no 0.2.3
+
+O dono testou o ciclo desinstalar→reinstalar do 0.2.2. O primeiro boot foi
+funcional (token salvo, instalação dos motores disparou), mas **todo boot
+seguinte morria na splash** com 403 em todas as requisições
+(`PreventRegularBrowserAccess`, `laravel.log` às 22:03/22:05/22:12):
+
+1. **Cache de config congelava valores voláteis** — a gate
+   `shouldAttemptOptimize` (M1) roda `artisan optimize` 1×/versão, e o
+   `config:cache` embute `NATIVEPHP_SECRET` e `NATIVEPHP_API_URL` no
+   `bootstrap/cache/config.php`; ambos são **aleatórios por boot** no
+   Electron (secret `generateRandomString(32)`, porta da API 4000–5000).
+   Os boots seguintes autenticam com o secret novo contra o secret velho do
+   cache → 403. O core NativePHP já re-otimizava **todo boot** por isso
+   (comentário em `shouldOptimize()`: "we'll just rebuilt it every time").
+   Fix em `php.ts`: `config:clear` **a cada boot** antes de subir o
+   servidor; o `optimize` 1×/versão continua (rotas/views), mas o
+   `config.php` que ele gerar vale só para o boot que o criou.
+2. **Fish Speech V2 (S2-Pro ~16 GB) instalava junto com o V1** — typo na
+   chave do flag em `FishEnginesInstallAllCommand::plan()`:
+   `fish_speech_v{$version}` com `$version='v2'` virava `fish_speech_vv2`
+   (dois "v"), o lookup caía no default `true` e o `enabled=false` nunca
+   filtrava. Fix: `fish_speech_{$version}`. Testes em `EnginesInstallTest`:
+   plano sem v2 (default) e com v2 (`enabled=true` → `both`).
+
 ## Escopo por marcos
 
 ### M1 — Env limpo + boot sem Permission denied ✅ (04/10/2026)

@@ -430,6 +430,21 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         console.log('Nightwatch server started on port:', phpNightWatchPort);
     }
 
+    // O config:cache (dentro do `optimize`) congela NATIVEPHP_SECRET e
+    // NATIVEPHP_API_URL — ambos regenerados a cada boot pelo Electron
+    // (secret aleatório; porta da API 4000–5000). Cache de config velho
+    // faz o PreventRegularBrowserAccess rejeitar TUDO com 403 e o app
+    // morrer na splash, então o cache de config não pode sobreviver ao
+    // boot (o core NativePHP re-otimiza todo boot pelo mesmo motivo).
+    // Rotas/views continuam cacheadas 1× por versão via `optimize`.
+    if (shouldOptimize()) {
+        const cleared = callPhpSync(['artisan', 'config:clear'], phpOptions, phpIniSettings);
+
+        if (cleared.status !== 0) {
+            console.error('Failed to clear stale config cache:', cleared.stderr.toString());
+        }
+    }
+
     // Cache the project
     if (shouldOptimize() && shouldAttemptOptimize(store)) {
         console.log('Caching view and routes...');
@@ -443,6 +458,8 @@ async function serveApp(secret, apiPort, phpIniSettings): Promise<ProcessResult>
         // Grava a versão independentemente do resultado: em instalação
         // per-machine (Program Files) o bootstrap/cache é read-only e o
         // optimize falharia em todo boot. A próxima versão volta a tentar.
+        // O config.php que o optimize gerar vale só para ESTE boot — o
+        // config:clear acima o remove no boot seguinte.
         store.set('optimized_version', app.getVersion());
     }
 
