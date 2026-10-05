@@ -55,6 +55,28 @@ seguinte morria na splash** com 403 em todas as requisições
    (dois "v"), o lookup caía no default `true` e o `enabled=false` nunca
    filtrava. Fix: `fish_speech_{$version}`. Testes em `EnginesInstallTest`:
    plano sem v2 (default) e com v2 (`enabled=true` → `both`).
+3. **Desinstalador "em loop" ao apagar as engines** — o desinstalador do
+   0.2.2 demorou dezenas de minutos com a barra congelada em
+   "Excluir o arquivo: ...\app\en…" e sobraram 3 `.pyc`. Causa dupla:
+   (a) o `RMDir /r $INSTDIR` do template do electron-builder
+   (uninstaller.nsh:187) apaga as venvs das engines arquivo a arquivo
+   (dezenas de milhares, bar congelada porque RMDir /r é uma única
+   operação de progresso); (b) caminhos ≥260 chars
+   (`__pycache__\*.pyc` a 260–272 chars) falham no NSIS (MAX_PATH),
+   sobrando resíduo. Fix em `build/installer.nsh`: novo macro
+   `customUnInstall` — em desinstalação REAL (sem `--updated`,
+   detectado via `${GetParameters}`+`${GetOptions}`), apaga
+   `resources\build\app\engines` com **robocopy /MIR de dir vazio**
+   (rápido e long-path-safe, validado em teste local com árvore de
+   279 chars) antes do RMDir /r do template; sobras, se houver, caem
+   nele como rede de segurança. Upgrades (`--updated`) seguem o fluxo
+   do template (atomicRMDir) — nota: as engines JÁ não sobrevivem a
+   upgrade hoje (a árvore é movida e descartada); repensar isso no
+   M4/M5 (candidato: mover engines para %APPDATA%). O `rd /s /q` do cmd
+   NÃO serve (falha em ≥260, testado) e o `Remove-Item -LiteralPath
+   '\\?\…'` do PowerShell 5.1 também não ("não é possível localizar a
+   unidade"). Resíduo da máquina do dono foi removido manualmente
+   (rm long-path-aware + limpeza de dirs vazios).
 
 ## Escopo por marcos
 

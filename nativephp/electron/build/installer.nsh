@@ -16,6 +16,9 @@
 ;   customInstall — grava o LangId escolhido em resources/build/, que o
 ;                   Laravel lê na primeira execução (App\Support\InstallerLocale)
 ;                   para definir o idioma inicial da interface.
+;   customUnInstall — em desinstalação REAL (sem --updated), apaga engines/
+;                   via robocopy /MIR ANTES do RMDir /r $INSTDIR do template
+;                   (detalhes no macro, adiante).
 ;
 ; Textos vivem nesta mesma pasta (terms_pt.txt, gpl_pt.txt, gpl_en.txt).
 ; NÃO renomear para license_*.txt / eula_*.txt: o electron-builder detecta
@@ -115,4 +118,45 @@
     FileWrite $0 $LANGUAGE
     FileClose $0
   ${EndIf}
+!macroend
+
+!macro customUnInstall
+  ; Engines locais (Seed-VC, Fish Speech, OmniVoice) são criadas EM RUNTIME
+  ; dentro de $INSTDIR\resources\build\app\engines: venvs Python com dezenas
+  ; de milhares de arquivos pequenos e caminhos que passam de 260 chars
+  ; (...\__pycache__\*.pyc). O RMDir /r $INSTDIR do electron-builder
+  ; (uninstaller.nsh), que roda DEPOIS deste macro, apaga arquivo a arquivo:
+  ; na venv a barra fica congelada em "Excluir o arquivo: ...\app\en…"
+  ; parecendo loop (testado pelo dono no 0.2.2) e os caminhos ≥260 falham
+  ; silenciosamente (sobraram 3 .pyc na máquina dele).
+  ;
+  ; Robocopy /MIR de um dir vazio apaga a árvore rapidamente e lida
+  ; nativamente com caminhos longos; o RMDir final remove o dir raiz (curto).
+  ;
+  ; GUARDA --updated: no upgrade o uninstaller roda com --updated e o
+  ; template move a árvore inteira via atomicRMDir (engines já não
+  ; sobrevivem a upgrade hoje — limitação registrada na T7). A detecção usa
+  ; GetOptions com "--updated" (installUtil.nsh:206 passa exatamente esse
+  ; flag; o algoritmo do FileFunc casa o 1º "-" como delimitador e o resto
+  ; como nome — mesmo padrão do ${GetOptions} "/S" no un.onInit).
+  Push $R0
+  Push $R1
+  Push $0
+
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "--updated" $R1
+  ${If} ${Errors}
+    DetailPrint "Removendo motores locais (venvs Python — pode levar um minuto)…"
+    InitPluginsDir
+    CreateDirectory "$PLUGINSDIR\fishdub-empty"
+    nsExec::Exec `"$WINDIR\System32\Robocopy.exe" "$PLUGINSDIR\fishdub-empty" "$INSTDIR\resources\build\app\engines" /MIR /NFL /NDL /NJH /NJS /NP /R:0 /W:0`
+    Pop $0 ; códigos 0–7 = ok (ex.: 2 = extras removidos); falhas maiores
+           ; caem no RMDir /r $INSTDIR do template como rede de segurança
+    RMDir "$INSTDIR\resources\build\app\engines"
+    RMDir "$PLUGINSDIR\fishdub-empty"
+  ${EndIf}
+
+  Pop $0
+  Pop $R1
+  Pop $R0
 !macroend
