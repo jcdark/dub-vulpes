@@ -103,11 +103,19 @@ class VoiceController extends Controller
     {
         $credentials = app(EngineCredentials::class);
 
+        // Engines locais de design exigem o ambiente do ai-runner preparado
+        // (mesma condição do gate de boot do sidecar): no pacote, sem o
+        // env-profile o runner morre no import (fastapi ausente) e o "Criar
+        // Voz" virava "Server Error" (espera de 30 s sobre runner morto).
+        // OmniVoice não tem design no runner (404) — é engine de geração.
+        $localDesignReady = config('app.debug') === true
+            || is_file(storage_path('app/env-profile.json'));
+
         return response()->json([
             'fish' => $credentials->resolve($request->user(), 'fish') !== null,
             'elevenlabs' => $credentials->resolve($request->user(), 'elevenlabs') !== null,
-            'qwen3' => true,
-            'omnivoice' => true,
+            'qwen3' => $localDesignReady,
+            'omnivoice' => false,
         ]);
     }
 

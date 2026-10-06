@@ -385,6 +385,17 @@ function getDefaultEnvironmentVariables(secret?: string, apiPort?: number): Envi
 function getDefaultPhpIniSettings() {
     return {
         memory_limit: '512M',
+        // Sem limite prático de upload nas versões locais (decisão do dono).
+        // O runtime embutido não tem php.ini — sem isso valem os defaults do
+        // PHP (upload 2M / post 8M), que quebravam o upload do WAV gravado
+        // ("The reference audio failed to upload") e deixavam o upload do
+        // vídeo do editor preso em "ENVIANDO...".
+        upload_max_filesize: '10G',
+        post_max_size: '10G',
+        max_input_time: '-1',
+        // Design/geração local pode esperar o sidecar subir (waitRunner até
+        // 240 s) — o default de 30 s derrubava a requisição com fatal.
+        max_execution_time: '600',
         'curl.cainfo': state.caCert,
         'openssl.cafile': state.caCert,
     };

@@ -101,7 +101,10 @@ export default function VoiceDesignPanel({onUseAsReference, compact = false}: Vo
                 const available = ENGINE_OPTIONS.filter((option) => flags[option.value]);
                 setEngine(available[0]?.value ?? 'qwen3');
             })
-            .catch(() => setEngines({fish: false, elevenlabs: false, qwen3: true, omnivoice: true}));
+            // Endpoint falhou: não oferecer engines às cegas — o runner pode
+            // estar inativo (pacote sem o ambiente IA preparado) e o submit
+            // viraria erro genérico.
+            .catch(() => setEngines({fish: false, elevenlabs: false, qwen3: false, omnivoice: false}));
 
         axios
             .get(route('voiceDescriptors.options'))
@@ -273,7 +276,12 @@ export default function VoiceDesignPanel({onUseAsReference, compact = false}: Vo
                         </option>
                     ))}
                 </select>
-                {engines && engines.fish === false && engines.elevenlabs === false && (
+                {engines && availableEngines.length === 0 && (
+                    <span className="text-xs text-amber-400/80">
+                        {t('voice_design.no_engines_available')}
+                    </span>
+                )}
+                {engines && availableEngines.length > 0 && engines.fish === false && engines.elevenlabs === false && (
                     <span className="text-xs text-gray-500">
                         {t('voice_design.no_cloud_keys')}
                     </span>
@@ -393,7 +401,7 @@ export default function VoiceDesignPanel({onUseAsReference, compact = false}: Vo
             <div className="flex justify-end">
                 <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || availableEngines.length === 0}
                     className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {submitting ? <Loader2 size={14} className="animate-spin"/> : <Play size={14}/>}

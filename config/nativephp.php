@@ -90,6 +90,14 @@ return [
         // pacote o interpretante é resolvido pelo PATH/fallback do
         // fishdub.python até a T7 embutir o runtime (resources/python-runtime)
         'FISHDUB_PYTHON',
+        // Portas dos sidecars: o .env de dev pode ter overrides (o seedvc
+        // de dev rodava em 8767) que colidem com as portas default de OUTRO
+        // sidecar no pacote (omnivoice = 8767) — o design do OmniVoice
+        // acabava batendo no Seed-VC e tomava 404. No pacote valem os
+        // defaults de config/fishdub.php (8765/8766/8767).
+        'FISHDUB_RUNNER_URL',
+        'FISHDUB_SEEDVC_URL',
+        'FISHDUB_OMNIVOICE_URL',
         'AWS_*',
         'AZURE_*',
         'GITHUB_*',
