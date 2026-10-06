@@ -80,7 +80,10 @@ def md_to_text(md: str) -> str:
     md = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', md)       # links → texto
     md = re.sub(r'\*\*([^*]+)\*\*', r'\1', md)             # bold
     md = re.sub(r'(?m)^#{1,6}\s+', '', md)                 # headings
-    md = re.sub(r'(?m)^---+\s*$', '-' * 60, md)            # hr
+    # 44: a caixa de licença do NSIS usa fonte proporcional — separadores
+    # mais largos quebram a linha na tela do instalador (e '=' é glifo
+    # largo: cabe menos que o título de 61 chars).
+    md = re.sub(r'(?m)^---+\s*$', '-' * 44, md)            # hr
     md = re.sub(r'\|', '  ', md)                            # tabelas → colunas
     return md.strip() + '\n'
 
@@ -94,7 +97,8 @@ def _nlf_bytes(text: str) -> bytes:
 def make_terms() -> None:
     termo = md_to_text((DOCS / 'TERMO_DE_USO.md').read_text(encoding='utf-8'))
     politica = md_to_text((DOCS / 'POLITICA_DE_PRIVACIDADE.md').read_text(encoding='utf-8'))
-    sep = '=' * 52
+    # 44: cabe na caixa de licença sem quebrar (ver md_to_text acima)
+    sep = '=' * 44
     combined = (
         'TERMO DE USO E POLÍTICA DE PRIVACIDADE — DUB VULPES (fishDub)\n\n'
         'Leia com atenção os DOIS documentos abaixo antes de aceitar.\n\n'

@@ -2,14 +2,14 @@
 
 Leia com atenção os DOIS documentos abaixo antes de aceitar.
 
-======================================================================
+============================================
 DOCUMENTO 1 DE 2 — TERMO DE USO E LICENÇA
-======================================================================
+============================================
 
 TERMO DE USO E LICENÇA — fishDub
 
 
-------------------------------------------------------------
+--------------------------------------------
 1. Identificação e natureza do projeto
 
 Bem-vindo(a) ao fishDub.
@@ -415,14 +415,14 @@ pelo canal [E-MAIL DE CONTATO].
   publicação)
 
 
-======================================================================
+============================================
 DOCUMENTO 2 DE 2 — POLÍTICA DE PRIVACIDADE
-======================================================================
+============================================
 
 POLÍTICA DE PRIVACIDADE — fishDub
 
 
-------------------------------------------------------------
+--------------------------------------------
 1. Sobre esta Política
 
 No fishDub levamos a sua privacidade a sério — e a melhor forma de protegê-la
@@ -469,7 +469,7 @@ Tudo o que o Aplicativo produz e configura permanece na sua máquina, sob
 seu controle exclusivo — você pode ver, copiar e apagar tudo:
 
    Categoria    Exemplos    Onde   
-  ---  ---  ---  
+  --------------------------------------------  --------------------------------------------  --------------------------------------------  
    Projetos    capítulos, legendas, timeline, marcações    banco de dados local do Aplicativo   
    Mídias    vídeos importados, áudios exportados    pasta de dados/mídia do Aplicativo   
    Vozes    amostras de referência, vozes clonadas    pasta de dados do Aplicativo   
@@ -491,7 +491,7 @@ diretamente do seu computador ao provedor, que os trata como controlador
 do próprio serviço:
 
    Provedor    Dados transmitidos    Política aplicável   
-  ---  ---  ---  
+  --------------------------------------------  --------------------------------------------  --------------------------------------------  
    Fish Audio (Hanabi AI Inc.)    texto, amostras de voz, vozes clonadas, áudios    fish.audio/privacy   
    ElevenLabs (ElevenLabs Inc.)    texto, amostras de voz, vozes clonadas, áudios    elevenlabs.io/privacy   
 
