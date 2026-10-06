@@ -55,6 +55,19 @@ class ModelsController extends Controller
             return response()->json($this->switchDedicated($engine));
         }
 
+        // Ambiente IA não preparado (pacote sem o primeiro run assistido):
+        // o runner morre no import (fastapi ausente) e esperar por ele
+        // bloqueia a requisição por até 240 s (ou fatal de 30 s no
+        // max_execution_time velho) — "Server Error" no card de Motores.
+        // Falha rápida com mensagem honesta; dev/env-profile seguem normal.
+        if ($this->aiRunnerEnvironmentMissing($role, $engine)) {
+            return response()->json([
+                'ok' => false,
+                'error' => self::AI_ENVIRONMENT_MESSAGE,
+                'message' => self::AI_ENVIRONMENT_MESSAGE,
+            ], 503);
+        }
+
         try {
             // Regra de residência (1 TTS + 1 STS): o modelo novo expulsa os
             // demais do mesmo papel — sem tocar nas engines do outro papel
@@ -126,6 +139,15 @@ class ModelsController extends Controller
 
         if ($this->runtimeOf('sts', $engine) === null) {
             return response()->json(['ok' => true, 'engine' => $engine, 'skipped' => true]);
+        }
+
+        if ($this->aiRunnerEnvironmentMissing('sts', $engine)) {
+            return response()->json([
+                'ok' => false,
+                'engine' => $engine,
+                'error' => self::AI_ENVIRONMENT_MESSAGE,
+                'message' => self::AI_ENVIRONMENT_MESSAGE,
+            ], 503);
         }
 
         try {
@@ -333,6 +355,26 @@ class ModelsController extends Controller
         $runtime = config("engines.{$role}.{$engine}.runtime");
 
         return is_string($runtime) ? $runtime : null;
+    }
+
+    /** Mensagem honesta para o card de Motores/Configurações quando o
+     * ambiente IA da máquina ainda não existe (T7/M5 pendente no pacote). */
+    protected const AI_ENVIRONMENT_MESSAGE =
+        'O ambiente de IA local ainda não foi configurado nesta máquina — o motor ficará disponível após a configuração inicial (Configurações → Engines).';
+
+    /**
+     * Runner morre no import sem o ambiente preparado (fastapi ausente no
+     * runtime embutido): esperar por ele bloqueia a requisição até 240 s.
+     * Mesma condição do gate de boot do sidecar (debug = máquina de dev).
+     */
+    protected function aiRunnerEnvironmentMissing(string $role, string $engine): bool
+    {
+        if ($this->runtimeOf($role, $engine) !== 'ai_runner') {
+            return false;
+        }
+
+        return config('app.debug') !== true
+            && ! is_file(storage_path('app/env-profile.json'));
     }
 
     protected function managerFor(string $role, string $engine): LocalModelManager

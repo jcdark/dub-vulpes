@@ -12,6 +12,32 @@ class ModelsSwitchTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $marker;
+    private ?string $markerBackup = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->marker = storage_path('app/env-profile.json');
+
+        if (is_file($this->marker)) {
+            $this->markerBackup = (string) file_get_contents($this->marker);
+            unlink($this->marker);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->markerBackup !== null) {
+            file_put_contents($this->marker, $this->markerBackup);
+        } elseif (is_file($this->marker)) {
+            unlink($this->marker);
+        }
+
+        parent::tearDown();
+    }
+
     public function test_switch_carrega_e_libera_vram_dos_demais(): void
     {
         Http::fake([
@@ -75,5 +101,35 @@ class ModelsSwitchTest extends TestCase
             ->assertJsonPath('chatterbox.status', 'down')
             ->assertJsonPath('chatterbox_vc.status', 'down')
             ->assertJsonPath('chatterbox_vc.message', fn (string $message) => str_contains($message, 'ao gerar'));
+    }
+
+    public function test_carregar_ai_runner_sem_ambiente_falha_rapido(): void
+    {
+        // Pacote sem o ambiente IA preparado (sem env-profile, debug=false):
+        // o runner morreria no import — o switch falha rápido com mensagem
+        // honesta em vez de esperar 240 s (ou fatal de 30 s no ini velho).
+        config(['app.debug' => false]);
+
+        $response = $this->actingAs(User::factory()->create())
+            ->postJson(route('models.switch'), ['role' => 'tts', 'engine' => 'chatterbox']);
+
+        $response->assertStatus(503)->assertJsonPath('ok', false);
+        $this->assertStringContainsString('ambiente de IA local', (string) $response->json('message'));
+        $this->assertNotNull($response->json('error'));
+
+        // Nada foi enviado ao runner: nem /models/load, nem spawn
+        Http::assertNothingSent();
+    }
+
+    public function test_preload_sts_sem_ambiente_tambem_falha_rapido(): void
+    {
+        config(['app.debug' => false]);
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('models.preloadSts'))
+            ->assertStatus(503)
+            ->assertJsonPath('ok', false);
+
+        Http::assertNothingSent();
     }
 }

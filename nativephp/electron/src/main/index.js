@@ -110,9 +110,115 @@ function hookSplashClose(splash) {
 // "Cannot create BrowserWindow before app is ready".
 app.whenReady().then(() => {
     hookSplashClose(createSplash());
+    hookQuitConfirm();
 });
 
 /**
  * Turn on the lights for the NativePHP app.
  */
 NativePHP.bootstrap(app, defaultIcon, phpBinary, certificate, appPath);
+
+/**
+ * Confirmação de fechamento (pedido do dono): clicar no X não pode fechar o
+ * app direto — um modal no design da aplicação pergunta "Fechar o Dub
+ * Vulpes?" com Confirmar/Cancelar. O modal é uma BrowserWindow própria
+ * (mesmo padrão da splash): sem preload/IPC — os botões trocam o
+ * document.title e o main decide no page-title-updated.
+ *
+ * quitting fica true em app.quit() programático (before-quit): atualização
+ * e desligamento do SO NÃO pedem confirmação — só o clique humano no X.
+ */
+let quitting = false;
+let quitModal = null;
+
+app.on('before-quit', () => {
+    quitting = true;
+});
+
+function showQuitConfirm(parent) {
+    if (quitModal) {
+        quitModal.focus();
+
+        return;
+    }
+
+    const modal = new BrowserWindow({
+        width: 440,
+        height: 230,
+        parent,
+        modal: true,
+        frame: false,
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        show: false,
+        backgroundColor: '#111827',
+        webPreferences: { contextIsolation: true, nodeIntegration: false },
+    });
+
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+        html,body{margin:0;width:100%;height:100%;background:#111827;overflow:hidden;user-select:none}
+        .card{display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:22px 26px;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+        h1{margin:10px 0 0;font-size:15px;font-weight:600;color:#fff}
+        p{margin:8px 0 0;font-size:13px;line-height:1.55;color:#9ca3af}
+        .row{display:flex;justify-content:flex-end;gap:10px}
+        button{font-family:inherit;font-size:13px;font-weight:600;padding:8px 20px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+        .cancel{background:transparent;color:#9ca3af;border-color:#374151}
+        .cancel:hover{color:#fff;border-color:#4b5563}
+        .confirm{background:#0ea5e9;color:#0c1116}
+        .confirm:hover{background:#38bdf8}
+        .logo{width:30px;height:auto}
+    </style></head><body><div class="card">
+        <div>
+            <img class="logo" src="${splashLogo}" alt="">
+            <h1>Fechar o Dub Vulpes?</h1>
+            <p>Deseja realmente fechar a aplicação? Gerações em andamento podem ser interrompidas.</p>
+        </div>
+        <div class="row">
+            <button id="quit-cancel" class="cancel">Cancelar</button>
+            <button id="quit-confirm" class="confirm">Fechar</button>
+        </div>
+    </div>
+    <script>
+        const decide = (value) => { document.title = 'dubvulpes-quit-' + value; };
+        document.getElementById('quit-confirm').addEventListener('click', () => decide('confirm'));
+        document.getElementById('quit-cancel').addEventListener('click', () => decide('cancel'));
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape') decide('cancel'); });
+    </script></body></html>`;
+
+    modal.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    modal.once('ready-to-show', () => modal.show());
+
+    modal.on('page-title-updated', (event, title) => {
+        if (title === 'dubvulpes-quit-confirm') {
+            event.preventDefault();
+            quitting = true;
+            modal.destroy();
+            quitModal = null;
+            parent.close();
+        } else if (title === 'dubvulpes-quit-cancel') {
+            event.preventDefault();
+            modal.destroy();
+            quitModal = null;
+        }
+    });
+
+    modal.on('closed', () => {
+        quitModal = null;
+    });
+
+    quitModal = modal;
+}
+
+function hookQuitConfirm() {
+    app.on('browser-window-created', (_event, win) => {
+        if (win === quitModal) return;
+
+        win.on('close', (event) => {
+            if (quitting) return;
+            event.preventDefault();
+            showQuitConfirm(win);
+        });
+    });
+}
