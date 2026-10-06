@@ -10,6 +10,7 @@ use App\Services\FishAudioApi;
 use App\Services\LocalModelManager;
 use App\Services\Tts\TtsManager;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -526,6 +527,26 @@ class VoiceController extends Controller
             return back()->withErrors(['cover_image' => 'A imagem de capa é obrigatória para vozes públicas.']);
         }
 
+        // Motor LOCAL: a clonagem acontece no próprio app (o S1-mini usa o
+        // clipe de referência enviado) — NADA de Fish Audio na nuvem. Chamar
+        // a API aqui levava 401 "No permission" sem credencial (bug do teste
+        // do dono no desktop).
+        $engine = (string) ($validated['engine'] ?? '');
+        if ($engine !== '' && config("engines.tts.{$engine}.kind") === 'local') {
+            $voice = $this->registerLocalClonedVoice(
+                $request->user(),
+                $validated,
+                $request->file('voices', []),
+                $coverFile,
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Voz "'.$validated['title'].'" criada com sucesso!',
+                'voice_id' => $voice->id,
+            ]);
+        }
+
         try {
             $model = FishAudioApi::make()->createModel(
                 [
@@ -555,6 +576,43 @@ class VoiceController extends Controller
             'model' => $model,
             'voice_id' => $voice?->id,
         ]);
+    }
+
+    /**
+     * Clonagem com motor LOCAL: a voz nasce apenas no banco local — nada de
+     * Fish Audio na nuvem (o S1-mini clona pelo clipe de referência). O
+     * primeiro áudio vira o clipe de referência local; a capa segue o mesmo
+     * caminho do avatar da Nova Voz Local.
+     */
+    protected function registerLocalClonedVoice($user, array $validated, array $files, ?UploadedFile $coverFile): Voice
+    {
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'local_engine' => $validated['engine'],
+            'language' => $validated['language'] ?? null,
+            'tags' => $validated['tags'] ?? null,
+        ]);
+
+        if ($file = $files[0] ?? null) {
+            $extension = strtolower($file->getClientOriginalExtension() ?: 'wav');
+            $filename = 'reference-'.uniqid().'.'.$extension;
+            $path = $file->storeAs("voices/{$voice->id}", $filename, 'public');
+            $voice->update(['reference_audio_path' => $path]);
+        }
+
+        if ($coverFile) {
+            $voice->update([
+                'avatar' => $coverFile->storeAs(
+                    "voices/{$voice->id}",
+                    'avatar-'.uniqid().'.'.strtolower($coverFile->getClientOriginalExtension() ?: 'png'),
+                    'public',
+                ),
+            ]);
+        }
+
+        return $voice;
     }
 
     /**
