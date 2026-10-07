@@ -132,6 +132,10 @@
   ;
   ; Robocopy /MIR de um dir vazio apaga a árvore rapidamente e lida
   ; nativamente com caminhos longos; o RMDir final remove o dir raiz (curto).
+  ; O nsExec é SÍNCRONO: durante a deleção a janela não responde ( barra
+  ; parada) — por isso um DetailPrint POR ENGINE (1/3, 2/3, 3/3): o texto
+  ; muda e o usuário sabe que não travou (o dono fechou no meio achando
+  ; que tinha congelado).
   ;
   ; GUARDA --updated: no upgrade o uninstaller roda com --updated e o
   ; template move a árvore inteira via atomicRMDir (engines já não
@@ -146,12 +150,13 @@
   ${GetParameters} $R0
   ${GetOptions} $R0 "--updated" $R1
   ${If} ${Errors}
-    DetailPrint "Removendo motores locais (venvs Python — pode levar um minuto)…"
     InitPluginsDir
     CreateDirectory "$PLUGINSDIR\fishdub-empty"
-    nsExec::Exec `"$WINDIR\System32\Robocopy.exe" "$PLUGINSDIR\fishdub-empty" "$INSTDIR\resources\build\app\engines" /MIR /NFL /NDL /NJH /NJS /NP /R:0 /W:0`
-    Pop $0 ; códigos 0–7 = ok (ex.: 2 = extras removidos); falhas maiores
-           ; caem no RMDir /r $INSTDIR do template como rede de segurança
+
+    !insertmacro fishdubWipeEngine "Seed-VC"        "1/3" "seed-vc"
+    !insertmacro fishdubWipeEngine "Fish Speech"    "2/3" "fish-speech"
+    !insertmacro fishdubWipeEngine "OmniVoice"      "3/3" "omnivoice"
+
     RMDir "$INSTDIR\resources\build\app\engines"
     RMDir "$PLUGINSDIR\fishdub-empty"
   ${EndIf}
@@ -159,4 +164,12 @@
   Pop $0
   Pop $R1
   Pop $R0
+!macroend
+
+!macro fishdubWipeEngine LABEL STEP DIR
+  DetailPrint "Removendo motores locais (${STEP} — ${LABEL})… a janela fica sem responder durante a remoção; pode levar alguns minutos."
+  nsExec::Exec `"$WINDIR\System32\Robocopy.exe" "$PLUGINSDIR\fishdub-empty" "$INSTDIR\resources\build\app\engines\${DIR}" /MIR /MT:8 /NFL /NDL /NJH /NJS /NP /R:0 /W:0`
+  Pop $0 ; códigos 0–7 = ok (ex.: 2 = extras removidos); falhas maiores
+         ; caem no RMDir /r $INSTDIR do template como rede de segurança
+  RMDir "$INSTDIR\resources\build\app\engines\${DIR}"
 !macroend
