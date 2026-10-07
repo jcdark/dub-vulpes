@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\BootDedicatedServer;
+use App\Jobs\LoadLocalModel;
 use App\Services\EngineResidency;
 use App\Services\EngineUnknownException;
 use App\Services\LocalModelManager;
@@ -56,10 +57,8 @@ class ModelsController extends Controller
         }
 
         // Ambiente IA não preparado (pacote sem o primeiro run assistido):
-        // o runner morre no import (fastapi ausente) e esperar por ele
-        // bloqueia a requisição por até 240 s (ou fatal de 30 s no
-        // max_execution_time velho) — "Server Error" no card de Motores.
-        // Falha rápida com mensagem honesta; dev/env-profile seguem normal.
+        // o runner morre no import (fastapi ausente) — falha rápida com
+        // mensagem honesta; dev/env-profile seguem normal.
         if ($this->aiRunnerEnvironmentMissing($role, $engine)) {
             return response()->json([
                 'ok' => false,
@@ -68,24 +67,11 @@ class ModelsController extends Controller
             ], 503);
         }
 
-        try {
-            // Regra de residência (1 TTS + 1 STS): o modelo novo expulsa os
-            // demais do mesmo papel — sem tocar nas engines do outro papel.
-            // Boot wait curto: serviço não saudável dispara o início em
-            // segundo plano e a request responde na hora — esperar o boot
-            // completo aqui (240–900 s) estoura o max_execution_time do
-            // Apache na web (120 s) e congela a UI no desktop.
-            app(EngineResidency::class)->enforceSingle($role, $engine);
-            $manager = $this->managerFor($role, $engine);
-            $manager->load($engine, $role, self::HTTP_BOOT_WAIT_SECONDS);
-        } catch (RunnerUnavailableException $e) {
-            return response()->json([
-                'ok' => false,
-                'error' => self::SERVICE_STARTING_MESSAGE,
-                'message' => self::SERVICE_STARTING_MESSAGE,
-                'detail' => $e->getMessage(),
-            ], 503);
-        }
+        // Carga em segundo plano (mesmo desenho do servidor dedicado): grava
+        // o estado 'loading' e despacha o job — a request NUNCA espera o boot
+        // do serviço (240–900 s) nem a carga dos pesos; o polling do card
+        // acompanha até o ready. Um clique, sem recarregar nada.
+        $this->startBackgroundLoad($role, $engine);
 
         return response()->json($this->allStatus());
     }
@@ -138,9 +124,9 @@ class ModelsController extends Controller
 
     /**
      * Pré-carga do STS: chamado ao ABRIR o editor quando a estratégia é
-     * tts_sts — o usuário já optou por STS, então subir/carregar aqui é uso
-     * legítimo (diferente do status passivo). Idempotente: se já residente,
-     * o load é no-op no servidor.
+     * tts_sts — despacha a carga em segundo plano (job) e responde na hora;
+     * o editor acompanha pelo /models/status. Idempotente: carga em
+     * andamento não despacha outra.
      */
     public function preloadSts(Request $request)
     {
@@ -159,22 +145,34 @@ class ModelsController extends Controller
             ], 503);
         }
 
-        try {
-            // Regra de residência: este STS fica como o único do papel
-            // (boot wait curto — ver switch())
-            app(EngineResidency::class)->enforceSingle('sts', $engine);
-            $this->managerFor('sts', $engine)->load($engine, 'sts', self::HTTP_BOOT_WAIT_SECONDS);
-        } catch (RunnerUnavailableException $e) {
-            return response()->json([
-                'ok' => false,
-                'engine' => $engine,
-                'error' => self::SERVICE_STARTING_MESSAGE,
-                'message' => self::SERVICE_STARTING_MESSAGE,
-                'detail' => $e->getMessage(),
-            ], 503);
+        $this->startBackgroundLoad('sts', $engine);
+
+        return response()->json(['ok' => true, 'engine' => $engine, 'loading' => true]);
+    }
+
+    /**
+     * Carga de engine do registry pela queue: reivindica o estado 'loading'
+     * de forma atômica (duplo clique/polling concorrente não empilha carga)
+     * e despacha o job que sobe o serviço e carrega os pesos fora da request.
+     */
+    protected function startBackgroundLoad(string $role, string $engine): void
+    {
+        $store = Cache::store('database');
+
+        $claimed = $store->add(
+            LoadLocalModel::loadingKey($role, $engine),
+            ['started_at' => now()->timestamp],
+            now()->addMinutes(LoadLocalModel::LOADING_TTL_MINUTES),
+        );
+
+        if (! $claimed) {
+            return;
         }
 
-        return response()->json(['ok' => true, 'engine' => $engine]);
+        // Nova tentativa do usuário: erro anterior não deve ofuscar a carga
+        $store->forget(LoadLocalModel::errorKey($role, $engine));
+
+        LoadLocalModel::dispatch($engine, $role);
     }
 
     /**
@@ -311,6 +309,58 @@ class ModelsController extends Controller
                 : $this->inactive('Serviço OmniVoice inativo.', ['tts'], 'settings.local.down_omnivoice');
         }
 
+        return $this->overlayLoadState($status);
+    }
+
+    /**
+     * Estado da carga em segundo plano (job LoadLocalModel) por cima do
+     * status do sidecar: do clique até o ready o card mostra 'loading' —
+     * inclusive na janela em que o serviço ainda nem subiu (o status é
+     * passivo e diria 'down'); falha registrada vira 'error' com o motivo.
+     */
+    protected function overlayLoadState(array $status): array
+    {
+        $store = Cache::store('database');
+
+        foreach (['tts', 'sts'] as $role) {
+            foreach (config("engines.{$role}", []) as $id => $config) {
+                // Servidor dedicado (runtime null) tem ciclo próprio de
+                // loading no switchDedicated/isBooting — não é overlay
+                if (($config['runtime'] ?? null) === null) {
+                    continue;
+                }
+
+                $id = (string) $id;
+                $current = $status[$id]['status'] ?? null;
+
+                if ($current === 'ready') {
+                    continue;
+                }
+
+                if ($store->get(LoadLocalModel::loadingKey($role, $id)) !== null) {
+                    $status[$id] = [
+                        'status' => 'loading',
+                        'roles' => [$role],
+                        'error' => null,
+                        'message' => 'Carregando modelo em segundo plano.',
+                        'message_key' => 'settings.local.loading_model',
+                    ];
+
+                    continue;
+                }
+
+                $error = $store->get(LoadLocalModel::errorKey($role, $id));
+
+                if (is_array($error) && isset($error['message'])) {
+                    $status[$id] = [
+                        'status' => 'error',
+                        'roles' => $status[$id]['roles'] ?? [$role],
+                        'error' => (string) $error['message'],
+                    ];
+                }
+            }
+        }
+
         return $status;
     }
 
@@ -378,15 +428,6 @@ class ModelsController extends Controller
     protected const AI_ENVIRONMENT_MESSAGE =
         'O ambiente de IA local ainda não foi configurado nesta máquina — o motor ficará disponível após a configuração inicial (Configurações → Engines).';
 
-    /** Espera máxima pelo boot do serviço local em endpoints HTTP
-     * interativos (switch/preload): o spawn continua em segundo plano. */
-    protected const HTTP_BOOT_WAIT_SECONDS = 15;
-
-    /** Mensagem quando o serviço não ficou saudável dentro da espera curta:
-     * ele SEGUE subindo em segundo plano (spawn persiste além da request). */
-    protected const SERVICE_STARTING_MESSAGE =
-        'Serviço local iniciando em segundo plano — aguarde o indicador do motor ficar pronto (pode levar até 1 min) e clique em Carregar novamente.';
-
     /**
      * Runner morre no import sem o ambiente preparado (fastapi ausente no
      * runtime embutido): esperar por ele bloqueia a requisição até 240 s.
@@ -404,15 +445,8 @@ class ModelsController extends Controller
 
     protected function managerFor(string $role, string $engine): LocalModelManager
     {
-        if ($this->runtimeOf($role, $engine) === 'seedvc') {
-            return $this->seedvcManager();
-        }
-
-        if ($this->runtimeOf($role, $engine) === 'omnivoice') {
-            return $this->omnivoiceManager();
-        }
-
-        return app(LocalModelManager::class);
+        return LocalModelManager::forEngine($role, $engine)
+            ?? app(LocalModelManager::class);
     }
 
     protected function seedvcManager(): LocalModelManager

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\LoadLocalModel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class ModelsSwitchTest extends TestCase
@@ -38,10 +41,50 @@ class ModelsSwitchTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_switch_carrega_e_libera_vram_dos_demais(): void
+    public function test_switch_despacha_carga_em_segundo_plano_e_devolve_loading(): void
+    {
+        // Um clique: a request grava 'loading', despacha o job e responde —
+        // NUNCA espera boot de serviço (240–900 s) nem carga de pesos
+        Queue::fake();
+        config(['app.debug' => true]);
+        Http::fake(fn () => throw new ConnectionException('refused'));
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->postJson(route('models.switch'), ['role' => 'tts', 'engine' => 'chatterbox'])
+            ->assertOk()
+            ->assertJsonPath('chatterbox.status', 'loading');
+
+        Queue::assertPushed(LoadLocalModel::class, fn (LoadLocalModel $job) => $job->engine() === 'chatterbox'
+            && $job->role() === 'tts');
+
+        // Nada sai por HTTP na request: serviço e carga são coisa do job
+        Http::assertNothingSent();
+    }
+
+    public function test_switch_repetido_nao_empilha_segunda_carga(): void
+    {
+        // Duplo clique / polling concorrente: o claim atômico do Cache
+        // (Cache::add) garante um único job de carga por engine/papel
+        Queue::fake();
+        config(['app.debug' => true]);
+        Http::fake(fn () => throw new ConnectionException('refused'));
+
+        $user = User::factory()->create();
+
+        foreach ([1, 2] as $_) {
+            $this->actingAs($user)
+                ->postJson(route('models.switch'), ['role' => 'tts', 'engine' => 'chatterbox'])
+                ->assertOk();
+        }
+
+        Queue::assertPushed(LoadLocalModel::class, 1);
+    }
+
+    public function test_job_carrega_modelo_e_libera_vram_dos_demais(): void
     {
         Http::fake([
-            '*/health' => Http::response(['status' => 'ok']),
             // /healthz não casa com '*/health' — sem este stub o healthy()
             // tentaria conexão real (teste fica dependente do runner de pé)
             '*/healthz' => Http::response(['ok' => true]),
@@ -52,11 +95,13 @@ class ModelsSwitchTest extends TestCase
             ]),
         ]);
 
-        $user = User::factory()->create();
+        Cache::store('database')->put(
+            LoadLocalModel::loadingKey('tts', 'chatterbox'),
+            ['started_at' => now()->timestamp],
+            now()->addMinutes(30),
+        );
 
-        $this->actingAs($user)
-            ->postJson(route('models.switch'), ['role' => 'tts', 'engine' => 'chatterbox'])
-            ->assertOk();
+        (new LoadLocalModel('chatterbox', 'tts'))->handle();
 
         // Carrega a engine pedida...
         Http::assertSent(fn ($request) => str_contains($request->url(), '/models/load')
@@ -70,6 +115,60 @@ class ModelsSwitchTest extends TestCase
             && $request['engine'] === 'qwen3' && $request['role'] === 'sts');
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/models/unload')
             && $request['engine'] === 'chatterbox_vc');
+
+        // Carga concluída: estado 'loading' sai do ar (status volta a ser o
+        // do sidecar, agora 'ready')
+        $this->assertNull(Cache::store('database')->get(LoadLocalModel::loadingKey('tts', 'chatterbox')));
+    }
+
+    public function test_job_com_servico_fora_grava_erro_e_limpa_loading(): void
+    {
+        config(['app.debug' => true]);
+        Http::fake(fn () => throw new ConnectionException('refused'));
+
+        Cache::store('database')->put(
+            LoadLocalModel::loadingKey('tts', 'chatterbox'),
+            ['started_at' => now()->timestamp],
+            now()->addMinutes(30),
+        );
+
+        try {
+            (new LoadLocalModel('chatterbox', 'tts'))->handle();
+            $this->fail('O job deveria repassar a falha do sidecar.');
+        } catch (\App\Services\RunnerUnavailableException) {
+            //
+        }
+
+        // loading sai (o card não gira eternamente) e o erro fica visível
+        // no status com o motivo — o usuário pode tentar de novo pelo botão
+        $this->assertNull(Cache::store('database')->get(LoadLocalModel::loadingKey('tts', 'chatterbox')));
+        $error = Cache::store('database')->get(LoadLocalModel::errorKey('tts', 'chatterbox'));
+        $this->assertNotNull($error);
+        $this->assertStringContainsString('indisponível', (string) $error['message']);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('models.status'))
+            ->assertOk()
+            ->assertJsonPath('chatterbox.status', 'error')
+            ->assertJsonPath('chatterbox.error', fn (string $error) => str_contains($error, 'indisponível'));
+    }
+
+    public function test_status_mostra_loading_enquanto_o_job_nao_conclui(): void
+    {
+        // Janela em que o serviço ainda nem subiu: sem o overlay o card
+        // mostraria 'down' e o botão de carregar voltaria no meio da carga
+        Http::fake(fn () => throw new ConnectionException('refused'));
+
+        Cache::store('database')->put(
+            LoadLocalModel::loadingKey('tts', 'chatterbox'),
+            ['started_at' => now()->timestamp],
+            now()->addMinutes(30),
+        );
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('models.status'))
+            ->assertOk()
+            ->assertJsonPath('chatterbox.status', 'loading');
     }
 
     public function test_switch_de_servidor_dedicado_nao_passa_pelo_registry(): void
@@ -107,7 +206,7 @@ class ModelsSwitchTest extends TestCase
     {
         // Pacote sem o ambiente IA preparado (sem env-profile, debug=false):
         // o runner morreria no import — o switch falha rápido com mensagem
-        // honesta em vez de esperar 240 s (ou fatal de 30 s no ini velho).
+        // honesta em vez de despachar carga que nasce morta.
         config(['app.debug' => false]);
 
         $response = $this->actingAs(User::factory()->create())
@@ -133,22 +232,20 @@ class ModelsSwitchTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_carregar_com_servico_caido_responde_rapido_com_orientacao(): void
+    public function test_preload_sts_despacha_carga_e_responde_na_hora(): void
     {
-        // Ambiente IA presente (debug=true pula o guard) mas serviço FORA do
-        // ar: o switch dispara o início em segundo plano, espera pouco (15 s
-        // em produção; instantâneo em testes) e devolve orientação — nunca
-        // o fatal de max_execution_time da web.
+        Queue::fake();
         config(['app.debug' => true]);
         Http::fake(fn () => throw new ConnectionException('refused'));
 
-        $response = $this->actingAs(User::factory()->create())
-            ->postJson(route('models.switch'), ['role' => 'tts', 'engine' => 'chatterbox']);
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('models.preloadSts'))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('loading', true);
 
-        $response->assertStatus(503)
-            ->assertJsonPath('ok', false)
-            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'segundo plano'));
-        $this->assertNotNull($response->json('detail'));
+        Queue::assertPushed(LoadLocalModel::class, fn (LoadLocalModel $job) => $job->role() === 'sts');
+        Http::assertNothingSent();
     }
 
     public function test_unload_com_servico_fora_do_ar_e_noop_sem_auto_start(): void

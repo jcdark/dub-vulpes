@@ -271,6 +271,11 @@ export default function Dashboard({
     };
 
     const selectedEngine = engines.find((engine) => engine.id === selectedEngineId) ?? null;
+    const selectedEntry = selectedEngine ? status[selectedEngine.id] : null;
+    // Erro mostrado no painel: falha da ação síncrona (modelError) ou da
+    // carga em segundo plano (job grava o motivo no status da engine)
+    const panelError = modelError
+        ?? (selectedEntry?.status === 'error' ? selectedEntry.error ?? null : null);
 
     // Elemento à direita do nome no painel: status (nuvem/ativo) ou ação.
     // Servers dedicados (runtime null, Fish Speech) seguem a mesma regra do
@@ -297,7 +302,15 @@ export default function Dashboard({
         }
 
         if (entry?.status === 'error') {
-            return <span className="shrink-0 text-red-400">{t('dashboard.engine_status.error')}</span>;
+            return (
+                <button
+                    type="button"
+                    onClick={() => loadEngine(engine)}
+                    className="shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-gray-400 transition hover:border-sky-400/40 hover:text-sky-300"
+                >
+                    {t('dashboard.load')}
+                </button>
+            );
         }
 
         // 'down' traz roles apenas como dica de papel (allStatus inactive()):
@@ -628,8 +641,8 @@ export default function Dashboard({
                                     {panelAction(selectedEngine)}
                                 </div>
 
-                                {modelError && selectedEngine.kind === 'local' && (
-                                    <p className="mt-2 text-red-400">{modelError}</p>
+                                {panelError && selectedEngine.kind === 'local' && (
+                                    <p className="mt-2 text-red-400">{panelError}</p>
                                 )}
                             </div>
                         )}

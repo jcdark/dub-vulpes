@@ -21,6 +21,26 @@ class LocalModelManager
         $this->baseUrl ??= rtrim((string) config('fishdub.runner_url', 'http://127.0.0.1:8765'), '/');
     }
 
+    /** Manager do sidecar que atende a engine informada no registry
+     * (config/engines.php). null = servidor dedicado (Fish Speech) —
+     * não é atendido por este wrapper. */
+    public static function forEngine(string $role, string $engine): ?static
+    {
+        $runtime = config("engines.{$role}.{$engine}.runtime");
+
+        if (! is_string($runtime) || $runtime === '') {
+            return null;
+        }
+
+        $url = match ($runtime) {
+            'seedvc' => config('fishdub.seedvc_url'),
+            'omnivoice' => config('fishdub.omnivoice_url'),
+            default => config('fishdub.runner_url', 'http://127.0.0.1:8765'),
+        };
+
+        return new static(rtrim((string) $url, '/'));
+    }
+
     public function healthy(): bool
     {
         try {
