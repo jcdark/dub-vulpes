@@ -584,7 +584,17 @@ def main():
     inst_model = find_local_model('inst') or find_local_model('main')
 
     if separate_effects:
-        if not shutil.which('demucs'):
+        # O demucs roda como MÓDULO do próprio interpretador (run_demucs usa
+        # sys.executable -m demucs) — verificar o pacote neste ambiente, não
+        # um executável no PATH (o PATH pode nem ter o Scripts/ da venv, ou
+        # apontar para o demucs de OUTRA instalação, exatamente o que se
+        # quer evitar).
+        try:
+            import importlib.util
+            has_demucs = importlib.util.find_spec('demucs') is not None
+        except (ImportError, ValueError):
+            has_demucs = False
+        if not has_demucs:
             print("ERRO: Para usar --effects true, instale o Demucs oficial (pip install -U demucs)")
             sys.exit(1)
     else:
