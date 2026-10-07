@@ -26,6 +26,27 @@ def read_policy() -> dict:
         return {}
 
 
+def _arch_supported(major: int, minor: int, archs: set) -> bool:
+    """O build do torch tem kernels que rodem nesta placa? Binários (sm_XY)
+    valem dentro do MESMO major com minor igual ou menor (sm_86 roda em
+    sm_89 — compatibilidade de binário CUDA); PTX (compute_XY) faz JIT em
+    qualquer device de capacidade igual ou superior. O check literal
+    sm_XY in archs marcava a 4060 Ti (sm_89) como não suportada em wheels
+    que só listam sm_80/86/90 — jogando para CPU uma GPU perfeitamente
+    utilizável."""
+    for arch in archs:
+        try:
+            if arch.startswith("sm_"):
+                num = int(arch[3:])
+                if num // 10 == major and num % 10 <= minor:
+                    return True
+            elif arch.startswith("compute_") and int(arch[8:]) <= major * 10 + minor:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def list_gpus() -> list:
     """GPUs visíveis: índice, nome, VRAM total/livre (MB) e suporte do
     build do torch à arquitetura delas."""
@@ -43,7 +64,7 @@ def list_gpus() -> list:
                 "name": torch.cuda.get_device_name(index),
                 "total_mb": round(total / (1024 * 1024)),
                 "free_mb": round(free / (1024 * 1024)),
-                "supported": f"sm_{major * 10 + _minor}" in archs,
+                "supported": _arch_supported(major, _minor, archs),
             })
         return gpus
     except Exception:  # noqa: BLE001
