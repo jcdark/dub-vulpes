@@ -1169,9 +1169,11 @@ export default function Editor({
         setReferenceVoiceTrackId(trackId);
     };
 
-    // Voz de referência a partir de um clip de áudio da timeline: busca o
-    // áudio do clip e captura o frame do vídeo na posição ATUAL do playhead
-    // (avatar), abrindo o modal de cadastro já preenchido.
+    // Voz de referência a partir de um clip de áudio da timeline: o backend
+    // recorta o trecho do corte (media_offset + duração) em um MP3 gravado
+    // na pasta de áudio do capítulo (chapters.referenceAudio) e captura o
+    // frame do vídeo na posição ATUAL do playhead (avatar) — o modal abre
+    // preenchido com o trecho, nunca a mídia inteira da faixa.
     const generateReferenceVoiceFromClip = async (trackId: number, clipId: number) => {
         const track = localTracks.find((t) => t.id === trackId);
         const clip = track?.clips.find((c) => c.id === clipId);
@@ -1179,9 +1181,9 @@ export default function Editor({
 
         setPreparingReferenceVoice(true);
         try {
-            const fileName = clip.media_path.split('/').pop() ?? 'clip-audio';
-            const [audioRes, frameRes] = await Promise.all([
-                axios.get(route('storage.public', {path: clip.media_path}), {responseType: 'blob'}),
+            const baseName = (clip.media_path.split('/').pop() ?? 'clip-audio').replace(/\.[^.]+$/, '');
+            const [cutRes, frameRes] = await Promise.all([
+                axios.post(route('chapters.referenceAudio', [project.id, chapter.id]), {clip_id: clip.id}, {responseType: 'blob'}),
                 axios.post(
                     route('chapters.referenceFrame', [project.id, chapter.id]),
                     {time: videoRef.current?.currentTime ?? currentTime},
@@ -1189,7 +1191,7 @@ export default function Editor({
                 ),
             ]);
             setPreparedReferenceVoice({
-                audio: new File([audioRes.data], fileName, {type: audioRes.data.type || 'audio/mpeg'}),
+                audio: new File([cutRes.data], `${baseName}-trecho.mp3`, {type: 'audio/mpeg'}),
                 avatar: new File([frameRes.data], 'frame.jpg', {type: 'image/jpeg'}),
             });
         } catch {

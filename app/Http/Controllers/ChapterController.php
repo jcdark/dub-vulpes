@@ -809,6 +809,67 @@ class ChapterController extends Controller
     }
 
     /**
+     * Recorta o TRECHO de um clip da timeline (media_offset + duração do
+     * corte) em um MP3 materializado na pasta de áudio do capítulo — o modal
+     * de voz de referência leva esse arquivo pequeno, nunca a mídia inteira
+     * da faixa. Responde com o próprio MP3 (download stream).
+     */
+    public function referenceAudio(Request $request, Project $project, Chapter $chapter)
+    {
+        $this->authorizeAccess($project);
+        abort_unless($chapter->project_id === $project->id, 404);
+
+        $data = $request->validate([
+            'clip_id' => ['required', 'integer'],
+        ]);
+
+        $clip = $chapter->tracks()->with('clips')->get()
+            ->flatMap->clips
+            ->firstWhere('id', (int) $data['clip_id']);
+        abort_unless($clip !== null && $clip->media_path, 404, 'Clip de áudio não encontrado.');
+
+        $source = Storage::disk('public')->path($clip->media_path);
+        abort_unless(is_file($source), 404, 'O arquivo de áudio do clip não foi encontrado.');
+
+        $offset = max(0.0, (float) $clip->media_offset);
+        $duration = min(30.0, (float) $clip->end_time - (float) $clip->start_time);
+        abort_unless($duration > 0, 422, 'O clip não tem duração utilizável.');
+
+        $folder = "projects/{$project->id}/chapters/{$chapter->id}/audio";
+        Storage::disk('public')->makeDirectory($folder);
+        $relative = $folder.'/'.Str::slug(pathinfo($clip->media_path, PATHINFO_FILENAME))
+            .'-trecho-'.uniqid('', true).'.mp3';
+        $absolute = Storage::disk('public')->path($relative);
+
+        $process = new Process([
+            (string) config('fishdub.ffmpeg', 'ffmpeg'),
+            '-y',
+            '-ss', number_format($offset, 3, '.', ''),
+            '-t', number_format($duration, 3, '.', ''),
+            '-i', $source,
+            '-vn',
+            '-ac', '1',
+            '-ar', '44100',
+            '-b:a', '128k',
+            $absolute,
+        ]);
+        $process->setTimeout(120);
+        $process->run();
+
+        if (! $process->isSuccessful() || ! is_file($absolute)) {
+            logger()->error('Falha ao recortar áudio do clip para voz de referência', [
+                'chapter_id' => $chapter->id,
+                'clip_id' => $clip->id,
+                'exit_code' => $process->getExitCode(),
+                'stderr_tail' => substr($process->getErrorOutput(), -500),
+            ]);
+            abort(500, 'Falha ao recortar o áudio do clip.');
+        }
+
+        return response()->download($absolute, basename($relative), ['Content-Type' => 'audio/mpeg']);
+    }
+
+    /**
      * Captura um frame do vídeo original no instante pedido (segundos) e
      * devolve o JPEG. Usado pelo editor para pré-preencher o avatar de uma
      * voz de referência criada a partir de um clip da timeline.

@@ -220,6 +220,8 @@ Route::middleware('auth')->group(function () {
         ->name('chapters.videoExport.download');
     Route::post('/projects/{project}/chapters/{chapter}/reference-frame', [ChapterController::class, 'referenceFrame'])
         ->name('chapters.referenceFrame');
+    Route::post('/projects/{project}/chapters/{chapter}/reference-audio', [ChapterController::class, 'referenceAudio'])
+        ->name('chapters.referenceAudio');
 });
 
 require __DIR__.'/auth.php';
