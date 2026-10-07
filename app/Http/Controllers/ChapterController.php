@@ -549,7 +549,7 @@ class ChapterController extends Controller
         }
 
         $process = new Process([
-            'ffprobe',
+            (string) config('fishdub.ffprobe', 'ffprobe'),
             '-v', 'error',
             '-show_entries', 'format=duration',
             '-of', 'default=noprint_wrappers=1:nokey=1',
@@ -575,7 +575,7 @@ class ChapterController extends Controller
         $absoluteAudio = Storage::disk('public')->path($audioPath);
 
         $process = new Process([
-            'ffmpeg',
+            (string) config('fishdub.ffmpeg', 'ffmpeg'),
             '-y',
             '-i', $absoluteVideo,
             '-map', '0:a:0', // primeira faixa de áudio
