@@ -405,7 +405,7 @@ class TtsScreenTest extends TestCase
                 ];
             }
 
-            public function load(string $engine, string $role = 'tts'): array
+            public function load(string $engine, string $role = 'tts', ?int $bootTimeout = null): array
             {
                 $this->loaded[] = [$engine, $role];
 

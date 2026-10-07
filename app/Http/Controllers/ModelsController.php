@@ -70,12 +70,21 @@ class ModelsController extends Controller
 
         try {
             // Regra de residência (1 TTS + 1 STS): o modelo novo expulsa os
-            // demais do mesmo papel — sem tocar nas engines do outro papel
+            // demais do mesmo papel — sem tocar nas engines do outro papel.
+            // Boot wait curto: serviço não saudável dispara o início em
+            // segundo plano e a request responde na hora — esperar o boot
+            // completo aqui (240–900 s) estoura o max_execution_time do
+            // Apache na web (120 s) e congela a UI no desktop.
             app(EngineResidency::class)->enforceSingle($role, $engine);
             $manager = $this->managerFor($role, $engine);
-            $manager->load($engine, $role);
+            $manager->load($engine, $role, self::HTTP_BOOT_WAIT_SECONDS);
         } catch (RunnerUnavailableException $e) {
-            return response()->json(['ok' => false, 'error' => $e->getMessage()], 503);
+            return response()->json([
+                'ok' => false,
+                'error' => self::SERVICE_STARTING_MESSAGE,
+                'message' => self::SERVICE_STARTING_MESSAGE,
+                'detail' => $e->getMessage(),
+            ], 503);
         }
 
         return response()->json($this->allStatus());
@@ -152,10 +161,17 @@ class ModelsController extends Controller
 
         try {
             // Regra de residência: este STS fica como o único do papel
+            // (boot wait curto — ver switch())
             app(EngineResidency::class)->enforceSingle('sts', $engine);
-            $this->managerFor('sts', $engine)->load($engine, 'sts');
+            $this->managerFor('sts', $engine)->load($engine, 'sts', self::HTTP_BOOT_WAIT_SECONDS);
         } catch (RunnerUnavailableException $e) {
-            return response()->json(['ok' => false, 'error' => $e->getMessage()], 503);
+            return response()->json([
+                'ok' => false,
+                'engine' => $engine,
+                'error' => self::SERVICE_STARTING_MESSAGE,
+                'message' => self::SERVICE_STARTING_MESSAGE,
+                'detail' => $e->getMessage(),
+            ], 503);
         }
 
         return response()->json(['ok' => true, 'engine' => $engine]);
@@ -361,6 +377,15 @@ class ModelsController extends Controller
      * ambiente IA da máquina ainda não existe (T7/M5 pendente no pacote). */
     protected const AI_ENVIRONMENT_MESSAGE =
         'O ambiente de IA local ainda não foi configurado nesta máquina — o motor ficará disponível após a configuração inicial (Configurações → Engines).';
+
+    /** Espera máxima pelo boot do serviço local em endpoints HTTP
+     * interativos (switch/preload): o spawn continua em segundo plano. */
+    protected const HTTP_BOOT_WAIT_SECONDS = 15;
+
+    /** Mensagem quando o serviço não ficou saudável dentro da espera curta:
+     * ele SEGUE subindo em segundo plano (spawn persiste além da request). */
+    protected const SERVICE_STARTING_MESSAGE =
+        'Serviço local iniciando em segundo plano — aguarde o indicador do motor ficar pronto (pode levar até 1 min) e clique em Carregar novamente.';
 
     /**
      * Runner morre no import sem o ambiente preparado (fastapi ausente no

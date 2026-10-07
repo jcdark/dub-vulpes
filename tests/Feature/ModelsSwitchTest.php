@@ -132,4 +132,36 @@ class ModelsSwitchTest extends TestCase
 
         Http::assertNothingSent();
     }
+
+    public function test_carregar_com_servico_caido_responde_rapido_com_orientacao(): void
+    {
+        // Ambiente IA presente (debug=true pula o guard) mas serviço FORA do
+        // ar: o switch dispara o início em segundo plano, espera pouco (15 s
+        // em produção; instantâneo em testes) e devolve orientação — nunca
+        // o fatal de max_execution_time da web.
+        config(['app.debug' => true]);
+        Http::fake(fn () => throw new ConnectionException('refused'));
+
+        $response = $this->actingAs(User::factory()->create())
+            ->postJson(route('models.switch'), ['role' => 'tts', 'engine' => 'chatterbox']);
+
+        $response->assertStatus(503)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'segundo plano'));
+        $this->assertNotNull($response->json('detail'));
+    }
+
+    public function test_unload_com_servico_fora_do_ar_e_noop_sem_auto_start(): void
+    {
+        // enforceSingle descarrega os demais ao trocar de motor: com um
+        // sidecar caído NADA está residente — o unload tem que ser no-op
+        // instantâneo (antes ele auto-iniciava o serviço só para
+        // "descarregar", estourando o max_execution_time da web).
+        $manager = new \App\Services\LocalModelManager('http://127.0.0.1:9');
+        Http::fake(fn () => throw new ConnectionException('refused'));
+
+        $result = $manager->unload('chatterbox', 'tts');
+
+        $this->assertSame(['status' => 'idle', 'roles' => []], $result);
+    }
 }

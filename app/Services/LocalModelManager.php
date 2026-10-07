@@ -53,10 +53,16 @@ class LocalModelManager
         }
     }
 
-    /** @return array{engine: string, role: string} */
-    public function load(string $engine, string $role = 'tts'): array
+    /**
+     * @param  int|null  $bootTimeout  Espera máxima pelo boot do serviço na
+     *      retomada automática (segundos). Endpoints HTTP interativos passam
+     *      um valor curto — a request não pode ficar presa esperando o
+     *      sidecar subir (na web o PHP do Apache morre no max_execution_time);
+     *      geração (queue) usa o default longo (boot_timeout.*).
+     */
+    public function load(string $engine, string $role = 'tts', ?int $bootTimeout = null): array
     {
-        return $this->post('/models/load', ['engine' => $engine, 'role' => $role]);
+        return $this->post('/models/load', ['engine' => $engine, 'role' => $role], $bootTimeout);
     }
 
     /** @return array{status: string, roles: string[]} */
@@ -66,6 +72,13 @@ class LocalModelManager
             return $this->post('/models/unload', ['engine' => $engine, 'role' => $role]);
         } catch (EngineUnknownException) {
             // Runner não conhece a engine = nunca esteve residente: no-op
+            return ['status' => 'idle', 'roles' => []];
+        } catch (RunnerUnavailableException) {
+            // Serviço fora do ar = NADA residente para descarregar. No-op
+            // SEM auto-iniciar: o enforceSingle descarrega os demais ao
+            // trocar de motor — auto-subir um sidecar só para um unload
+            // estourava o max_execution_time da web (p. ex. carregar Fish
+            // Speech com o runner caído esperava o boot do runner).
             return ['status' => 'idle', 'roles' => []];
         }
     }
@@ -227,12 +240,12 @@ class LocalModelManager
     }
 
     /** @return array<string, mixed> */
-    protected function post(string $path, array $data): array
+    protected function post(string $path, array $data, ?int $bootTimeout = null): array
     {
         try {
             $response = $this->client()->timeout(30)->post($path, $data);
         } catch (ConnectionException $e) {
-            $response = $this->retryAfterAutoStart($path, $data, $e);
+            $response = $this->retryAfterAutoStart($path, $data, $e, $bootTimeout);
         }
 
         $this->guard($response);
@@ -247,19 +260,19 @@ class LocalModelManager
      *
      * @param  array<string, mixed>  $payload
      */
-    protected function retryAfterAutoStart(string $path, array $payload, ConnectionException $e): Response
+    protected function retryAfterAutoStart(string $path, array $payload, ConnectionException $e, ?int $bootTimeout = null): Response
     {
         $supervisor = app(LocalServerSupervisor::class);
 
         if ($this->targetsSeedvc()) {
             $supervisor->ensureSeedvc();
-            $supervisor->waitSeedvc();
+            $supervisor->waitSeedvc($bootTimeout);
         } elseif ($this->targetsOmnivoice()) {
             $supervisor->ensureOmnivoice();
-            $supervisor->waitOmnivoice();
+            $supervisor->waitOmnivoice($bootTimeout);
         } else {
             $supervisor->ensureRunner();
-            $supervisor->waitRunner();
+            $supervisor->waitRunner($bootTimeout);
         }
 
         try {
