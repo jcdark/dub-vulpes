@@ -90,10 +90,20 @@ def extract_audio(filepath, output_wav, language):
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def mix_audio_files(file1, file2, output_path):
-    cmd = ['ffmpeg', '-y', '-i', file1, '-i', file2,
-           '-filter_complex', 'amix=inputs=2:duration=longest:dropout_transition=0',
-           '-ac', '2', '-ar', '44100', output_path]
+def mix_audio_files(files, output_path):
+    """Soma N stems sem perder volume. O amix do ffmpeg divide a soma pelo
+    número de entradas (normaliza), então compensamos com volume=N — soma
+    real, independente da versão do ffmpeg (a opção normalize=0 só existe
+    a partir do 4.4)."""
+    n = len(files)
+    cmd = ['ffmpeg', '-y']
+    for f in files:
+        cmd.extend(['-i', f])
+    cmd.extend([
+        '-filter_complex',
+        f'amix=inputs={n}:duration=longest:dropout_transition=0,volume={n}',
+        '-ac', '2', '-ar', '44100', output_path,
+    ])
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -233,14 +243,17 @@ def run_demucs(temp_wav, base_name, temp_dir, out_dir, want_vocal, want_backgrou
         print("  -> Vocal salvo.")
 
     if want_background and os.path.exists(drums_file) and os.path.exists(bass_file):
+        # Background = COMPLEMENTO exato do vocal: drums + bass + other.
+        # Em áudio de filme/série/documentário quase não há bateria/baixo
+        # reais — o ambiente, a música de cena e os efeitos vivem no stem
+        # "other"; sem ele o background sai quase vazio.
+        stems = [drums_file, bass_file]
+        if os.path.exists(other_file):
+            stems.append(other_file)
         bg_temp = os.path.join(temp_dir, f"{base_name}_bg_mix.wav")
-        mix_audio_files(drums_file, bass_file, bg_temp)
+        mix_audio_files(stems, bg_temp)
         shutil.move(bg_temp, os.path.join(out_dir, f"{base_name}_Background.wav"))
-        print("  -> Background (Bateria+Baixo) salvo.")
-
-    if os.path.exists(other_file):
-        shutil.move(other_file, os.path.join(out_dir, f"{base_name}_Effects.wav"))
-        print("  -> Effects (Outros/Explosões) salvo.")
+        print("  -> Background (Bateria+Baixo+Outros) salvo.")
 
     if want_vocal and not os.path.exists(final_voc_path):
         print("  ERRO: o Demucs não gerou o stem de vocal.", file=sys.stderr)
@@ -518,7 +531,7 @@ def transcribe_file(input_path, model_name, language, device_choice, out_path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Extrai e separa faixas de áudio (Voz, Background, Efeitos) usando IA.",
+        description="Extrai e separa faixas de áudio (Voz e Background) usando IA.",
         formatter_class=argparse.RawTextHelpFormatter,
         epilog="""
 ━━━ EXEMPLOS DE USO ━━━
