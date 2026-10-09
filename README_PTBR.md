@@ -98,6 +98,9 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 
 ## Instalação — Desktop (Windows)
 
+> O Windows é o alvo atual: **versões para Linux e distribuição via Pinokio estão
+> planejadas para versões futuras.**
+
 1. Baixe o instalador mais recente em **Releases** (`Dub Vulpes-x.y.z-setup.exe`).
 2. Execute o assistente (4 passos): **idioma** → **Termo de Uso + Política de
    Privacidade** → **GPL-3.0** → **pasta de destino**. Não pede administrador

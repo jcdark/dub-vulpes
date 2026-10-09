@@ -98,6 +98,9 @@ All engines (cloud and local) share the same internal contract — switching hap
 
 ## Installation — Desktop (Windows)
 
+> Windows is the current target: **builds for Linux and a Pinokio distribution are
+> planned for future releases.**
+
 1. Download the latest installer from **Releases** (`Dub Vulpes-x.y.z-setup.exe`).
 2. Run the assisted setup (4 steps): **language** → **Terms of Use + Privacy Policy** →
    **GPL-3.0** → **install folder**. No admin required (per-user install).
