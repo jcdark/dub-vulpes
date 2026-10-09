@@ -143,7 +143,7 @@ All engines (cloud and local) share the same internal contract — switching hap
 ### Step by step
 
 ```bash
-git clone https://github.com/jcdark/dub-vulpes.git
+git clone https://github.com/jcdark/projeto-dub-vulpes.git
 cd dub-vulpes
 
 composer install

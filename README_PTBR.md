@@ -145,7 +145,7 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 ### Passo a passo
 
 ```bash
-git clone https://github.com/jcdark/dub-vulpes.git
+git clone https://github.com/jcdark/projeto-dub-vulpes.git
 cd dub-vulpes
 
 composer install
