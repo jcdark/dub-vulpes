@@ -12,6 +12,11 @@ final class SettingKeys
 
     public const API_KEY_FISH = 'api_key_fish';
 
+    // Modelo de geração do Fish Audio escolhido pelo usuário (Configurações →
+    // Engines): valor EXATO do enum da API (minúsculas — valor desconhecido
+    // cai no default s2.1-pro do lado deles). Whitelist em config('fish.models')
+    public const FISH_MODEL = 'fish_model';
+
     public const API_KEY_ELEVENLABS = 'api_key_elevenlabs';
 
     // Token do Hugging Face "especializado" do Dub Vulpes (Configurações →

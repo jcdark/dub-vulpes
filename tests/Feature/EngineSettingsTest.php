@@ -162,6 +162,46 @@ class EngineSettingsTest extends TestCase
         $this->assertSame('elevenlabs', app(SettingsRepository::class)->get($user, SettingKeys::DEFAULT_TTS_ENGINE));
     }
 
+    public function test_salva_modelo_fish_do_usuario(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('settings.engines.fish-model.store'), ['model' => 'drama-3'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('message_key', 'settings.fish_model.saved');
+
+        $this->assertSame('drama-3', app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL));
+    }
+
+    public function test_rejeita_modelo_fish_fora_do_enum(): void
+    {
+        $user = User::factory()->create();
+
+        // Valor capitalizado NÃO está no enum da API (que é minúsculo) —
+        // se vazasse assim, a Fish cairia no default deles silenciosamente
+        $this->actingAs($user)
+            ->postJson(route('settings.engines.fish-model.store'), ['model' => 'S2.1-Pro'])
+            ->assertStatus(422)
+            ->assertJsonPath('message_key', 'settings.fish_model.invalid');
+
+        $this->assertNull(app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL));
+    }
+
+    public function test_index_expoe_modelo_fish_salvo(): void
+    {
+        $user = User::factory()->create();
+        app(SettingsRepository::class)->set($user, SettingKeys::FISH_MODEL, 'drama-3');
+
+        $this->actingAs($user)
+            ->get(route('settings.engines'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Settings/Engines')
+                ->where('fishModel', 'drama-3'));
+    }
+
     public function test_import_elevenlabs_voices_creates_voices_and_bindings_idempotently(): void
     {
         $user = User::factory()->create();

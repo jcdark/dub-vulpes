@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/engines/{engine}/credentials', [EngineSettingsController::class, 'storeCredential'])->name('settings.engines.credentials.store');
     Route::delete('/settings/engines/{engine}/credentials', [EngineSettingsController::class, 'destroyCredential'])->name('settings.engines.credentials.destroy');
     Route::post('/settings/engines/{engine}/test', [EngineSettingsController::class, 'testCredential'])->name('settings.engines.test');
+    Route::post('/settings/engines/fish/model', [EngineSettingsController::class, 'storeFishModel'])->name('settings.engines.fish-model.store');
     Route::patch('/settings/engines/defaults', [EngineSettingsController::class, 'updateDefaults'])->name('settings.engines.defaults');
     Route::patch('/settings/engines/hardware', [EngineSettingsController::class, 'updateHardware'])->name('settings.engines.hardware');
 

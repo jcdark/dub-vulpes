@@ -35,6 +35,8 @@ interface Props {
     multimedia?: MultimediaSettings;
     hardware?: HardwareSettings;
     hfToken?: HfTokenInfo;
+    fishModel?: string;
+    fishModels?: Record<string, string>;
 }
 
 const KEY_URLS: Record<string, string> = {
@@ -72,6 +74,8 @@ export default function Engines({
     multimedia,
     hardware,
     hfToken = {set: false, source: null, masked: null, env_detected: false},
+    fishModel = 's2.1-pro',
+    fishModels = {},
 }: Props) {
     const {t} = useTranslation();
     const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
@@ -96,6 +100,10 @@ export default function Engines({
     const [hfInput, setHfInput] = useState('');
     const [hfBusy, setHfBusy] = useState(false);
     const [hfMessage, setHfMessage] = useState<{ok: boolean; messageKey: string} | null>(null);
+    // Modelo de geração do Fish Audio (Configurações → Engines): setting por
+    // usuário; mensagem vai de message_key para resolver no idioma corrente
+    const [selectedFishModel, setSelectedFishModel] = useState(fishModel);
+    const [fishMessage, setFishMessage] = useState<{ok: boolean; messageKey: string} | null>(null);
     const [media, setMedia] = useState({
         video_codec: multimedia?.video_codec ?? 'x264',
         video_container: multimedia?.video_container ?? 'mp4',
@@ -343,6 +351,15 @@ export default function Engines({
             // recarrega para toda a UI re-renderizar no idioma escolhido
             router.reload();
         });
+    };
+
+    const saveFishModel = (value: string) => {
+        setSelectedFishModel(value);
+        setFishMessage(null);
+        axios
+            .post(route('settings.engines.fish-model.store'), {model: value})
+            .then(({data}) => setFishMessage({ok: !!data.ok, messageKey: data.message_key ?? 'settings.fish_model.saved'}))
+            .catch(() => setFishMessage({ok: false, messageKey: 'settings.fish_model.invalid'}));
     };
 
     // Token do Hugging Face: salva (banco, cifrado) ou remove o token
@@ -754,6 +771,34 @@ export default function Engines({
                                                 }`}
                                             >
                                                 {result.message}
+                                            </div>
+                                        )}
+
+                                        {engine.id === 'fish' && (
+                                            <div className="pt-1">
+                                                <label
+                                                    htmlFor="fish-model"
+                                                    className="block text-xs font-medium uppercase tracking-wide text-gray-500"
+                                                >
+                                                    {t('settings.fish_model.title')}
+                                                </label>
+                                                <select
+                                                    id="fish-model"
+                                                    value={selectedFishModel}
+                                                    onChange={(e) => saveFishModel(e.target.value)}
+                                                    className="mt-2 rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none"
+                                                >
+                                                    {Object.entries(fishModels).map(([value, label]) => (
+                                                        <option key={value} value={value}>
+                                                            {label}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                {fishMessage && (
+                                                    <p className={`mt-2 text-sm ${fishMessage.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                                                        {t(fishMessage.messageKey)}
+                                                    </p>
+                                                )}
                                             </div>
                                         )}
 

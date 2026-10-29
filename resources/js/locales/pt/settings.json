@@ -159,9 +159,7 @@
         "audio_sample_rate": "Taxa de amostragem",
         "audio_bit_depth": "Profundidade",
         "mp4_lossless_warning": "MP4 não aceita áudio sem perdas (FLAC/WAV): na exportação de vídeo a trilha de áudio será codificada em AAC 256k. Para manter sem perdas, escolha o contêiner MKV."
-    }
-
-,
+    },
     "hf": {
         "title": "Token do Hugging Face",
         "state_set": "Token ativo ({{source}}): {{masked}}",
@@ -174,5 +172,10 @@
         "saved": "Token salvo.",
         "remove": "Remover token salvo",
         "removed": "Token removido — a origem volta a ser o arquivo do app ou as variáveis de ambiente (se existirem)."
+    },
+    "fish_model": {
+        "title": "Modelo de geração (Fish Audio)",
+        "saved": "Modelo de geração salvo.",
+        "invalid": "Modelo inválido."
     }
 }

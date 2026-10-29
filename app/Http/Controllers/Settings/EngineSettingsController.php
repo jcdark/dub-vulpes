@@ -62,6 +62,11 @@ class EngineSettingsController extends Controller
             'stsDefault' => app(StsManager::class)->defaultEngine($user),
             'generationStrategy' => app(SettingsRepository::class)->get($user, SettingKeys::GENERATION_STRATEGY)
                 ?? (string) config('fishdub.generation_strategy', 'tts'),
+            // Modelo de geração do Fish Audio (por usuário) + whitelist para
+            // o seletor da aba Engines
+            'fishModel' => app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL)
+                ?? (string) config('fish.model', 's2.1-pro'),
+            'fishModels' => config('fish.models', []),
             'uiLocale' => app(SettingsRepository::class)->get($user, SettingKeys::UI_LOCALE) ?? 'pt',
             'multimedia' => $this->multimediaSettings($user),
             'hardware' => $this->hardwareSettings(),
@@ -328,6 +333,32 @@ class EngineSettingsController extends Controller
         return response()->json([
             'ok' => true,
             'message' => 'Preferências atualizadas.',
+        ]);
+    }
+
+    /**
+     * Salva o modelo de geração do Fish Audio escolhido na aba Engines. O
+     * valor vai EXATAMENTE no header "model" da API — validação manual com
+     * message_key (mesmo padrão do updateHardware: o erro volta traduzível
+     * no idioma corrente da UI).
+     */
+    public function storeFishModel(Request $request)
+    {
+        $model = $request->input('model');
+        $allowed = array_keys(config('fish.models', []));
+
+        if (! is_string($model) || ! in_array($model, $allowed, true)) {
+            return response()->json([
+                'ok' => false,
+                'message_key' => 'settings.fish_model.invalid',
+            ], 422);
+        }
+
+        app(SettingsRepository::class)->set($request->user(), SettingKeys::FISH_MODEL, $model);
+
+        return response()->json([
+            'ok' => true,
+            'message_key' => 'settings.fish_model.saved',
         ]);
     }
 

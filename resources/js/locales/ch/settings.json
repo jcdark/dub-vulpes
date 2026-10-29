@@ -159,9 +159,7 @@
         "runner_off_vram": "空闲 VRAM：启动一个模型以测量",
         "primary_badge": "主卡",
         "invalid": "GPU 选择无效。"
-    }
-
-,
+    },
     "hf": {
         "title": "Hugging Face 令牌",
         "state_set": "当前令牌（{{source}}）：{{masked}}",
@@ -174,5 +172,10 @@
         "saved": "令牌已保存。",
         "remove": "删除已保存的令牌",
         "removed": "令牌已删除——来源将回退到应用文件或环境变量（如存在）。"
+    },
+    "fish_model": {
+        "title": "生成模型（Fish Audio）",
+        "saved": "生成模型已保存。",
+        "invalid": "无效的模型。"
     }
 }

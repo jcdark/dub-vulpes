@@ -12,9 +12,10 @@ class FishAudioApi
         protected string $baseUrl,
         protected bool $verifySsl = true,
         protected ?string $caBundle = null,
+        protected ?string $model = null,
     ) {}
 
-    public static function make(?string $apiKey = null): self
+    public static function make(?string $apiKey = null, ?string $model = null): self
     {
         // Decisão do dono (10/09/2026): fish usa apenas a chave salva na
         // aplicação (setting do usuário) — a FISH_API_KEY do .env é ignorada.
@@ -25,12 +26,15 @@ class FishAudioApi
             config('fish.base_url'),
             (bool) config('fish.verify_ssl', true),
             config('fish.ca_bundle'),
+            $model,
         );
     }
 
     protected function modelHeader(): string
     {
-        return 'model: '.config('fish.model', 'S2.1-Pro');
+        // O modelo do usuário (setting fish_model) prevalece; o default cai
+        // no enum oficial da API (minúsculas)
+        return 'model: '.($this->model ?? config('fish.model', 's2.1-pro'));
     }
 
     /**

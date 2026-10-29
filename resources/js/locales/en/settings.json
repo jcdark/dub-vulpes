@@ -159,9 +159,7 @@
         "audio_sample_rate": "Sample rate",
         "audio_bit_depth": "Bit depth",
         "mp4_lossless_warning": "MP4 does not accept lossless audio (FLAC/WAV): when exporting video the audio track will be encoded as AAC 256k. To keep it lossless, choose the MKV container."
-    }
-
-,
+    },
     "hf": {
         "title": "Hugging Face token",
         "state_set": "Active token ({{source}}): {{masked}}",
@@ -174,5 +172,10 @@
         "saved": "Token saved.",
         "remove": "Remove saved token",
         "removed": "Token removed — the source falls back to the app file or environment variables (if any)."
+    },
+    "fish_model": {
+        "title": "Generation model (Fish Audio)",
+        "saved": "Generation model saved.",
+        "invalid": "Invalid model."
     }
 }

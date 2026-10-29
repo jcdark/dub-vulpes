@@ -159,9 +159,7 @@
         "runner_off_vram": "VRAM libre : lancez un modèle pour mesurer",
         "primary_badge": "principale",
         "invalid": "Sélection de GPU invalide."
-    }
-
-,
+    },
     "hf": {
         "title": "Jeton Hugging Face",
         "state_set": "Jeton actif ({{source}}) : {{masked}}",
@@ -174,5 +172,10 @@
         "saved": "Jeton enregistré.",
         "remove": "Supprimer le jeton enregistré",
         "removed": "Jeton supprimé — la source redevient le fichier de l'app ou les variables d'environnement (le cas échéant)."
+    },
+    "fish_model": {
+        "title": "Modèle de génération (Fish Audio)",
+        "saved": "Modèle de génération enregistré.",
+        "invalid": "Modèle invalide."
     }
 }

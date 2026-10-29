@@ -7,6 +7,7 @@ use App\Models\Voice;
 use App\Services\Engines\EngineCredentials;
 use App\Services\FishAudioApi;
 use App\Services\FishAudioTts;
+use App\Services\SettingsRepository;
 use App\Services\Tts\Exceptions\VoiceNotBoundException;
 use App\Support\SettingKeys;
 use Throwable;
@@ -65,12 +66,27 @@ class FishAudioProvider implements CloudTtsProvider
         // provider='fish' com fallback para a coluna.
         $this->assertVoice($voice);
 
-        return FishAudioTts::make($this->apiKey())->tts($text, $voice->fish_audio_voice_id, $style);
+        return FishAudioTts::make($this->apiKey(), $this->model())->tts($text, $voice->fish_audio_voice_id, $style);
     }
 
     public function listVoices(?User $user): array
     {
-        return FishAudioApi::make($this->apiKey())->listModels(['self' => true])['items'] ?? [];
+        return FishAudioApi::make($this->apiKey(), $this->model())->listModels(['self' => true])['items'] ?? [];
+    }
+
+    /**
+     * Modelo de geração Fish Audio do usuário (Configurações → Engines): o
+     * valor vai EXATAMENTE no header "model" da API. null = fallback do
+     * config (que já resolve o setting quando há auth de web; aqui cobre os
+     * jobs, onde o contexto vem de withUser()).
+     */
+    protected function model(): ?string
+    {
+        $user = $this->contextUser();
+
+        return $user !== null
+            ? app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL)
+            : null;
     }
 
     public function credentialSettingKey(): string

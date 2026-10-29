@@ -159,9 +159,7 @@
         "runner_off_vram": "VRAM libre: inicie un modelo para medir",
         "primary_badge": "principal",
         "invalid": "Selección de GPU no válida."
-    }
-
-,
+    },
     "hf": {
         "title": "Token de Hugging Face",
         "state_set": "Token activo ({{source}}): {{masked}}",
@@ -174,5 +172,10 @@
         "saved": "Token guardado.",
         "remove": "Eliminar token guardado",
         "removed": "Token eliminado: el origen vuelve al archivo de la app o a las variables de entorno (si existen)."
+    },
+    "fish_model": {
+        "title": "Modelo de generación (Fish Audio)",
+        "saved": "Modelo de generación guardado.",
+        "invalid": "Modelo inválido."
     }
 }
