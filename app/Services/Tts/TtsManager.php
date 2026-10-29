@@ -78,6 +78,9 @@ class TtsManager
                 'configured' => ($config['kind'] ?? 'cloud') === 'local'
                     ? $provider->installed()
                     : $provider->isConfigured($user),
+                // auto_install=false: motor local com botão de instalação
+                // MANUAL (Fish Speech V1, Drama-3) — a UI mostra o botão
+                'auto_install' => (bool) ($config['auto_install'] ?? true),
                 'styles' => $provider->styles(),
             ];
         }

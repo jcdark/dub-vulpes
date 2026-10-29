@@ -4,6 +4,8 @@ export interface EngineCard {
     label: string;
     kind: string;
     configured: boolean;
+    /** false: motor local com instalação MANUAL (botão no card — S1-mini, Drama-3). */
+    auto_install?: boolean;
     styles: Record<string, string>;
     has_credentials: boolean;
     source: string | null;

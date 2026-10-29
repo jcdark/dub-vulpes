@@ -11,7 +11,9 @@ pelo `kind` (`cloud`|`local`) e pelo `runtime` — nunca por id.
 | Fish Audio | TTS nuvem | — | binding `fish` | chave de API por usuário (fallback `FISH_API_KEY`) |
 | ElevenLabs | TTS nuvem | — | binding `elevenlabs` | chave de API por usuário |
 | Chatterbox **Multilingual V3** | TTS local | ai-runner (8765) | clipe de referência | MIT; 23 idiomas (`language=pt` default); pesos `t3_mtl23ls_v3` baixam na 1ª carga |
-| Fish Speech V1 (S1-mini) | TTS local | servidor próprio (8086) | referência **+ texto do clipe** (`example_text`) | pesos CC-BY-NC-SA — **uso pessoal** |
+| Fish Speech V1 (S1-mini) | TTS local | servidor próprio (8086) | referência **+ texto do clipe** (`example_text`) | pesos CC-BY-NC-SA — **uso pessoal** — instalação MANUAL (`auto_install=false`) |
+| Fish Speech V2 (S2-Pro) | TTS local | servidor próprio (8087) | idem | 4B — recomendação oficial **≥24 GB VRAM** — ⚠️ **OCULTA** (`enabled=false`, pendente de desenvolvimento) |
+| Fish **Drama-3 — small** | TTS local | audio.cpp (8768) | referência **+ texto do clipe** (`example_text`) | GGUF drama3-small IQ3_XXS (~10,5 GB — cabe em 16 GB VRAM); Fish Audio Community (**não comercial** <US$ 500 mil/ano); **Windows-only**; instalação MANUAL (`auto_install=false`) — `fish:drama3:install` baixa binário+CUDA runtime+GGUF; `fish:drama3` sobe o `audiocpp_server` (API `/v1/audio/speech`) |
 | Fish Speech V2 (S2-Pro) | TTS local | servidor próprio (8087) | idem | 4B — recomendação oficial **≥24 GB VRAM** — ⚠️ **OCULTA** (`enabled=false`, pendente de desenvolvimento) |
 | Chatterbox **VC** | STS local | ai-runner (8765) | clipe de referência | modelo **próprio** de conversão de timbre — o Multilingual V3 é somente TTS |
 | Seed-VC V2 | STS local | sidecar próprio (8766) | clipe de referência | checkpoints baixam na 1ª carga |
@@ -75,9 +77,29 @@ php artisan fish:engines --install=fish-speech --weights=v2
 
 # Seed-VC V2 (STS)
 php artisan fish:engines --install=seed-vc
+
+# Drama-3 (audio.cpp + GGUF ~14 GB no total)
+php artisan fish:drama3:install          # --backend=cuda13.3|cuda12.4|cpu, --force
 ```
 
 Sem `--install`, `fish:engines` imprime um relatório do que está instalado.
+
+### Instalação automática × MANUAL (`auto_install`)
+
+A instalação automática (disparada ao abrir Configurações → Engines) cobre
+apenas **Seed-VC** e **OmniVoice** — `pendingEngineInstalls()` honra dois
+flags do registry: `enabled=false` oculta a engine e `auto_install=false`
+torna a instalação **manual**, pelo botão **Instalar** no card (POST
+`settings.engines.manual-install.start`). Hoje os manuais são
+**fish_speech_v1** (S1-mini) e **drama3** — decisão do dono em 29/10/2026
+(nada de GB baixando sem o usuário pedir).
+
+Cada instalação manual escreve o passo a passo no **slot próprio**
+(`EnginesInstallStatus` com slot = id do motor; o Drama-3 em
+`drama3-install-status.json`, o S1-mini em `fish_speech_v1-install-status.json`)
+— o `fish:engines:install-all` aceita `--only={engine}` + `--slot={slot}`
+para instalar um único motor no arquivo de status certo. O `fish:drama3:install`
+é comando próprio (binários audio.cpp + GGUF, sem venv Python).
 
 ### Boot manual (opcional — desenvolvimento)
 

@@ -87,9 +87,9 @@ export default function Engines({
     const [localStatus, setLocalStatus] = useState<Record<string, LocalStatusEntry>>({});
     const [install, setInstall] = useState<InstallStatusPayload | null>(null);
     const installStartedRef = useRef(false);
-    // Instalação MANUAL do Drama-3: mesmo modal de passos, status em
-    // endpoint/arquivo próprio — só acompanha depois do clique no card
-    const [drama3Install, setDrama3Install] = useState<InstallStatusPayload | null>(null);
+    // Instalação MANUAL de um motor (auto_install=false — Fish Speech V1,
+    // Drama-3): mesmo modal de passos, status em slot próprio por motor
+    const [manualInstall, setManualInstall] = useState<{engine: string; payload: InstallStatusPayload} | null>(null);
     const [actionResults, setActionResults] = useState<Record<string, {ok: boolean; message: string}>>({});
     // O texto NÃO é capturado com t() na ação (congelaria o idioma do
     // momento — ex.: "Preferências atualizadas." após trocar o idioma):
@@ -179,12 +179,13 @@ export default function Engines({
     }, [hasLocalEngines, anyLoading]);
 
     // Instalação automática: ao abrir a tela com motores locais pendentes
-    // (Seed-VC / Fish Speech), dispara a instalação em segundo plano — a
-    // partir daí só acompanha o passo a passo pelo polling do status
+    // (Seed-VC / OmniVoice — os manuais S1-mini/Drama-3 NÃO entram), dispara
+    // a instalação em segundo plano — a partir daí só acompanha o passo a
+    // passo pelo polling do status
     const localInstallMissing = [
         ...engines.filter((engine) => engine.kind === 'local' && !engine.configured),
         ...stsEngines.filter((engine) => engine.kind === 'local' && !engine.configured),
-    ].some((engine) => ['fish_speech_v1', 'fish_speech_v2', 'seed_vc', 'omnivoice'].includes(engine.id));
+    ].some((engine) => ['seed_vc', 'omnivoice'].includes(engine.id));
 
     useEffect(() => {
         if (!hasLocalEngines || installStartedRef.current) return;
@@ -221,52 +222,53 @@ export default function Engines({
         return () => window.clearInterval(timer);
     }, [install?.status]);
 
-    // Instalação MANUAL do Drama-3: dispara pelo botão do card e acompanha
-    // o passo a passo no mesmo modal (status em endpoint próprio)
-    const installDrama3 = () => {
-        setDrama3Install({status: 'running', engines: []});
+    // Instalação MANUAL de um motor (botão do card): dispara e acompanha o
+    // passo a passo no mesmo modal — status em slot próprio por motor
+    const installManual = (engineId: string) => {
+        setManualInstall({engine: engineId, payload: {status: 'running', engines: []}});
         axios
-            .post(route('settings.engines.drama3-install.start'), {})
+            .post(route('settings.engines.manual-install.start'), {engine: engineId})
             .then(({data}) => {
                 const payload = data as InstallStatusPayload;
                 if (payload.status === 'running') {
-                    setDrama3Install(payload);
+                    setManualInstall({engine: engineId, payload});
                 } else {
-                    setDrama3Install(null);
+                    setManualInstall(null);
                     setActionResults((prev) => ({
                         ...prev,
-                        drama3: {ok: false, message: t('settings.drama3.install_blocked')},
+                        [engineId]: {ok: false, message: t('settings.manual_install.blocked')},
                     }));
                 }
             })
             .catch(() => {
-                setDrama3Install(null);
+                setManualInstall(null);
                 setActionResults((prev) => ({
                     ...prev,
-                    drama3: {ok: false, message: t('settings.operation_failed')},
+                    [engineId]: {ok: false, message: t('settings.operation_failed')},
                 }));
             });
     };
 
-    // Polling do passo a passo do Drama-3 enquanto instala
+    // Polling do passo a passo da instalação manual enquanto roda
     useEffect(() => {
-        if (drama3Install?.status !== 'running') return;
+        if (manualInstall?.payload.status !== 'running') return;
 
+        const engine = manualInstall.engine;
         const timer = window.setInterval(() => {
             axios
-                .get(route('settings.engines.drama3-install.status'))
+                .get(route('settings.engines.manual-install.status'), {params: {engine}})
                 .then(({data}) => {
                     const payload = data as InstallStatusPayload;
                     if (payload.status !== 'running') {
                         window.clearInterval(timer);
                     }
-                    setDrama3Install((current) => (current ? payload : current));
+                    setManualInstall((current) => (current && current.engine === engine ? {engine, payload} : current));
                 })
                 .catch(() => {});
         }, 3000);
 
         return () => window.clearInterval(timer);
-    }, [drama3Install?.status]);
+    }, [manualInstall?.payload.status, manualInstall?.engine]);
 
     const setApiKey = (engine: string, value: string) =>
         setApiKeys((prev) => ({...prev, [engine]: value}));
@@ -882,19 +884,20 @@ export default function Engines({
                                         {localNotes[engine.id] && (
                                             <p className="text-xs text-gray-500">{localNotes[engine.id]}</p>
                                         )}
-                                        {/* Drama-3 NÃO entra na instalação automática: botão manual */}
-                                        {engine.id === 'drama3' && !engine.configured && (
+                                        {/* Motor com instalação MANUAL (auto_install=false —
+                                            Fish Speech V1, Drama-3): botão no card */}
+                                        {engine.auto_install === false && !engine.configured && (
                                             <div className="space-y-2">
                                                 <button
                                                     type="button"
-                                                    onClick={installDrama3}
-                                                    disabled={drama3Install?.status === 'running'}
+                                                    onClick={() => installManual(engine.id)}
+                                                    disabled={manualInstall?.engine === engine.id && manualInstall.payload.status === 'running'}
                                                     className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                                                 >
-                                                    {drama3Install?.status === 'running'
+                                                    {manualInstall?.engine === engine.id && manualInstall.payload.status === 'running'
                                                         ? <Loader2 size={14} className="animate-spin"/>
                                                         : <PackageOpen size={14}/>}
-                                                    {t('settings.drama3.install_button')}
+                                                    {t('settings.manual_install.button')}
                                                 </button>
                                                 {result && !result.ok && (
                                                     <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -1014,14 +1017,17 @@ export default function Engines({
             </div>
 
             {/* Passo a passo da instalação: automática dos pendentes ou manual
-                do Drama-3 (mesmo modal, payloads do mesmo contrato) */}
+                de um motor (mesmo modal, payloads do mesmo contrato) */}
             {(install && install.status !== 'idle' && install.status !== 'blocked' ? install
-                : drama3Install && drama3Install.status !== 'idle' && drama3Install.status !== 'blocked' ? drama3Install : null) && (
+                : manualInstall && manualInstall.payload.status !== 'idle' && manualInstall.payload.status !== 'blocked'
+                    ? manualInstall.payload : null) && (
                 <InstallStepsModal
-                    install={install && install.status !== 'idle' && install.status !== 'blocked' ? install : drama3Install!}
+                    install={install && install.status !== 'idle' && install.status !== 'blocked'
+                        ? install
+                        : manualInstall!.payload}
                     onClose={() => {
                         setInstall(null);
-                        setDrama3Install(null);
+                        setManualInstall(null);
                         router.reload({preserveScroll: true});
                     }}
                 />

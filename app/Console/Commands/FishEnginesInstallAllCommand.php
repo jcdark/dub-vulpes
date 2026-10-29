@@ -10,26 +10,38 @@ use Symfony\Component\Process\Process;
 
 /**
  * Instala automaticamente TODOS os motores locais pendentes (Seed-VC V2 e
- * Fish Speech V1/V2), em sequência, escrevendo o passo a passo em
+ * OmniVoice — Fish Speech V1 e Drama-3 são MANUALS, botão em Configurações
+ * → Engines), em sequência, escrevendo o passo a passo em
  * storage/app/local-engines/install-status.json para a tela de Configurações
  * → Engines acompanhar. Roda destacado (spawn do LocalServerSupervisor) —
  * pode levar horas (pesos V2 ~16 GB).
+ *
+ * Com `--only={engine}` instala um ÚNICO motor — inclusive os manuais
+ * (fish_speech_v1) — escrevendo o status no slot próprio (`--slot`), que
+ * alimenta o mesmo modal da tela.
  */
 class FishEnginesInstallAllCommand extends Command
 {
-    protected $signature = 'fish:engines:install-all';
+    protected $signature = 'fish:engines:install-all
+        {--only= : instala SÓ este motor (seed_vc | omnivoice | fish_speech_v1 | fish_speech_v2) — usado pelos botões manuais}
+        {--slot=auto : slot do arquivo de status (EnginesInstallStatus) onde o progresso é escrito}';
 
-    protected $description = 'Instala automaticamente os motores locais pendentes (Seed-VC, Fish Speech V1/V2)';
+    protected $description = 'Instala automaticamente os motores locais pendentes (Seed-VC, OmniVoice) ou um único motor com --only';
 
     /** @var array<string, mixed> payload corrente do status (engines inclusos) */
     protected array $payload = [];
 
+    /** Slot do status ('auto' ou um motor manual — drama3/fish_speech_v1). */
+    protected string $slot = 'auto';
+
     public function handle(): int
     {
-        $plan = $this->plan();
+        $this->slot = (string) ($this->option('slot') ?: 'auto');
+        $only = (string) ($this->option('only') ?: '');
+        $plan = $this->plan($only !== '' ? [$only] : null);
 
         if ($plan === []) {
-            EnginesInstallStatus::write(['status' => 'done', 'engines' => []]);
+            EnginesInstallStatus::write(['status' => 'done', 'engines' => []], $this->slot);
             $this->info('Nenhum motor pendente — tudo já instalado.');
 
             return self::SUCCESS;
@@ -74,15 +86,18 @@ class FishEnginesInstallAllCommand extends Command
 
     /**
      * Motores pendentes, na ordem de instalação (Seed-VC primeiro — é o mais
-     * rápido; Fish Speech com os pesos que faltam numa passada só).
+     * rápido; depois os demais). Com `$only`, o plano contém SÓ o motor
+     * pedido — ignorando os flags enabled/auto_install, pois é o caminho dos
+     * BOTÕES MANUAIS da tela (o controller já valida o engine antes).
      *
+     * @param  array<int, string>|null  $only
      * @return array<int, array{key: string, label: string, weights: array<int, string>, args: array<int, string>}>
      */
-    public function plan(): array
+    public function plan(?array $only = null): array
     {
         $plan = [];
 
-        if (! EnginePaths::seedVcInstalled()) {
+        if (($only === null || in_array('seed_vc', $only, true)) && ! EnginePaths::seedVcInstalled()) {
             $plan[] = [
                 'key' => 'seed_vc',
                 'label' => 'Seed-VC V2',
@@ -91,7 +106,7 @@ class FishEnginesInstallAllCommand extends Command
             ];
         }
 
-        if (! EnginePaths::omnivoiceInstalled()) {
+        if (($only === null || in_array('omnivoice', $only, true)) && ! EnginePaths::omnivoiceInstalled()) {
             $plan[] = [
                 'key' => 'omnivoice',
                 'label' => 'OmniVoice',
@@ -102,13 +117,15 @@ class FishEnginesInstallAllCommand extends Command
 
         $missingWeights = array_values(array_filter(
             ['v1', 'v2'],
-            // Respeita o flag enabled da engine (v2 = pendente de
-            // desenvolvimento, oculta da UI e da instalação automática).
-            // A chave é fish_speech_v1/v2 — o sufixo "v" não entra no
-            // template, senão vira fish_speech_vv2, o lookup cai no default
-            // true e o V2 instala junto com o V1.
-            fn (string $version) => config("engines.tts.fish_speech_{$version}.enabled", true)
-                && ! EnginePaths::fishSpeechInstalled($version),
+            // Sem --only: respeita enabled (v2 = pendente de desenvolvimento,
+            // oculta da UI) E auto_install (v1 = botão manual — NÃO baixa no
+            // primeiro boot). Com --only: força o peso pedido (botão manual).
+            fn (string $version) => $only !== null
+                ? in_array("fish_speech_{$version}", $only, true)
+                && ! EnginePaths::fishSpeechInstalled($version)
+                : config("engines.tts.fish_speech_{$version}.enabled", true)
+                    && config("engines.tts.fish_speech_{$version}.auto_install", true)
+                    && ! EnginePaths::fishSpeechInstalled($version),
         ));
         if ($missingWeights !== []) {
             $plan[] = [
@@ -200,7 +217,7 @@ class FishEnginesInstallAllCommand extends Command
     protected function persist(): void
     {
         if ($this->payload !== []) {
-            EnginesInstallStatus::write($this->payload);
+            EnginesInstallStatus::write($this->payload, $this->slot);
         }
     }
 }

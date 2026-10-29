@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.2.1-blue" alt="Version 0.2.1">
+  <img src="https://img.shields.io/badge/version-0.2.5-blue" alt="Version 0.2.5">
   <img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="License GPL-3.0">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Web%20(self--hosted)-lightgrey" alt="Platforms">
   <img src="https://img.shields.io/badge/languages-pt%20%7C%20en%20%7C%20es%20%7C%20fr%20%7C%20zh-orange" alt="UI languages">
@@ -35,7 +35,7 @@ track, separates **stems** (music/effects/dialogue) and renders the final
 The key difference: **you choose where the AI runs**.
 
 - **Local mode** — voice engines run on **your GPU** (Chatterbox, Qwen3, OmniVoice,
-  Fish Speech, Seed-VC, WhisperX). No audio ever leaves your machine.
+  Fish Speech, Drama-3, Seed-VC, WhisperX). No audio ever leaves your machine.
 - **Cloud mode** — use your own **Fish Audio** or **ElevenLabs** API key for managed
   service quality. The keys are yours, stored in your own application.
 
@@ -67,10 +67,10 @@ All engines (cloud and local) share the same internal contract — switching hap
 
 | Engine | Use | Model | Notes |
 |---|---|---|---|
-| **Fish Audio** | TTS + cloning | S2.1-Pro (configurable) | key stored in the app |
+| **Fish Audio** | TTS + cloning | **S2-Pro / S2.1-Pro / S2.1-Pro (Free) / Drama-3** — selectable in Settings | key stored in the app |
 | **ElevenLabs** | TTS | `eleven_multilingual_v2` (configurable) | per-user key |
 
-### Local (run on your GPU; weights download on first load)
+### Local (run on your GPU)
 
 | Engine | Use | Model license | Requirement |
 |---|---|---|---|
@@ -79,8 +79,14 @@ All engines (cloud and local) share the same internal contract — switching hap
 | **OmniVoice** | Zero-shot TTS (600+ languages) | Apache 2.0 | dedicated sidecar |
 | **Fish Speech V1 — S1-mini** (~0.5B) | TTS | CC-BY-NC-SA (**personal use**) | dedicated server |
 | **Fish Speech V2 — S2-Pro** (4B) | TTS | official model | ⚠️ **under development** |
+| **Fish Drama-3 — small** (GGUF, expressive TTS) | TTS | Fish Audio Community (**non-commercial** below US$ 500k/yr) | dedicated audio.cpp server — ~10.5 GB of VRAM (quantized model fits a 16 GB GPU) |
 | **Chatterbox VC** | STS (timbre conversion) | MIT | ai-runner sidecar |
 | **Seed-VC V2** | STS (timbre conversion) | official model | dedicated sidecar |
+
+> **Install flow:** Seed-VC and OmniVoice install automatically on first use. The
+> **S1-mini** and **Drama-3** models are **installed manually** — an **Install**
+> button on the engine card in Settings → Engines downloads everything with a
+> step-by-step progress modal (no terminal needed).
 
 > **More models are coming.** Dub Vulpes is a **non-profit** open-source project: new
 > engines and voice models will be added **gradually**, as they become viable for the
@@ -167,6 +173,10 @@ For development with hot reload: `npm run dev` (Vite) alongside `artisan serve`.
 
 ### Additional local engines (optional)
 
+Seed-VC and OmniVoice install automatically on first use. The **S1-mini** and
+**Drama-3** are installed by the **Install button** on their card in Settings →
+Engines — or, from the terminal:
+
 ```bash
 php artisan fish:engines --install=fish-speech --weights=v1   # S1-mini (runs on 12 GB)
 # Fish Speech V2 (S2-Pro): under development
@@ -194,9 +204,10 @@ matched by name (the `nvidia-smi` order can differ from torch's), so the assignm
 stable across reboots.
 
 Practical reference: an **RTX 3060 12 GB** comfortably runs S1-mini, Chatterbox,
-Qwen3-TTS, OmniVoice, WhisperX and stem separation. The **S2-Pro (4B)** needs
-**≥ 24 GB of VRAM**. Local voices pick GPUs automatically (primary + support policy,
-with VRAM-based fallback).
+Qwen3-TTS, OmniVoice, WhisperX and stem separation. The **Drama-3 small** (GGUF
+~10.5 GB) fits entirely on a **16 GB** GPU. The **S2-Pro (4B)** needs **≥ 24 GB of
+VRAM**. Local voices pick GPUs automatically (primary + support policy, with
+VRAM-based fallback).
 
 ---
 
@@ -210,8 +221,10 @@ text in the [`LICENSE`](LICENSE) file).
 **Attention to model weights**: each AI engine carries the license of the project that
 maintains it — **Chatterbox** (MIT), **Qwen3-TTS** and **OmniVoice** (Apache 2.0) are
 permissive; the **Fish Speech V1 (S1-mini)** weights are **CC-BY-NC-SA** (**personal /
-non-commercial use**). Weights are not part of this repository: they are downloaded
-from official sources on first load, under their respective licenses.
+non-commercial use**) and **Drama-3** uses the **Fish Audio Community License**
+(free for non-commercial use; limited commercial use below US$ 500k annual revenue).
+Weights are not part of this repository: they are downloaded from official sources on
+first load, under their respective licenses.
 
 The **Terms of Use** and **Privacy Policy** are in [`docs/`](docs/)
 (legal review in progress).

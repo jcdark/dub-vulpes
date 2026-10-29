@@ -372,6 +372,9 @@ class TtsScreenTest extends TestCase
         // máquina entraria no plano de ejeção e a lista de engines mudaria
         Http::fake([
             '*/v1/health' => Http::response(['status' => 'down'], 503),
+            // Drama-3 (8768) pelo mesmo motivo: um servidor audio.cpp real
+            // rodando na máquina entraria na ejeção e mudaria o plano
+            '*/health' => Http::response(['status' => 'down'], 503),
             // Sidecar OmniVoice (8767) pelo mesmo motivo: um sidecar real com
             // o modelo carregado entraria na ejeção e mudaria o plano
             '*/healthz' => Http::response(['status' => 'down'], 503),

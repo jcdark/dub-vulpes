@@ -14,15 +14,23 @@ namespace App\Support;
  */
 class EnginesInstallStatus
 {
-    /** @param  'auto'|'drama3'  $slot instalação automática ou manual do Drama-3 */
+    /** @param  'auto'|'drama3'|'fish_speech_v1'|'fish_speech_v2'  $slot instalação automática ou manual por motor */
     public static function path(string $slot = 'auto'): string
     {
         // Override por config isola o arquivo em testes
-        return $slot === 'drama3'
-            ? (string) (config('fishdub.drama3_install_status_path')
-                ?? storage_path('app/local-engines/drama3-install-status.json'))
-            : (string) (config('fishdub.install_status_path')
+        if ($slot === 'auto') {
+            return (string) (config('fishdub.install_status_path')
                 ?? storage_path('app/local-engines/install-status.json'));
+        }
+
+        if ($slot === 'drama3') {
+            return (string) (config('fishdub.drama3_install_status_path')
+                ?? storage_path('app/local-engines/drama3-install-status.json'));
+        }
+
+        // Demais slots manuais: um arquivo por motor
+        return (string) (config("fishdub.{$slot}_install_status_path")
+            ?? storage_path('app/local-engines/'.$slot.'-install-status.json'));
     }
 
     /** @param  'auto'|'drama3'  $slot

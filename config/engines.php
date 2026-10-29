@@ -74,10 +74,14 @@ return [
             'provider' => OmnivoiceProvider::class,
         ],
         'fish_speech_v1' => [
-            // Pesos CC-BY-NC-SA (uso pessoal) — openaudio-s1-mini ~0,5B
+            // Pesos CC-BY-NC-SA (uso pessoal) — openaudio-s1-mini ~0,5B.
+            // Instalação MANUAL pelo botão em Configurações → Engines
+            // (auto_install=false, igual ao Drama-3) — decisão do dono em
+            // 29/10/2026: o S1-mini não baixa mais no primeiro boot
             'label' => 'Fish Speech V1 — S1-mini',
             'kind' => 'local',
             'runtime' => null,
+            'auto_install' => false,
             'provider' => FishSpeechV1LocalProvider::class,
         ],
         'fish_speech_v2' => [

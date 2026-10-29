@@ -55,7 +55,7 @@
         "get_api_key": "Obter chave de API do {{engine}}"
     },
     "notes": {
-        "fish_speech_v1": "Uso pessoal (pesos CC-BY-NC-SA). Voz local precisa de clipe de referência + texto do clipe (S1-mini ~0,5B).",
+        "fish_speech_v1": "Uso pessoal (pesos CC-BY-NC-SA). Voz local precisa de clipe de referência + texto do clipe (S1-mini ~0,5B). Instalação MANUAL pelo botão abaixo.",
         "fish_speech_v2": "Uso pessoal (pesos CC-BY-NC-SA). S2-Pro 4B — recomendação oficial ≥24 GB de VRAM.",
         "seed_vc": "Converte o timbre de qualquer áudio para a referência da voz (checkpoints baixam na primeira carga).",
         "chatterbox": "Voz local precisa de clipe de referência (o modelo baixa ~2 GB na primeira geração).",
@@ -189,8 +189,8 @@
         "saved": "Modelo de geração salvo.",
         "invalid": "Modelo inválido."
     },
-    "drama3": {
-        "install_button": "Instalar Drama-3 (local)",
-        "install_blocked": "Não foi possível iniciar a instalação (contexto sem spawn de processos)."
+    "manual_install": {
+        "button": "Instalar motor",
+        "blocked": "Não foi possível iniciar a instalação (contexto sem spawn de processos)."
     }
 }

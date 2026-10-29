@@ -50,10 +50,11 @@ class EnginesInstallTest extends TestCase
             ->postJson(route('settings.engines.install.start'))
             ->assertOk();
 
-        // Nada instalado: as 3 pendências conhecidas (fish_speech_v2 está
-        // pendente de desenvolvimento e fora da instalação automática);
-        // runningUnitTests impede o spawn (status blocked, sem progresso)
-        $this->assertSame(['seed_vc', 'omnivoice', 'fish_speech_v1'], $response->json('missing'));
+        // Pendências AUTOMÁTICAS: seed_vc e omnivoice. fish_speech_v1 é
+        // MANUAL (auto_install=false — botão na tela, decisão do dono em
+        // 29/10/2026) e fish_speech_v2 está pendente de desenvolvimento;
+        // nenhum dos dois entra no install-all do primeiro boot.
+        $this->assertSame(['seed_vc', 'omnivoice'], $response->json('missing'));
         $this->assertSame('blocked', $response->json('status'));
         $this->assertSame('idle', EnginesInstallStatus::read()['status']);
     }
@@ -99,27 +100,65 @@ class EnginesInstallTest extends TestCase
     {
         $plan = (new FishEnginesInstallAllCommand)->plan();
 
-        // Seed-VC primeiro (mais rápido); OmniVoice e Fish Speech depois.
-        // v2 está pendente de desenvolvimento (enabled=false): só o v1 entra.
+        // Plano AUTOMÁTICO (sem --only): só Seed-VC e OmniVoice. O fish_speech
+        // NÃO entra — v1 é manual (auto_install=false) e v2 pendente de
+        // desenvolvimento (enabled=false).
         $this->assertSame('seed_vc', $plan[0]['key']);
         $this->assertSame('omnivoice', $plan[1]['key']);
-        $this->assertSame('fish_speech', $plan[2]['key']);
-        $this->assertSame(['v1'], $plan[2]['weights']);
-        $this->assertSame('v1', $plan[2]['args'][3]);
+        $this->assertCount(2, $plan);
     }
 
     public function test_plano_inclui_v2_apenas_com_flag_enabled(): void
     {
         config(['engines.tts.fish_speech_v2.enabled' => true]);
+        config(['engines.tts.fish_speech_v2.auto_install' => true]);
+        // O v1 é MANUAL hoje; reabilitar o auto_install dele simula o estado
+        // "os dois automáticos" que este teste guarda
+        config(['engines.tts.fish_speech_v1.auto_install' => true]);
 
         $plan = (new FishEnginesInstallAllCommand)->plan();
 
-        // Com o flag do v2 ativo, os dois pesos vão numa passada só (both,
-        // compartilha clone/venv) — guarda o typo fish_speech_vv2, que fazia
-        // o lookup do flag cair no default true e instalar o V2 de sempre.
+        // Com enabled+auto_install do v2 ativos, os dois pesos vão numa
+        // passada só (both, compartilha clone/venv) — guarda o typo
+        // fish_speech_vv2, que fazia o lookup do flag cair no default true
+        // e instalar o V2 junto com o V1.
         $fish = collect($plan)->firstWhere('key', 'fish_speech');
         $this->assertSame(['v1', 'v2'], $fish['weights']);
         $this->assertSame('both', $fish['args'][3]);
+    }
+
+    public function test_plano_com_only_forca_o_motor_manual(): void
+    {
+        // Botão manual do S1-mini: o plano contém SÓ o fish speech com os
+        // pesos v1 — mesmo com auto_install=false — e SEM seed_vc/omnivoice
+        // (ainda que pendentes), que são da esteira automática.
+        $plan = (new FishEnginesInstallAllCommand)->plan(['fish_speech_v1']);
+
+        $this->assertCount(1, $plan);
+        $this->assertSame('fish_speech', $plan[0]['key']);
+        $this->assertSame(['v1'], $plan[0]['weights']);
+        $this->assertSame('v1', $plan[0]['args'][3]);
+    }
+
+    public function test_plano_com_only_forca_v2_mesmo_disabled(): void
+    {
+        // --only é o caminho dos botões manuais/artisan: ignora enabled
+        // (v2 segue oculto da UI) e traz SÓ os pesos v2
+        $plan = (new FishEnginesInstallAllCommand)->plan(['fish_speech_v2']);
+
+        $this->assertCount(1, $plan);
+        $this->assertSame('fish_speech', $plan[0]['key']);
+        $this->assertSame(['v2'], $plan[0]['weights']);
+        $this->assertSame('v2', $plan[0]['args'][3]);
+    }
+
+    public function test_plano_com_only_de_motor_automatico_traz_so_ele(): void
+    {
+        // --only também funciona para os automáticos (resgate manual pontual)
+        $plan = (new FishEnginesInstallAllCommand)->plan(['seed_vc']);
+
+        $this->assertCount(1, $plan);
+        $this->assertSame('seed_vc', $plan[0]['key']);
     }
 
     #[DataProvider('lineProvider')]

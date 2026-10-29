@@ -55,7 +55,7 @@
         "get_api_key": "获取 {{engine}} 的 API 密钥"
     },
     "notes": {
-        "fish_speech_v1": "个人使用（权重 CC-BY-NC-SA）。本地语音需要参考片段 + 片段文本（S1-mini 约 0.5B）。",
+        "fish_speech_v1": "个人使用（权重 CC-BY-NC-SA）。本地语音需要参考片段 + 片段文本（S1-mini 约 0.5B）。 通过下方按钮手动安装。",
         "fish_speech_v2": "个人使用（权重 CC-BY-NC-SA）。S2-Pro 4B — 官方建议显存 ≥24 GB。",
         "seed_vc": "将任意音频的音色转换为语音参考（检查点在首次加载时下载）。",
         "chatterbox": "本地语音需要参考片段（首次生成时模型下载约 2 GB）。",
@@ -189,8 +189,8 @@
         "saved": "生成模型已保存。",
         "invalid": "无效的模型。"
     },
-    "drama3": {
-        "install_button": "安装 Drama-3（本地）",
-        "install_blocked": "无法启动安装（当前环境不能创建进程）。"
+    "manual_install": {
+        "button": "安装引擎",
+        "blocked": "无法启动安装（当前环境不能创建进程）。"
     }
 }

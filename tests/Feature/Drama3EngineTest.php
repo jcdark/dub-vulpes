@@ -33,6 +33,7 @@ class Drama3EngineTest extends TestCase
         config([
             'fishdub.install_status_path' => sys_get_temp_dir().DIRECTORY_SEPARATOR.'fishdub-install-status-test-'.uniqid().'.json',
             'fishdub.drama3_install_status_path' => sys_get_temp_dir().DIRECTORY_SEPARATOR.'fishdub-drama3-install-status-test-'.uniqid().'.json',
+            'fishdub.fish_speech_v1_install_status_path' => sys_get_temp_dir().DIRECTORY_SEPARATOR.'fishdub-fsv1-install-status-test-'.uniqid().'.json',
         ]);
         // engines/ em diretório temporário: pendências determinísticas
         config(['fishdub.engines_base' => sys_get_temp_dir().DIRECTORY_SEPARATOR.'fishdub-engines-test-'.uniqid()]);
@@ -42,6 +43,7 @@ class Drama3EngineTest extends TestCase
     {
         EnginesInstallStatus::clear('auto');
         EnginesInstallStatus::clear('drama3');
+        EnginesInstallStatus::clear('fish_speech_v1');
         parent::tearDown();
     }
 
@@ -61,7 +63,7 @@ class Drama3EngineTest extends TestCase
     public function test_status_drama3_idle_sem_instalacao_rodando(): void
     {
         $this->actingAs(User::factory()->create())
-            ->getJson(route('settings.engines.drama3-install.status'))
+            ->getJson(route('settings.engines.manual-install.status', ['engine' => 'drama3']))
             ->assertOk()
             ->assertJsonPath('status', 'idle')
             ->assertJsonPath('engines', []);
@@ -71,7 +73,7 @@ class Drama3EngineTest extends TestCase
     {
         // runningUnitTests impede o spawn (status blocked, sem progresso)
         $this->actingAs(User::factory()->create())
-            ->postJson(route('settings.engines.drama3-install.start'))
+            ->postJson(route('settings.engines.manual-install.start'), ['engine' => 'drama3'])
             ->assertOk()
             ->assertJsonPath('status', 'blocked');
 
@@ -94,10 +96,35 @@ class Drama3EngineTest extends TestCase
         ], 'drama3');
 
         $this->actingAs(User::factory()->create())
-            ->postJson(route('settings.engines.drama3-install.start'))
+            ->postJson(route('settings.engines.manual-install.start'), ['engine' => 'drama3'])
             ->assertOk()
             ->assertJsonPath('status', 'running')
             ->assertJsonPath('engines.0.step', 'gguf');
+    }
+
+    public function test_manual_install_fish_speech_v1_bloqueado_em_testes(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('settings.engines.manual-install.start'), ['engine' => 'fish_speech_v1'])
+            ->assertOk()
+            ->assertJsonPath('status', 'blocked');
+
+        $this->assertSame('idle', EnginesInstallStatus::read('fish_speech_v1')['status']);
+    }
+
+    public function test_manual_install_rejeita_motor_fora_da_lista(): void
+    {
+        $user = User::factory()->create();
+
+        // seed_vc é de instalação AUTOMÁTICA — não existe botão manual para
+        // ele (o endpoint só conhece os motores do mapa MANUAL_INSTALLS)
+        $this->actingAs($user)
+            ->postJson(route('settings.engines.manual-install.start'), ['engine' => 'seed_vc'])
+            ->assertStatus(404);
+
+        $this->actingAs($user)
+            ->getJson(route('settings.engines.manual-install.status', ['engine' => 'inexistente']))
+            ->assertStatus(404);
     }
 
     public function test_drama3_nao_entra_na_instalacao_automatica(): void
@@ -106,11 +133,12 @@ class Drama3EngineTest extends TestCase
             ->postJson(route('settings.engines.install.start'))
             ->assertOk();
 
-        // auto_install=false: o Drama-3 NUNCA entra no install-all do
-        // primeiro boot — a instalação dele é só pelo botão manual
+        // auto_install=false: Drama-3 e Fish Speech V1 NUNCA entram no
+        // install-all do primeiro boot — instalação só pelo botão manual
         $missing = $response->json('missing');
         $this->assertNotContains('drama3', $missing);
-        $this->assertSame(['seed_vc', 'omnivoice', 'fish_speech_v1'], $missing);
+        $this->assertNotContains('fish_speech_v1', $missing);
+        $this->assertSame(['seed_vc', 'omnivoice'], $missing);
     }
 
     public function test_index_expoe_engine_drama3(): void

@@ -521,27 +521,48 @@ class EngineSettingsController extends Controller
     }
 
     /**
-     * Dispara a instalação MANUAL do Drama-3 (comando fish:drama3:install —
-     * binários audio.cpp + CUDA runtime + GGUF drama3-small, ~14 GB). O
-     * progresso segue o mesmo contrato do status automático em arquivo
-     * próprio (drama3-install-status.json) — a tela mostra o passo a passo
-     * no mesmo modal.
+     * Motores com instalação MANUAL (auto_install=false): id → slot do
+     * arquivo de status. O botão da tela dispara aqui — a instalação
+     * automática do primeiro boot NUNCA baixa estes motores.
+     *
+     * @var array<string, string>
      */
-    public function startDrama3Install(Request $request)
+    private const MANUAL_INSTALLS = [
+        'fish_speech_v1' => 'fish_speech_v1',
+        'drama3' => 'drama3',
+    ];
+
+    /**
+     * Dispara a instalação MANUAL de um motor (botão em Configurações →
+     * Engines): Fish Speech V1 (clone + venv + pesos S1-mini via install-all
+     * --only) ou Drama-3 (binários audio.cpp + CUDA runtime + GGUF
+     * drama3-small, ~14 GB). Cada motor escreve o passo a passo no slot
+     * próprio — mesmo contrato do status automático, mesmo modal na tela.
+     */
+    public function startManualInstall(Request $request)
     {
-        abort_unless(config('engines.tts.drama3.enabled', true) === true, 404);
+        $engine = (string) $request->input('engine');
+        abort_unless(array_key_exists($engine, self::MANUAL_INSTALLS), 404);
+        abort_unless(config("engines.tts.{$engine}.enabled", true) === true, 404);
+        abort_unless(config("engines.tts.{$engine}.auto_install", true) === false, 422);
 
-        $status = EnginesInstallStatus::read('drama3');
+        $slot = self::MANUAL_INSTALLS[$engine];
+        $status = EnginesInstallStatus::read($slot);
 
-        // Já rodando (janela maior: o GGUF de ~10,5 GB baixa por horas —
+        // Já rodando (janela generosa: o GGUF do Drama-3 baixa por horas —
         // arquivo velho além disso = processo morreu)
+        $freshWindow = $engine === 'drama3' ? 7200 : 3600;
         $fresh = isset($status['updated_at'])
-            && strtotime((string) $status['updated_at']) > time() - 7200;
+            && strtotime((string) $status['updated_at']) > time() - $freshWindow;
         if (($status['status'] ?? null) === 'running' && $fresh) {
             return response()->json($status);
         }
 
-        $result = app(LocalServerSupervisor::class)->startDrama3Install();
+        $result = $engine === 'drama3'
+            ? app(LocalServerSupervisor::class)->startDrama3Install()
+            : app(LocalServerSupervisor::class)->startFishSpeechInstall(
+                str_starts_with($engine, 'fish_speech_v') ? substr($engine, -2) : '',
+            );
 
         return response()->json([
             'status' => $result === 'unavailable' ? 'blocked' : 'running',
@@ -549,10 +570,13 @@ class EngineSettingsController extends Controller
         ]);
     }
 
-    /** Progresso da instalação manual do Drama-3 (arquivo de status próprio). */
-    public function drama3InstallStatus(Request $request)
+    /** Progresso da instalação manual de um motor (slot próprio). */
+    public function manualInstallStatus(Request $request)
     {
-        return response()->json(EnginesInstallStatus::read('drama3'));
+        $engine = (string) $request->query('engine');
+        abort_unless(array_key_exists($engine, self::MANUAL_INSTALLS), 404);
+
+        return response()->json(EnginesInstallStatus::read(self::MANUAL_INSTALLS[$engine]));
     }
 
     /** @return array<int, string> ids de motores/instalações pendentes */

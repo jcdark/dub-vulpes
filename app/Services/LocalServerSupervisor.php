@@ -148,6 +148,25 @@ class LocalServerSupervisor
     }
 
     /**
+     * Dispara a instalação MANUAL do Fish Speech (clone + venv + pesos da
+     * versão) — botão em Configurações → Engines (auto_install=false no
+     * S1-mini, decisão do dono em 29/10/2026). O status vai no slot próprio
+     * da versão, isolado da instalação automática do primeiro boot.
+     *
+     * @return 'started'|'starting'|'unavailable'
+     */
+    public function startFishSpeechInstall(string $version): string
+    {
+        if (! in_array($version, ['v1', 'v2'], true) || ! $this->canStart()) {
+            return 'unavailable';
+        }
+
+        return $this->spawn('fishspeech-'.$version.'-install', [
+            'fish:engines:install-all', '--only=fish_speech_'.$version, '--slot=fish_speech_'.$version,
+        ]);
+    }
+
+    /**
      * Encerra o servidor dedicado Fish Speech da versão (ejeção manual ou
      * troca de TTS): mata o processo que escuta a porta configurada, remove
      * o marcador de boot (o status sai de 'loading' na hora) e invalida o

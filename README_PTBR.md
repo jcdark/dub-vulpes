@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.1-blue" alt="Versão 0.2.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.5-blue" alt="Versão 0.2.5">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-green" alt="Licença GPL-3.0">
   <img src="https://img.shields.io/badge/plataforma-Windows%20%7C%20Web%20(self--hosted)-lightgrey" alt="Plataformas">
   <img src="https://img.shields.io/badge/idiomas-pt%20%7C%20en%20%7C%20es%20%7C%20fr%20%7C%20zh-orange" alt="Idiomas da interface">
@@ -35,7 +35,7 @@ faz o **mixdown** final em FLAC ou vídeo.
 A grande diferença: **você escolhe onde a IA roda**.
 
 - **Modo local** — motores de voz executam na **sua GPU** (Chatterbox, Qwen3, OmniVoice,
-  Fish Speech, Seed-VC, WhisperX). Nenhum áudio sai da sua máquina.
+  Fish Speech, Drama-3, Seed-VC, WhisperX). Nenhum áudio sai da sua máquina.
 - **Modo nuvem** — use sua própria chave de **Fish Audio** ou **ElevenLabs** para quem
   preferir qualidade de serviço gerenciado. As chaves são suas, salvas na sua aplicação.
 
@@ -67,10 +67,10 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 
 | Engine | Uso | Modelo | Observação |
 |---|---|---|---|
-| **Fish Audio** | TTS + clonagem | S2.1-Pro (configurável) | chave salva no app |
+| **Fish Audio** | TTS + clonagem | **S2-Pro / S2.1-Pro / S2.1-Pro (Free) / Drama-3** — selecionável nas Configurações | chave salva no app |
 | **ElevenLabs** | TTS | `eleven_multilingual_v2` (configurável) | chave por usuário |
 
-### Locais (rodam na sua GPU; pesos baixam na 1ª carga)
+### Locais (rodam na sua GPU)
 
 | Engine | Uso | Licença do modelo | Requisito |
 |---|---|---|---|
@@ -79,8 +79,14 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 | **OmniVoice** | TTS zero-shot (600+ idiomas) | Apache 2.0 | sidecar dedicado |
 | **Fish Speech V1 — S1-mini** (~0,5B) | TTS | CC-BY-NC-SA (**uso pessoal**) | servidor próprio |
 | **Fish Speech V2 — S2-Pro** (4B) | TTS | modelo oficial | ⚠️ **pendente de desenvolvimento** |
+| **Fish Drama-3 — small** (GGUF, TTS expressivo) | TTS | Fish Audio Community (**não comercial** abaixo de US$ 500 mil/ano) | servidor próprio audio.cpp — ~10,5 GB de VRAM (o modelo quantizado cabe numa GPU de 16 GB) |
 | **Chatterbox VC** | STS (conversão de timbre) | MIT | sidecar ai-runner |
 | **Seed-VC V2** | STS (conversão de timbre) | modelo oficial | sidecar dedicado |
+
+> **Fluxo de instalação:** Seed-VC e OmniVoice instalam automaticamente no primeiro
+> uso. O **S1-mini** e o **Drama-3** são de **instalação manual** — um botão
+> **Instalar** no cartão do motor em Configurações → Engines baixa tudo com um modal
+> de progresso passo a passo (sem terminal).
 
 > **Novos modelos estão por vir.** O Dub Vulpes é um projeto open-source **sem fins
 > lucrativos**: novos motores e modelos de voz serão adicionados **aos poucos**, à
@@ -169,6 +175,10 @@ Para desenvolvimento com hot reload: `npm run dev` (Vite) junto do `artisan serv
 
 ### Motores locais adicionais (opcional)
 
+Seed-VC e OmniVoice instalam automaticamente no primeiro uso. O **S1-mini** e o
+**Drama-3** são instalados pelo **botão Instalar** no cartão deles em Configurações →
+Engines — ou, pelo terminal:
+
 ```bash
 php artisan fish:engines --install=fish-speech --weights=v1   # S1-mini (roda em 12 GB)
 # Fish Speech V2 (S2-Pro): pendente de desenvolvimento
@@ -196,9 +206,10 @@ com fallback automático. As placas são casadas pelo **nome** (a ordem do `nvid
 pode divergir do torch), então a atribuição fica estável entre reboots.
 
 Referência prática: uma **RTX 3060 12 GB** roda S1-mini, Chatterbox, Qwen3-TTS,
-OmniVoice, WhisperX e separação de stems com folga. O **S2-Pro (4B)** pede **≥ 24 GB
-de VRAM**. As vozes locais escolhem a GPU sozinhas (política de GPU prioritária +
-apoio, com fallback automático por VRAM).
+OmniVoice, WhisperX e separação de stems com folga. O **Drama-3 small** (GGUF
+~10,5 GB) cabe inteiro numa GPU de **16 GB**. O **S2-Pro (4B)** pede **≥ 24 GB de
+VRAM**. As vozes locais escolhem a GPU sozinhas (política de GPU prioritária + apoio,
+com fallback automático por VRAM).
 
 ---
 
@@ -212,8 +223,10 @@ licença (o texto oficial está no arquivo [`LICENSE`](LICENSE)).
 **Atenção aos pesos dos modelos**: cada motor de IA carrega a licença do projeto que o
 mantém — **Chatterbox** (MIT), **Qwen3-TTS** e **OmniVoice** (Apache 2.0) são
 permissivas; os pesos do **Fish Speech V1 (S1-mini)** são **CC-BY-NC-SA** (**uso
-pessoal/não comercial**). Os pesos não fazem parte deste repositório: são baixados das
-fontes oficiais na primeira carga, sob as respectivas licenças.
+pessoal/não comercial**) e o **Drama-3** usa a **Fish Audio Community License**
+(gratuito para uso não comercial; uso comercial limitado abaixo de US$ 500 mil/ano).
+Os pesos não fazem parte deste repositório: são baixados das fontes oficiais na
+primeira carga, sob as respectivas licenças.
 
 O **Termo de Uso** e a **Política de Privacidade** estão em [`docs/`](docs/)
 (revisão jurídica em andamento).
