@@ -32,6 +32,11 @@ class EnginePaths
         return static::enginesBase().DIRECTORY_SEPARATOR.'omnivoice';
     }
 
+    public static function drama3Home(): string
+    {
+        return static::enginesBase().DIRECTORY_SEPARATOR.'drama3';
+    }
+
     public static function runnerDir(): string
     {
         return resource_path('python'.DIRECTORY_SEPARATOR.'ai_runner');
@@ -67,6 +72,17 @@ class EnginePaths
     public static function omnivoiceInstalled(): bool
     {
         return is_dir(self::omnivoiceHome()) && is_file(self::venvPython(self::omnivoiceHome()));
+    }
+
+    /** Drama-3 (audio.cpp) instalado: binário do servidor + GGUF quantizado? */
+    public static function drama3Installed(): bool
+    {
+        $home = self::drama3Home();
+
+        return is_dir($home)
+            && is_file($home.DIRECTORY_SEPARATOR.'audiocpp_server.exe')
+            && is_file($home.DIRECTORY_SEPARATOR.'models'.DIRECTORY_SEPARATOR.'drama3-small'.DIRECTORY_SEPARATOR
+                .(string) config('fishdub.drama3.gguf_file', 'drama3-small-IQ3_XXS.gguf'));
     }
 
     public static function runnerInstalled(): bool

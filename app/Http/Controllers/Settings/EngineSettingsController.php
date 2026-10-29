@@ -520,24 +520,61 @@ class EngineSettingsController extends Controller
         return response()->json(EnginesInstallStatus::read());
     }
 
+    /**
+     * Dispara a instalação MANUAL do Drama-3 (comando fish:drama3:install —
+     * binários audio.cpp + CUDA runtime + GGUF drama3-small, ~14 GB). O
+     * progresso segue o mesmo contrato do status automático em arquivo
+     * próprio (drama3-install-status.json) — a tela mostra o passo a passo
+     * no mesmo modal.
+     */
+    public function startDrama3Install(Request $request)
+    {
+        abort_unless(config('engines.tts.drama3.enabled', true) === true, 404);
+
+        $status = EnginesInstallStatus::read('drama3');
+
+        // Já rodando (janela maior: o GGUF de ~10,5 GB baixa por horas —
+        // arquivo velho além disso = processo morreu)
+        $fresh = isset($status['updated_at'])
+            && strtotime((string) $status['updated_at']) > time() - 7200;
+        if (($status['status'] ?? null) === 'running' && $fresh) {
+            return response()->json($status);
+        }
+
+        $result = app(LocalServerSupervisor::class)->startDrama3Install();
+
+        return response()->json([
+            'status' => $result === 'unavailable' ? 'blocked' : 'running',
+            'engines' => [],
+        ]);
+    }
+
+    /** Progresso da instalação manual do Drama-3 (arquivo de status próprio). */
+    public function drama3InstallStatus(Request $request)
+    {
+        return response()->json(EnginesInstallStatus::read('drama3'));
+    }
+
     /** @return array<int, string> ids de motores/instalações pendentes */
     private function pendingEngineInstalls(): array
     {
-        $missing = [];
-        if (! EnginePaths::seedVcInstalled()) {
-            $missing[] = 'seed_vc';
-        }
-        if (! EnginePaths::omnivoiceInstalled()) {
-            $missing[] = 'omnivoice';
-        }
+        $checks = [
+            'seed_vc' => ['engines.sts', fn () => ! EnginePaths::seedVcInstalled()],
+            'omnivoice' => ['engines.tts', fn () => ! EnginePaths::omnivoiceInstalled()],
+            'fish_speech_v1' => ['engines.tts', fn () => ! EnginePaths::fishSpeechInstalled('v1')],
+            'fish_speech_v2' => ['engines.tts', fn () => ! EnginePaths::fishSpeechInstalled('v2')],
+        ];
 
-        // Fish Speech: versões ativas (enabled=false não entra na instalação
-        // automática — hoje v2; ao reabilitar o flag, volta sozinho aqui)
-        foreach (['v1' => 'fish_speech_v1', 'v2' => 'fish_speech_v2'] as $version => $id) {
-            if (config("engines.tts.{$id}.enabled", true) === false) {
+        $missing = [];
+        foreach ($checks as $id => [$base, $absent]) {
+            // enabled=false oculta a engine (pendente de desenvolvimento);
+            // auto_install=false é instalação MANUAL (drama3) — nunca entra
+            // no fish:engines:install-all disparado na abertura da tela
+            if (config("{$base}.{$id}.enabled", true) === false
+                || config("{$base}.{$id}.auto_install", true) === false) {
                 continue;
             }
-            if (! EnginePaths::fishSpeechInstalled($version)) {
+            if ($absent()) {
                 $missing[] = $id;
             }
         }

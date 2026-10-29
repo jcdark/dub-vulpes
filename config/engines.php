@@ -3,6 +3,7 @@
 use App\Services\Sts\ChatterboxVcSts;
 use App\Services\Sts\SeedVcSts;
 use App\Services\Tts\ChatterboxProvider;
+use App\Services\Tts\Drama3Provider;
 use App\Services\Tts\ElevenLabsProvider;
 use App\Services\Tts\FishAudioProvider;
 use App\Services\Tts\FishSpeechV1LocalProvider;
@@ -88,6 +89,22 @@ return [
             'runtime' => null,
             'enabled' => false,
             'provider' => FishSpeechV2LocalProvider::class,
+        ],
+        'drama3' => [
+            // Fish Drama-3 local via audio.cpp (GGUF quantizado drama3-small,
+            // IQ3_XXS ~10,5 GB): TTS expressivo. Servidor dedicado próprio
+            // (audiocpp_server.exe — API OpenAI-style /v1/audio/speech), boot
+            // com `php artisan fish:drama3`. Instalação MANUAL pelo botão em
+            // Configurações → Engines (auto_install=false: NUNCA entra no
+            // fish:engines:install-all do primeiro boot — binário + CUDA
+            // runtime + GGUF somam ~14 GB). enabled casa com o OS: os assets
+            // do release com server dedicado são Windows-only hoje.
+            'label' => 'Fish Drama-3 — small',
+            'kind' => 'local',
+            'runtime' => null,
+            'auto_install' => false,
+            'enabled' => PHP_OS_FAMILY === 'Windows',
+            'provider' => Drama3Provider::class,
         ],
     ],
 

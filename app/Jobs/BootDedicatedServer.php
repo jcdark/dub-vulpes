@@ -28,6 +28,12 @@ class BootDedicatedServer implements ShouldQueue
 
         if ($version !== null) {
             $supervisor->ensureFishSpeech($version);
+
+            return;
+        }
+
+        if ($this->engine === 'drama3') {
+            $supervisor->ensureDrama3();
         }
     }
 }

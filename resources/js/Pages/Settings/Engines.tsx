@@ -12,7 +12,7 @@ import type {
     StsEngine,
 } from '@/Components/Settings/settingsEnginesTypes';
 import {Head, router} from '@inertiajs/react';
-import {CircuitBoard, Cloud, Cpu, Film, HardDrive, KeyRound, Loader2, RefreshCw, Settings2, Trash2} from 'lucide-react';
+import {CircuitBoard, Cloud, Cpu, Film, HardDrive, KeyRound, Loader2, PackageOpen, RefreshCw, Settings2, Trash2} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import axios from 'axios';
@@ -87,6 +87,9 @@ export default function Engines({
     const [localStatus, setLocalStatus] = useState<Record<string, LocalStatusEntry>>({});
     const [install, setInstall] = useState<InstallStatusPayload | null>(null);
     const installStartedRef = useRef(false);
+    // Instalação MANUAL do Drama-3: mesmo modal de passos, status em
+    // endpoint/arquivo próprio — só acompanha depois do clique no card
+    const [drama3Install, setDrama3Install] = useState<InstallStatusPayload | null>(null);
     const [actionResults, setActionResults] = useState<Record<string, {ok: boolean; message: string}>>({});
     // O texto NÃO é capturado com t() na ação (congelaria o idioma do
     // momento — ex.: "Preferências atualizadas." após trocar o idioma):
@@ -124,6 +127,7 @@ export default function Engines({
         chatterbox: t('settings.notes.chatterbox'),
         chatterbox_vc: t('settings.notes.chatterbox_vc'),
         omnivoice: t('settings.notes.omnivoice'),
+        drama3: t('settings.notes.drama3'),
     };
 
     /** Texto de estado no idioma corrente: usa a chave i18n do backend quando existir. */
@@ -216,6 +220,53 @@ export default function Engines({
 
         return () => window.clearInterval(timer);
     }, [install?.status]);
+
+    // Instalação MANUAL do Drama-3: dispara pelo botão do card e acompanha
+    // o passo a passo no mesmo modal (status em endpoint próprio)
+    const installDrama3 = () => {
+        setDrama3Install({status: 'running', engines: []});
+        axios
+            .post(route('settings.engines.drama3-install.start'), {})
+            .then(({data}) => {
+                const payload = data as InstallStatusPayload;
+                if (payload.status === 'running') {
+                    setDrama3Install(payload);
+                } else {
+                    setDrama3Install(null);
+                    setActionResults((prev) => ({
+                        ...prev,
+                        drama3: {ok: false, message: t('settings.drama3.install_blocked')},
+                    }));
+                }
+            })
+            .catch(() => {
+                setDrama3Install(null);
+                setActionResults((prev) => ({
+                    ...prev,
+                    drama3: {ok: false, message: t('settings.operation_failed')},
+                }));
+            });
+    };
+
+    // Polling do passo a passo do Drama-3 enquanto instala
+    useEffect(() => {
+        if (drama3Install?.status !== 'running') return;
+
+        const timer = window.setInterval(() => {
+            axios
+                .get(route('settings.engines.drama3-install.status'))
+                .then(({data}) => {
+                    const payload = data as InstallStatusPayload;
+                    if (payload.status !== 'running') {
+                        window.clearInterval(timer);
+                    }
+                    setDrama3Install((current) => (current ? payload : current));
+                })
+                .catch(() => {});
+        }, 3000);
+
+        return () => window.clearInterval(timer);
+    }, [drama3Install?.status]);
 
     const setApiKey = (engine: string, value: string) =>
         setApiKeys((prev) => ({...prev, [engine]: value}));
@@ -831,6 +882,27 @@ export default function Engines({
                                         {localNotes[engine.id] && (
                                             <p className="text-xs text-gray-500">{localNotes[engine.id]}</p>
                                         )}
+                                        {/* Drama-3 NÃO entra na instalação automática: botão manual */}
+                                        {engine.id === 'drama3' && !engine.configured && (
+                                            <div className="space-y-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={installDrama3}
+                                                    disabled={drama3Install?.status === 'running'}
+                                                    className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                    {drama3Install?.status === 'running'
+                                                        ? <Loader2 size={14} className="animate-spin"/>
+                                                        : <PackageOpen size={14}/>}
+                                                    {t('settings.drama3.install_button')}
+                                                </button>
+                                                {result && !result.ok && (
+                                                    <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                                                        {result.message}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                         <ModelLoadControls
                                             engineId={engine.id}
                                             entry={localStatus[engine.id]}
@@ -941,12 +1013,15 @@ export default function Engines({
                 </div>
             </div>
 
-            {/* Instalação automática dos motores pendentes — passo a passo */}
-            {install && install.status !== 'idle' && install.status !== 'blocked' && (
+            {/* Passo a passo da instalação: automática dos pendentes ou manual
+                do Drama-3 (mesmo modal, payloads do mesmo contrato) */}
+            {(install && install.status !== 'idle' && install.status !== 'blocked' ? install
+                : drama3Install && drama3Install.status !== 'idle' && drama3Install.status !== 'blocked' ? drama3Install : null) && (
                 <InstallStepsModal
-                    install={install}
+                    install={install && install.status !== 'idle' && install.status !== 'blocked' ? install : drama3Install!}
                     onClose={() => {
                         setInstall(null);
+                        setDrama3Install(null);
                         router.reload({preserveScroll: true});
                     }}
                 />

@@ -60,7 +60,8 @@
         "seed_vc": "Converte o timbre de qualquer áudio para a referência da voz (checkpoints baixam na primeira carga).",
         "chatterbox": "Voz local precisa de clipe de referência (o modelo baixa ~2 GB na primeira geração).",
         "chatterbox_vc": "Conversor de timbre (STS) do projeto Chatterbox — modelo próprio, distinto do TTS Multilingual V3.",
-        "omnivoice": "OmniVoice (k2-fsa, Apache 2.0): TTS local de clonagem multilíngue (600+ idiomas) em sidecar próprio — os pesos baixam do Hugging Face na primeira geração."
+        "omnivoice": "OmniVoice (k2-fsa, Apache 2.0): TTS local de clonagem multilíngue (600+ idiomas) em sidecar próprio — os pesos baixam do Hugging Face na primeira geração.",
+        "drama3": "Fish Drama-3 local (audio.cpp + GGUF quantizado drama3-small, ~10,5 GB): síntese expressiva. Instalação MANUAL pelo botão abaixo — baixa ~14 GB (binário Windows + CUDA runtime + modelo) para engines/drama3."
     },
     "local": {
         "server_active": "servidor ativo",
@@ -78,7 +79,10 @@
         "install_label": "instalação:",
         "loading_model": "Carregando modelo…",
         "eject_model": "Ejetar modelo",
-        "load_model": "Carregar modelo"
+        "load_model": "Carregar modelo",
+        "not_installed_manual": "Motor não instalado — clique em Instalar abaixo.",
+        "loading_drama3": "Inicializando servidor Drama-3 — o modelo carrega no boot do processo.",
+        "down_drama3": "Servidor Drama-3 inativo"
     },
     "install": {
         "title": "Instalação automática dos motores locais",
@@ -114,6 +118,13 @@
             "venv": "Criando ambiente Python dedicado (engines/omnivoice)",
             "deps": "Instalando torch e dependências do OmniVoice",
             "done": "OmniVoice pronto — os pesos baixam na primeira geração"
+        },
+        "drama3": {
+            "bin": "Baixando binários do servidor (audio.cpp)",
+            "cudart": "Baixando o CUDA runtime da NVIDIA",
+            "gguf": "Baixando o modelo drama3-small (GGUF ~10,5 GB)",
+            "config": "Configurando o servidor local",
+            "done": "Drama-3 pronto — o servidor sobe automaticamente ao gerar com este motor"
         }
     },
     "menu": {
@@ -177,5 +188,9 @@
         "title": "Modelo de geração (Fish Audio)",
         "saved": "Modelo de geração salvo.",
         "invalid": "Modelo inválido."
+    },
+    "drama3": {
+        "install_button": "Instalar Drama-3 (local)",
+        "install_blocked": "Não foi possível iniciar a instalação (contexto sem spawn de processos)."
     }
 }

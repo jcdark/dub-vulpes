@@ -25,6 +25,15 @@ const INSTALL_STEP_DEFS: Record<string, {code: string; key: string}[]> = {
         {code: 'deps', key: 'settings.steps.omnivoice.deps'},
         {code: 'done', key: 'settings.steps.omnivoice.done'},
     ],
+    // Drama-3: instalação MANUAL (botão no card) — mesmo modal, status em
+    // arquivo próprio no backend
+    drama3: [
+        {code: 'bin', key: 'settings.steps.drama3.bin'},
+        {code: 'cudart', key: 'settings.steps.drama3.cudart'},
+        {code: 'gguf', key: 'settings.steps.drama3.gguf'},
+        {code: 'config', key: 'settings.steps.drama3.config'},
+        {code: 'done', key: 'settings.steps.drama3.done'},
+    ],
 };
 
 /** Estado visual de um passo, dado o passo corrente do motor. */

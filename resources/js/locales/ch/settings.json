@@ -60,7 +60,8 @@
         "seed_vc": "将任意音频的音色转换为语音参考（检查点在首次加载时下载）。",
         "chatterbox": "本地语音需要参考片段（首次生成时模型下载约 2 GB）。",
         "chatterbox_vc": "Chatterbox 项目的音色转换器（STS）— 独立模型，不同于 Multilingual TTS V3。",
-        "omnivoice": "OmniVoice（k2-fsa，Apache 2.0）：本地多语言克隆 TTS（600+ 种语言），运行在独立的 sidecar 中 — 权重在首次生成时从 Hugging Face 下载。"
+        "omnivoice": "OmniVoice（k2-fsa，Apache 2.0）：本地多语言克隆 TTS（600+ 种语言），运行在独立的 sidecar 中 — 权重在首次生成时从 Hugging Face 下载。",
+        "drama3": "本地 Fish Drama-3（audio.cpp + 量化版 drama3-small GGUF，约 10.5 GB）：表现力语音合成。通过下方按钮手动安装 — 会下载约 14 GB（Windows 二进制 + CUDA 运行时 + 模型）到 engines/drama3。"
     },
     "local": {
         "server_active": "服务器运行中",
@@ -78,7 +79,10 @@
         "install_label": "安装：",
         "loading_model": "正在加载模型…",
         "eject_model": "卸载模型",
-        "load_model": "加载模型"
+        "load_model": "加载模型",
+        "not_installed_manual": "引擎未安装 — 点击下方“安装”。",
+        "loading_drama3": "正在启动 Drama-3 服务器 — 模型在进程启动时加载。",
+        "down_drama3": "Drama-3 服务器未运行"
     },
     "install": {
         "title": "本地引擎自动安装",
@@ -114,6 +118,13 @@
             "venv": "正在创建专用 Python 环境（engines/omnivoice）",
             "deps": "正在安装 torch 和 OmniVoice 依赖",
             "done": "OmniVoice 已就绪 — 权重将在首次生成时下载"
+        },
+        "drama3": {
+            "bin": "下载服务器二进制（audio.cpp）",
+            "cudart": "下载 NVIDIA CUDA 运行时",
+            "gguf": "下载 drama3-small 模型（GGUF 约 10.5 GB）",
+            "config": "配置本地服务器",
+            "done": "Drama-3 就绪 — 使用该引擎生成时服务器会自动启动"
         }
     },
     "menu": {
@@ -177,5 +188,9 @@
         "title": "生成模型（Fish Audio）",
         "saved": "生成模型已保存。",
         "invalid": "无效的模型。"
+    },
+    "drama3": {
+        "install_button": "安装 Drama-3（本地）",
+        "install_blocked": "无法启动安装（当前环境不能创建进程）。"
     }
 }

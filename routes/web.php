@@ -74,6 +74,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/engines/elevenlabs/import-voices', [EngineSettingsController::class, 'importElevenLabsVoices'])->name('settings.engines.elevenlabs.import');
     Route::post('/settings/engines/install-pending', [EngineSettingsController::class, 'startEnginesInstall'])->name('settings.engines.install.start');
     Route::get('/settings/engines/install-status', [EngineSettingsController::class, 'enginesInstallStatus'])->name('settings.engines.install.status');
+    Route::post('/settings/engines/drama3/install', [EngineSettingsController::class, 'startDrama3Install'])->name('settings.engines.drama3-install.start');
+    Route::get('/settings/engines/drama3/install-status', [EngineSettingsController::class, 'drama3InstallStatus'])->name('settings.engines.drama3-install.status');
     Route::post('/settings/hf-token', [EngineSettingsController::class, 'storeHfToken'])->name('settings.hf-token.store');
     Route::delete('/settings/hf-token', [EngineSettingsController::class, 'destroyHfToken'])->name('settings.hf-token.destroy');
 

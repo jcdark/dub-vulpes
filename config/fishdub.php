@@ -58,6 +58,21 @@ return [
     // engines/omnivoice (transformers>=5.3 conflita com o qwen-tts)
     'omnivoice_url' => env('FISHDUB_OMNIVOICE_URL', 'http://127.0.0.1:8767'),
 
+    // Servidor Fish Drama-3 local (audio.cpp — audiocpp_server.exe com GGUF
+    // quantizado drama3-small): API OpenAI-style POST /v1/audio/speech
+    // consumida pelo Drama3Provider. Instalação MANUAL (botão em
+    // Configurações → Engines) em engines/drama3 — boot com
+    // `php artisan fish:drama3`
+    'drama3' => [
+        'url' => env('FISHDUB_DRAMA3_URL', 'http://127.0.0.1:8768'),
+        // Release do audio.cpp com os binários drama3-base-small e o
+        // repositório Hugging Face do GGUF quantizado (IQ3_XXS ~10,5 GB —
+        // cabe inteiro em GPUs de 16 GB de VRAM)
+        'release' => env('FISHDUB_DRAMA3_RELEASE', 'v0.9.2-drama3-base-small'),
+        'gguf_repo' => env('FISHDUB_DRAMA3_GGUF_REPO', 'https://huggingface.co/pentacoxian-dev/drama3-small-GGUF'),
+        'gguf_file' => env('FISHDUB_DRAMA3_GGUF_FILE', 'drama3-small-IQ3_XXS.gguf'),
+    ],
+
     // Início automático dos serviços locais (ai-runner/Fish Speech/Seed-VC):
     // quando um job/status precisa do serviço e ele está fora do ar, o
     // LocalServerSupervisor sobe o comando artisan em segundo plano. No EXE
@@ -71,6 +86,7 @@ return [
         'seedvc' => (int) env('FISHDUB_BOOT_TIMEOUT_SEEDVC', 600),
         'omnivoice' => (int) env('FISHDUB_BOOT_TIMEOUT_OMNIVOICE', 900),
         'fishspeech' => (int) env('FISHDUB_BOOT_TIMEOUT_FISHSPEECH', 600),
+        'drama3' => (int) env('FISHDUB_BOOT_TIMEOUT_DRAMA3', 600),
     ],
 
     // Estratégia default de geração: 'tts' ou 'tts_sts' (T5; usuário pode

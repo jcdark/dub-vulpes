@@ -97,6 +97,24 @@ class LocalServerSupervisor
         return $this->spawn('fishspeech-'.$version, ['fish:fishspeech', '--weights='.$version]);
     }
 
+    /** @return 'ready'|'started'|'starting'|'unavailable' */
+    public function ensureDrama3(): string
+    {
+        if (! $this->canStart()) {
+            return 'unavailable';
+        }
+
+        if ($this->drama3Healthy()) {
+            return 'ready';
+        }
+
+        if (! EnginePaths::drama3Installed()) {
+            return 'unavailable';
+        }
+
+        return $this->spawn('drama3', ['fish:drama3']);
+    }
+
     /**
      * Dispara a instalação automática dos motores pendentes (comando
      * fish:engines:install-all, progresso em install-status.json).
@@ -110,6 +128,23 @@ class LocalServerSupervisor
         }
 
         return $this->spawn('engines-install', ['fish:engines:install-all']);
+    }
+
+    /**
+     * Dispara a instalação MANUAL do Drama-3 (comando fish:drama3:install —
+     * binários audio.cpp + CUDA runtime + GGUF drama3-small; progresso em
+     * drama3-install-status.json). Nunca roda no primeiro boot: só pelo
+     * botão de Configurações → Engines.
+     *
+     * @return 'started'|'starting'|'unavailable'
+     */
+    public function startDrama3Install(): string
+    {
+        if (! $this->canStart()) {
+            return 'unavailable';
+        }
+
+        return $this->spawn('drama3-install', ['fish:drama3:install']);
     }
 
     /**
@@ -139,6 +174,34 @@ class LocalServerSupervisor
 
         if ($stopped) {
             Log::info('Servidor Fish Speech '.$version.' encerrado (porta '.$port.').');
+        }
+
+        return $stopped;
+    }
+
+    /**
+     * Encerra o servidor Drama-3 (ejeção manual ou troca de TTS): mata o
+     * processo que escuta a porta configurada, remove o marcador de boot e
+     * invalida o cache de saúde. Idempotente: servidor fora do ar é sucesso
+     * silencioso.
+     */
+    public function stopDrama3(): bool
+    {
+        @unlink(storage_path('app/local-engines/drama3.boot'));
+        Cache::forget('fishdub.health.drama3');
+
+        $port = parse_url((string) config('fishdub.drama3.url'), PHP_URL_PORT);
+        if (! is_int($port) || $port <= 0) {
+            return false;
+        }
+
+        $stopped = false;
+        foreach ($this->pidsListeningOn($port) as $pid) {
+            $stopped = $this->killPid($pid) || $stopped;
+        }
+
+        if ($stopped) {
+            Log::info('Servidor Drama-3 encerrado (porta '.$port.').');
         }
 
         return $stopped;
@@ -248,6 +311,27 @@ class LocalServerSupervisor
             fn () => $this->fishSpeechHealthy($version),
             $timeout ?? (int) config('fishdub.boot_timeout.fishspeech', 600),
         );
+    }
+
+    public function waitDrama3(?int $timeout = null): bool
+    {
+        return $this->wait(
+            fn () => $this->drama3Healthy(),
+            $timeout ?? (int) config('fishdub.boot_timeout.drama3', 600),
+        );
+    }
+
+    protected function drama3Healthy(): bool
+    {
+        try {
+            return Http::baseUrl(rtrim((string) config('fishdub.drama3.url'), '/'))
+                ->timeout(2)
+                ->connectTimeout(1)
+                ->get('/health')
+                ->successful();
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     protected function fishSpeechHealthy(string $version): bool

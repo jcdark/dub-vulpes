@@ -84,8 +84,9 @@ class ModelsController extends Controller
     private function switchDedicated(string $engine): array
     {
         $version = ['fish_speech_v1' => 'v1', 'fish_speech_v2' => 'v2'][$engine] ?? null;
+        $isDrama3 = $engine === 'drama3';
 
-        if ($version === null) {
+        if ($version === null && ! $isDrama3) {
             return $this->allStatus();
         }
 
@@ -95,14 +96,38 @@ class ModelsController extends Controller
             return $this->allStatus();
         }
 
-        // Saúde tem cache de 30s: invalida para o probe refletir o boot novo
-        Cache::forget('fishdub.health.fishspeech.'.$version);
-
         $status = $this->allStatus();
 
         if (($status[$engine]['status'] ?? null) === 'ready') {
             return $status;
         }
+
+        if ($isDrama3) {
+            if (! EnginePaths::drama3Installed()) {
+                return $status;
+            }
+
+            // Saúde tem cache de 30s: invalida para o probe refletir o boot novo
+            Cache::forget('fishdub.health.drama3');
+
+            // Regra de residência: o servidor novo expulsa os demais TTS
+            app(EngineResidency::class)->enforceSingle('tts', $engine);
+
+            BootDedicatedServer::dispatch($engine);
+
+            $status[$engine] = [
+                'status' => 'loading',
+                'roles' => ['tts'],
+                'error' => null,
+                'message' => 'Inicializando servidor Drama-3 — o modelo carrega no boot do processo.',
+                'message_key' => 'settings.local.loading_drama3',
+            ];
+
+            return $status;
+        }
+
+        // Saúde tem cache de 30s: invalida para o probe refletir o boot novo
+        Cache::forget('fishdub.health.fishspeech.'.$version);
 
         if (EnginePaths::fishSpeechInstalled($version)) {
             // Regra de residência: o servidor novo expulsa os demais TTS
@@ -199,6 +224,13 @@ class ModelsController extends Controller
 
         if ($this->runtimeOf($role, $engine) === null) {
             $version = ['fish_speech_v1' => 'v1', 'fish_speech_v2' => 'v2'][$engine] ?? null;
+
+            // Drama-3: servidor dedicado audio.cpp — ejeção encerra o processo
+            if ($engine === 'drama3') {
+                app(LocalServerSupervisor::class)->stopDrama3();
+
+                return response()->json($this->allStatus());
+            }
 
             if ($version === null) {
                 return response()->json(['ok' => false, 'error' => 'Engine sem ejeção.'], 422);
@@ -309,6 +341,31 @@ class ModelsController extends Controller
                 : $this->inactive('Serviço OmniVoice inativo.', ['tts'], 'settings.local.down_omnivoice');
         }
 
+        // Drama-3 local: servidor dedicado audio.cpp (GET /health) — status
+        // passivo; a instalação é MANUAL pelo botão de Configurações → Engines
+        if (config('engines.tts.drama3.enabled', true) !== false || $this->drama3Healthy()) {
+            if ($this->drama3Healthy()) {
+                $status['drama3'] = ['status' => 'ready', 'roles' => ['tts'], 'error' => null];
+            } elseif (! EnginePaths::drama3Installed()) {
+                $status['drama3'] = [
+                    'status' => 'error',
+                    'roles' => [],
+                    'error' => 'Engine não instalada — use o botão de instalação em Configurações → Engines.',
+                    'error_key' => 'settings.local.not_installed_manual',
+                ];
+            } elseif (app(LocalServerSupervisor::class)->isBooting('drama3')) {
+                $status['drama3'] = [
+                    'status' => 'loading',
+                    'roles' => ['tts'],
+                    'error' => null,
+                    'message' => 'Inicializando servidor Drama-3 — o modelo carrega no boot do processo.',
+                    'message_key' => 'settings.local.loading_drama3',
+                ];
+            } else {
+                $status['drama3'] = $this->inactive('Servidor Drama-3 inativo.', ['tts'], 'settings.local.down_drama3');
+            }
+        }
+
         return $this->overlayLoadState($status);
     }
 
@@ -391,6 +448,27 @@ class ModelsController extends Controller
                         ->timeout(2)
                         ->connectTimeout(1)
                         ->get('/v1/health')
+                        ->successful();
+                } catch (\Throwable) {
+                    return false;
+                }
+            },
+        );
+    }
+
+    /** Saúde do servidor Drama-3 (audio.cpp, GET /health) com o mesmo cache
+     *  de 30s dos demais servidores dedicados. */
+    protected function drama3Healthy(): bool
+    {
+        return Cache::remember(
+            'fishdub.health.drama3',
+            now()->addSeconds(30),
+            function () {
+                try {
+                    return Http::baseUrl(rtrim((string) config('fishdub.drama3.url'), '/'))
+                        ->timeout(2)
+                        ->connectTimeout(1)
+                        ->get('/health')
                         ->successful();
                 } catch (\Throwable) {
                     return false;
