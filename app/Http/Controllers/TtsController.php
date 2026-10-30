@@ -483,7 +483,9 @@ class TtsController extends Controller
                     'fish' => $voice->fish_audio_voice_id !== null
                         || (string) ($voice->binding('fish')?->provider_voice_id ?? '') !== '',
                     'elevenlabs' => (string) ($voice->binding('elevenlabs')?->provider_voice_id ?? '') !== '',
-                    'fish_speech_v1', 'fish_speech_v2' => $voice->reference_audio_path !== null
+                    // Fish Speech e Drama-3 clonam por referência in-context:
+                    // clipe + texto do clipe (o que o provider exige em assertVoice)
+                    'fish_speech_v1', 'fish_speech_v2', 'drama3' => $voice->reference_audio_path !== null
                         && $voice->example_text !== null,
                     default => $voice->reference_audio_path !== null,
                 };

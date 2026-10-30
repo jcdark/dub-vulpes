@@ -63,7 +63,9 @@ class Voice extends Model
                 || $this->bindings()->where('provider', 'fish')->whereNotNull('provider_voice_id')->exists();
         }
 
-        if (str_starts_with($engine, 'fish_speech')) {
+        // Fish Speech e Drama-3 clonam por referência in-context: exigem o
+        // clipe canônico E o texto do clipe (reference_text do modelo)
+        if (str_starts_with($engine, 'fish_speech') || $engine === 'drama3') {
             return $this->supportsSts() && ! empty($this->example_text);
         }
 

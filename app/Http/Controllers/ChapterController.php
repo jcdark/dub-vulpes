@@ -151,6 +151,7 @@ class ChapterController extends Controller
                         'omnivoice' => $voice->supportsTts('omnivoice'),
                         'fish_speech_v1' => $voice->supportsTts('fish_speech_v1'),
                         'fish_speech_v2' => $voice->supportsTts('fish_speech_v2'),
+                        'drama3' => $voice->supportsTts('drama3'),
                     ])
                         ->filter(fn ($supported, $id) => $supported
                             && config("engines.tts.{$id}.enabled", true) !== false)

@@ -43,6 +43,15 @@ class EditorVoicesEnginesTest extends TestCase
             'reference_audio_path' => 'voices/2/reference.wav',
             'example_text' => 'Texto de exemplo',
         ]);
+        // Clonada na nuvem com clipe salvo, SEM a transcrição do clipe: o
+        // Drama-3 (e o Fish Speech) clonam por referência in-context — sem
+        // example_text a voz não entra no seletor dessas engines
+        $localSemTexto = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'Voz Local Sem Transcrição',
+            'reference_audio_path' => 'voices/3/reference.wav',
+            'example_text' => null,
+        ]);
 
         // Track de áudio vinculada à voz da nuvem: vira "locutor" no modal
         Track::create([
@@ -77,6 +86,12 @@ class EditorVoicesEnginesTest extends TestCase
         // fish_speech_v2: engine desabilitada (enabled=false, pendente de
         // desenvolvimento) — não aparece nas engines da voz
         $this->assertNotContains('fish_speech_v2', $localPayload['engines']);
+        // Drama-3 usa o MESMO critério do Fish Speech (referência in-context:
+        // clipe + transcrição do clipe)
+        $this->assertContains('drama3', $localPayload['engines']);
+        $semTexto = $voices->firstWhere('id', $localSemTexto->id);
+        $this->assertNotContains('drama3', $semTexto['engines']);
+        $this->assertNotContains('fish_speech_v1', $semTexto['engines']);
     }
 
     public function test_editor_expoe_sts_e_modelos_whisper_baixados(): void
