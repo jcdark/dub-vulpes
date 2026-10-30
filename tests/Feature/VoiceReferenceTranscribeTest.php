@@ -144,6 +144,36 @@ class VoiceReferenceTranscribeTest extends TestCase
         $this->assertSame('FAKE-MP3-BYTES', Storage::disk('public')->get($voice->reference_audio_path));
     }
 
+    public function test_reference_audio_baixa_amostra_fish_servida_no_bucket_r2(): void
+    {
+        // Voz clonada direto no Fish online: a amostra vem pré-assinada do
+        // bucket R2 da Fish (r2.cloudflarestorage.com), fora do domínio fish.audio
+        Queue::fake();
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'Clonada no Fish',
+            'fish_audio_voice_id' => 'c0ee5bc1981c473fbb8780b5f9fe5de2',
+        ]);
+
+        Http::fake([
+            'fish.audio/api/v1/model/c0ee5bc1*' => Http::response([
+                'samples' => [['task_id' => '34181b5d', 'audio' => null]],
+            ]),
+            'c97f3361a1c971323738e24f451a0225.r2.cloudflarestorage.com/*' => Http::response('R2-MP3-BYTES'),
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('voices.transcribeReference', $voice))
+            ->assertOk();
+
+        $voice->refresh();
+        $this->assertNotNull($voice->reference_audio_path);
+        $this->assertSame('R2-MP3-BYTES', Storage::disk('public')->get($voice->reference_audio_path));
+        Queue::assertPushed(TranscribeVoiceReference::class);
+    }
+
     public function test_reference_audio_serve_o_clipe_local_existente(): void
     {
         Storage::fake('public');

@@ -538,7 +538,7 @@ class VoiceController extends Controller
         ]);
 
         $url = $validated['url'];
-        if (! preg_match('#^https://([a-z0-9-]+\.)*fish\.audio/#i', $url)) {
+        if (! VoiceLocalClipResolver::allowedHost($url)) {
             abort(422, 'URL não permitida.');
         }
 
@@ -1018,7 +1018,7 @@ class VoiceController extends Controller
             if (! $url && ! empty($sample['task_id'])) {
                 $url = 'https://platform.r2.fish.audio/task/'.$sample['task_id'].'.mp3';
             }
-            if (! $url || ! preg_match('#^https://([a-z0-9-]+\.)*fish\.audio/#i', $url)) {
+            if (! $url || ! VoiceLocalClipResolver::allowedHost($url)) {
                 return;
             }
 

@@ -62,6 +62,19 @@ class VoiceLocalClipResolver
         return is_string($url) && $url !== '' ? $url : null;
     }
 
+    /**
+     * Whitelist de hosts de onde o servidor pode baixar áudio de voz:
+     * Fish Audio (inclusive o bucket R2 que serve as amostras pré-assinadas),
+     * ElevenLabs e o bucket público de prévias no Google Storage.
+     */
+    public static function allowedHost(string $url): bool
+    {
+        return (bool) (preg_match('#^https://([a-z0-9-]+\.)*fish\.audio/#i', $url)
+            || preg_match('#^https://[a-z0-9-]+\.r2\.cloudflarestorage\.com/fish-platform-data/#i', $url)
+            || preg_match('#^https://([a-z0-9-]+\.)*elevenlabs\.io/#i', $url)
+            || preg_match('#^https://storage\.googleapis\.com/eleven-public-prod/#i', $url));
+    }
+
     /** Fonte de áudio da voz sem clipe local: amostra Fish ou prévia ElevenLabs. */
     protected static function audioSource(Voice $voice): ?string
     {
@@ -93,9 +106,7 @@ class VoiceLocalClipResolver
             return ($bytes === false || $bytes === '') ? null : $bytes;
         }
 
-        if (! preg_match('#^https://([a-z0-9-]+\.)*fish\.audio/#i', $source)
-            && ! preg_match('#^https://([a-z0-9-]+\.)*elevenlabs\.io/#i', $source)
-            && ! preg_match('#^https://storage\.googleapis\.com/eleven-public-prod/#i', $source)) {
+        if (! self::allowedHost($source)) {
             return null;
         }
 
