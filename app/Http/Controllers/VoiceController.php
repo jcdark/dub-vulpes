@@ -10,6 +10,7 @@ use App\Services\Engines\EngineCredentials;
 use App\Services\FishAudioApi;
 use App\Services\LocalModelManager;
 use App\Services\Tts\TtsManager;
+use App\Services\VoiceLocalClipResolver;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -382,7 +383,12 @@ class VoiceController extends Controller
     public function transcribeReference(Request $request, Voice $voice)
     {
         abort_unless($voice->user_id === $request->user()->id, 403);
-        abort_unless($voice->reference_audio_path, 422, 'A voz não tem clipe de referência para transcrever.');
+
+        // Sem clipe local (voz clonada no Fish online, importada do
+        // ElevenLabs…): baixa a amostra disponível e grava como clipe
+        // canônico — a transcrição precisa do áudio em disco
+        $clip = VoiceLocalClipResolver::ensure($voice);
+        abort_if($clip === null, 422, 'A voz não tem áudio para transcrever — nenhuma amostra disponível (Fish/ElevenLabs).');
 
         // Uma transcrição por voz: duplo clique não empilha job
         $key = TranscribeVoiceReference::statusKey($voice->id);
@@ -422,6 +428,22 @@ class VoiceController extends Controller
         }
 
         return response()->json($status);
+    }
+
+    /**
+     * Áudio de referência da voz para o player do modal de edição: serve o
+     * clipe local e, quando ele não existe, baixa a amostra disponível (Fish
+     * online / ElevenLabs) e grava como clipe canônico antes de servir — o
+     * modal TEM sempre o áudio que o card toca.
+     */
+    public function referenceAudio(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+
+        $clip = VoiceLocalClipResolver::ensure($voice);
+        abort_if($clip === null, 404, 'A voz não tem áudio de referência.');
+
+        return response()->file(Storage::disk('public')->path($clip));
     }
 
     /**
@@ -1029,17 +1051,7 @@ class VoiceController extends Controller
      */
     public function sample(string $voice)
     {
-        try {
-            $model = FishAudioApi::make()->getModel($voice);
-        } catch (\Throwable $e) {
-            return response()->json(['message' => 'Erro ao buscar a voz: '.$e->getMessage()], 502);
-        }
-
-        $sample = $model['samples'][0] ?? null;
-        $url = $sample['audio'] ?? null;
-        if (! $url && ! empty($sample['task_id'])) {
-            $url = 'https://platform.r2.fish.audio/task/'.$sample['task_id'].'.mp3';
-        }
+        $url = VoiceLocalClipResolver::fishSampleUrl($voice);
 
         return response()->json(['url' => $url]);
     }

@@ -8,7 +8,9 @@ use App\Models\Voice;
 use App\Services\VoiceReferenceTranscriber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -24,12 +26,14 @@ class VoiceReferenceTranscribeTest extends TestCase
     public function test_endpoint_despacha_job_e_status_acompanha(): void
     {
         Queue::fake();
+        Storage::fake('public');
         $user = User::factory()->create();
         $voice = Voice::create([
             'user_id' => $user->id,
             'name' => 'Voz sem texto',
             'reference_audio_path' => 'voices/1/reference.wav',
         ]);
+        Storage::disk('public')->put('voices/1/reference.wav', 'CLIP');
 
         $this->actingAs($user)
             ->postJson(route('voices.transcribeReference', $voice))
@@ -95,9 +99,10 @@ class VoiceReferenceTranscribeTest extends TestCase
             'name' => 'Alheia',
             'reference_audio_path' => 'voices/9/reference.wav',
         ]);
-        $semClipe = Voice::create([
+        // Sem clipe E sem binding (Fish/ElevenLabs): nenhuma fonte de áudio
+        $semAudio = Voice::create([
             'user_id' => $user->id,
-            'name' => 'Sem clipe',
+            'name' => 'Sem áudio',
         ]);
 
         $this->actingAs($user)
@@ -105,8 +110,87 @@ class VoiceReferenceTranscribeTest extends TestCase
             ->assertStatus(403);
 
         $this->actingAs($user)
-            ->postJson(route('voices.transcribeReference', $semClipe))
+            ->postJson(route('voices.transcribeReference', $semAudio))
             ->assertStatus(422);
+    }
+
+    public function test_reference_audio_baixa_amostra_elevenlabs_quando_sem_clipe(): void
+    {
+        Queue::fake();
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'Importada ElevenLabs',
+        ]);
+        $voice->bindings()->create([
+            'provider' => 'elevenlabs',
+            'provider_voice_id' => 'IKne3meq5aSn9XLyUdCD',
+            'status' => 'ready',
+            'metadata' => ['preview_url' => 'https://storage.googleapis.com/eleven-public-prod/premade/x.mp3'],
+        ]);
+
+        Http::fake([
+            'storage.googleapis.com/*' => Http::response('FAKE-MP3-BYTES'),
+        ]);
+
+        // O player do modal: sem clipe local, a amostra vira o clipe canônico
+        $this->actingAs($user)
+            ->get(route('voices.reference-audio', $voice))
+            ->assertOk();
+
+        $voice->refresh();
+        $this->assertNotNull($voice->reference_audio_path);
+        $this->assertSame('FAKE-MP3-BYTES', Storage::disk('public')->get($voice->reference_audio_path));
+    }
+
+    public function test_reference_audio_serve_o_clipe_local_existente(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'Com clipe',
+            'reference_audio_path' => 'voices/7/reference.mp3',
+        ]);
+        Storage::disk('public')->put('voices/7/reference.mp3', 'CLIP-BYTES');
+
+        $response = $this->actingAs($user)
+            ->get(route('voices.reference-audio', $voice));
+        $response->assertOk();
+        $this->assertSame('CLIP-BYTES', file_get_contents($response->getFile()->getPathname()));
+    }
+
+    public function test_transcrever_baixa_a_amostra_antes_de_despachar(): void
+    {
+        Queue::fake();
+        Storage::fake('public');
+        $user = User::factory()->create();
+        // Voz clonada no Fish online SEM clipe local: só a prévia da nuvem
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'Clonada online',
+        ]);
+        $voice->bindings()->create([
+            'provider' => 'elevenlabs',
+            'provider_voice_id' => 'pv-123',
+            'status' => 'ready',
+            'metadata' => ['preview_url' => 'https://api.elevenlabs.io/v1/voices/pv-123/previews/audio'],
+        ]);
+
+        Http::fake([
+            'api.elevenlabs.io/*' => Http::response('ONLINE-SAMPLE'),
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('voices.transcribeReference', $voice))
+            ->assertOk()
+            ->assertJsonPath('status', 'queued');
+
+        Queue::assertPushed(TranscribeVoiceReference::class);
+        $voice->refresh();
+        $this->assertNotNull($voice->reference_audio_path);
+        $this->assertSame('ONLINE-SAMPLE', Storage::disk('public')->get($voice->reference_audio_path));
     }
 
     public function test_ensure_for_engine_so_atua_onde_precisa(): void

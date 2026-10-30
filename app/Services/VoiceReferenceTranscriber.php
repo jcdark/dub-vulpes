@@ -30,8 +30,10 @@ class VoiceReferenceTranscriber
 
     /**
      * Garante o texto de exemplo para engines in-context: sem example_text,
-     * transcreve o clipe e persiste ANTES da geração. Falha de transcrição
-     * é erro da geração (mensagem clara), não silenciosa.
+     * transcreve o clipe e persiste ANTES da geração. O clipe local também é
+     * garantido — voz clonada no Fish online baixa a amostra como clipe
+     * canônico. Falha de transcrição é erro da geração (mensagem clara),
+     * não silenciosa.
      *
      * @throws RuntimeException
      */
@@ -41,8 +43,11 @@ class VoiceReferenceTranscriber
             return;
         }
 
-        if (! $voice->reference_audio_path) {
-            throw new RuntimeException('A voz "'.$voice->name.'" não tem clipe de referência para a transcrição.');
+        // Voz sem clipe local (clonada na nuvem): a amostra Fish/ElevenLabs
+        // vira o clipe canônico antes de transcrever
+        $clip = VoiceLocalClipResolver::ensure($voice);
+        if ($clip === null) {
+            throw new RuntimeException('A voz "'.$voice->name.'" não tem clipe de referência nem amostra disponível para a transcrição.');
         }
 
         $text = self::transcribe($voice);

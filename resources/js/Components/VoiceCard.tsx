@@ -397,9 +397,6 @@ export default function VoiceCard({
                         language: local.language,
                         exampleText: local.exampleText,
                         avatarUrl: cover,
-                        referenceAudioUrl: local.referenceAudioPath
-                            ? `/storage/${local.referenceAudioPath}`
-                            : null,
                     }}
                     onClose={() => setEditing(false)}
                 />

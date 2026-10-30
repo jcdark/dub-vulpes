@@ -14,8 +14,6 @@ export interface LocalVoiceCardInfo {
     language: string | null;
     exampleText: string | null;
     avatarUrl: string | null;
-    /** Clipe de referência servido por /storage — play para conferir a transcrição. */
-    referenceAudioUrl: string | null;
 }
 
 interface LocalVoiceEditModalProps {
@@ -166,20 +164,20 @@ export default function LocalVoiceEditModal({voice, onClose}: LocalVoiceEditModa
                         />
                     </label>
 
-                    {/* Clipe de referência: ouvir antes de conferir/editar a transcrição */}
-                    {voice.referenceAudioUrl && (
-                        <div>
-                            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                                {t('reference_clip')}
-                            </span>
-                            <audio
-                                controls
-                                preload="none"
-                                src={voice.referenceAudioUrl}
-                                className="h-9 w-full"
-                            />
-                        </div>
-                    )}
+                    {/* Clipe de referência: ouvir antes de conferir/editar a
+                        transcrição. O endpoint serve o clipe local e, quando
+                        ele não existe, baixa a amostra Fish/ElevenLabs */}
+                    <div>
+                        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
+                            {t('reference_clip')}
+                        </span>
+                        <audio
+                            controls
+                            preload="none"
+                            src={route('voices.reference-audio', voice.id)}
+                            className="h-9 w-full"
+                        />
+                    </div>
 
                     <div>
                         <div className="mb-1 flex items-center justify-between gap-2">
