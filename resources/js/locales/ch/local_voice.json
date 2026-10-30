@@ -28,5 +28,6 @@
     "name_error": "请输入语音名称。",
     "transcribe_audio": "转录音频",
     "transcribing": "转录中…",
-    "transcribe_error": "转录剪辑失败。"
+    "transcribe_error": "转录剪辑失败。",
+    "reference_clip": "参考剪辑"
 }

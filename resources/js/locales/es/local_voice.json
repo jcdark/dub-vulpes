@@ -28,5 +28,6 @@
     "name_error": "Introduce el nombre de la voz.",
     "transcribe_audio": "Transcribir audio",
     "transcribing": "Transcribiendo…",
-    "transcribe_error": "Error al transcribir el clip."
+    "transcribe_error": "Error al transcribir el clip.",
+    "reference_clip": "Clip de referencia"
 }
