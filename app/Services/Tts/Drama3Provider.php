@@ -21,16 +21,13 @@ use Symfony\Component\Process\Process;
  * servidor dedicado (audiocpp_server.exe, instalado MANUALMENTE pelo botão
  * de Configurações → Engines) com API OpenAI-style — o provider só fala
  * HTTP. A clonagem usa o clipe canônico da voz + o texto dele (example_text)
- * como referência — por isso a voz precisa dos dois; o clipe maior que 5 MiB
- * (limite do voice_ref no servidor) é transcodificado para WAV 16 kHz mono.
+ * como referência — por isso a voz precisa dos dois; o clipe é sempre
+ * transcodificado para WAV mono 16 kHz (o servidor só decodifica WAV).
  */
 class Drama3Provider implements TtsProvider
 {
     /** id do modelo no drama3-server.json escrito pela instalação. */
     public const MODEL_ID = 'fish-drama3-small';
-
-    /** Limite de decodificação do voice_ref no audiocpp_server = 5 MiB (com margem). */
-    protected const VOICE_REF_MAX_BYTES = 4 * 1024 * 1024;
 
     protected ?User $contextUser = null;
 
@@ -147,19 +144,15 @@ class Drama3Provider implements TtsProvider
     }
 
     /**
-     * Bytes do clipe de referência para o voice_ref: maior que 5 MiB, o clipe
-     * (gravado em 44.1 kHz estéreo, por ex.) é transcodificado para WAV mono
-     * 16 kHz 16-bit — 60 s viram ~1,9 MB, sempre sob o limite do servidor.
+     * Bytes do clipe de referência para o voice_ref: o servidor só decodifica
+     * WAV (um clipe MP3, mesmo pequeno, volta HTTP 500) — então SEMPRE
+     * transcodifica para WAV mono 16 kHz 16-bit. O teto de 120 s mantém a
+     * saída (~3,8 MB) sob o limite de 5 MiB do voice_ref.
      */
     protected function referenceBytes(string $path): string
     {
-        if (filesize($path) <= self::VOICE_REF_MAX_BYTES) {
-            $bytes = file_get_contents($path);
-            if ($bytes === false) {
-                throw new RuntimeException('Não consegui ler o clipe de referência da voz.');
-            }
-
-            return $bytes;
+        if (! is_file($path)) {
+            throw new RuntimeException('Não consegui ler o clipe de referência da voz.');
         }
 
         $ffmpeg = (string) config('fishdub.ffmpeg', 'ffmpeg');
@@ -168,7 +161,7 @@ class Drama3Provider implements TtsProvider
 
         $process = new Process([
             $ffmpeg, '-y', '-i', $path,
-            '-ac', '1', '-ar', '16000', '-sample_fmt', 's16',
+            '-ac', '1', '-ar', '16000', '-sample_fmt', 's16', '-t', '120',
             $tmp,
         ]);
         $process->setTimeout(120);

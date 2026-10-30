@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /**
@@ -170,12 +171,13 @@ class Drama3EngineTest extends TestCase
 
         Http::fake(['127.0.0.1:8768/*' => Http::response($this->wavBytes(3))]);
 
-        // O provider devolve mp3 (contrato dos providers): a conversão wav→mp3
-        // é mockada — o ffmpeg real não participa do teste
+        // O provider devolve mp3 (contrato dos providers): conversão wav→mp3 e
+        // transcodificação do clipe são mockadas — o ffmpeg real não participa
         $provider = Mockery::mock(Drama3Provider::class)
             ->makePartial()
             ->shouldAllowMockingProtectedMethods();
         $provider->shouldReceive('wavToMp3')->once()->andReturn('mp3-bytes');
+        $provider->shouldReceive('referenceBytes')->once()->andReturn($reference);
 
         $audio = $provider->tts('Olá mundo', $voice, 'normal');
         $this->assertSame('mp3-bytes', $audio);
@@ -212,6 +214,55 @@ class Drama3EngineTest extends TestCase
         $this->expectException(VoiceNotBoundException::class);
 
         (new Drama3Provider)->withUser($user)->tts('Olá mundo', $voice, 'normal');
+    }
+
+    public function test_tts_transcodifica_clipe_mp3_para_wav_mono_16k(): void
+    {
+        // O audiocpp rejeita voice_ref em MP3 ("input is MP3, not WAV"): o
+        // clipe canônico (baixado do Fish como .mp3) sai SEMPRE transcodificado
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'Voz mp3',
+            'reference_audio_path' => 'voices/9/reference.mp3',
+            'example_text' => 'Transcrição do clipe.',
+        ]);
+
+        $mp3 = storage_path('app/tmp/drama3-test-src-'.uniqid('', true).'.mp3');
+        @mkdir(dirname($mp3), 0777, true);
+        (new Process([
+            (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y',
+            '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1',
+            '-codec:a', 'libmp3lame', '-b:a', '128k', $mp3,
+        ]))->mustRun();
+        Storage::disk('public')->put('voices/9/reference.mp3', (string) file_get_contents($mp3));
+        @unlink($mp3);
+
+        Http::fake(['127.0.0.1:8768/*' => Http::response($this->wavBytes(1))]);
+
+        $provider = Mockery::mock(Drama3Provider::class)
+            ->makePartial()
+            ->shouldAllowMockingProtectedMethods();
+        $provider->shouldReceive('wavToMp3')->once()->andReturn('mp3-bytes');
+
+        $this->assertSame('mp3-bytes', $provider->tts('Olá mundo', $voice, 'normal'));
+
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), '/v1/audio/speech')) {
+                return false;
+            }
+
+            $data = base64_decode((string) substr($request['voice_ref']['data'], strlen('data:audio/wav;base64,')), true);
+
+            // WAV válido, mono, 16 kHz, 16-bit (byteRate = 16000 × 1 × 2)
+            return $data !== false
+                && str_starts_with($data, 'RIFF')
+                && unpack('v', substr($data, 22, 2))[1] === 1
+                && unpack('V', substr($data, 24, 4))[1] === 16000
+                && unpack('v', substr($data, 34, 2))[1] === 16
+                && unpack('V', substr($data, 28, 4))[1] === 32000;
+        });
     }
 
     public function test_is_configured_sonda_health_do_servidor(): void
