@@ -13,6 +13,7 @@ use App\Services\GenerationStepPlanner;
 use App\Services\LocalModelManager;
 use App\Services\Sts\StsManager;
 use App\Services\Tts\TtsManager;
+use App\Services\VoiceReferenceTranscriber;
 use App\Support\AudioFilename;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -99,6 +100,12 @@ class GenerateClipAudio implements ShouldQueue
                         $generation->update(['status' => 'processing', 'stage' => 'tts']);
 
                         $provider = app(TtsManager::class)->engine($engineName)->withUser($generation->user);
+
+                        // Drama-3/Fish Speech clonam por referência in-context:
+                        // sem o texto do clipe, transcreve o áudio ANTES de
+                        // gerar (fica salvo na voz — as próximas vão direto)
+                        VoiceReferenceTranscriber::ensureForEngine($voice, $engineName);
+
                         $provider->assertVoice($voice);
 
                         // 1. Gera o binário mp3 pela engine

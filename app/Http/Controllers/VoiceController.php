@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\TranscribeVoiceReference;
 use App\Models\Voice;
 use App\Services\AudioProbe;
 use App\Services\ElevenLabs\ElevenLabsClient;
@@ -370,6 +371,57 @@ class VoiceController extends Controller
                 'language' => $voice->language,
             ],
         ]);
+    }
+
+    /**
+     * Transcreve o clipe de referência da voz (WhisperX via fila) e grava o
+     * texto em example_text — botão "Transcrever áudio" do modal de edição.
+     * É o mesmo texto que Drama-3/Fish Speech exigem para clonar por
+     * referência in-context (sem ele a geração transcreve sozinha antes).
+     */
+    public function transcribeReference(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+        abort_unless($voice->reference_audio_path, 422, 'A voz não tem clipe de referência para transcrever.');
+
+        // Uma transcrição por voz: duplo clique não empilha job
+        $key = TranscribeVoiceReference::statusKey($voice->id);
+        $status = Cache::store('database')->get($key);
+        if (is_array($status) && in_array($status['status'] ?? null, ['queued', 'running'], true)) {
+            return response()->json(['ok' => true, 'status' => 'running']);
+        }
+
+        Cache::store('database')->put($key, ['status' => 'queued'], now()->addMinutes(15));
+        TranscribeVoiceReference::dispatch($voice);
+
+        return response()->json(['ok' => true, 'status' => 'queued']);
+    }
+
+    /** Status da transcrição do clipe (polling do modal de edição). */
+    public function transcribeReferenceStatus(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+
+        $status = Cache::store('database')->get(TranscribeVoiceReference::statusKey($voice->id));
+
+        if (! is_array($status)) {
+            // Sem chave (nunca rodou ou expirou): o texto atual decide
+            return response()->json([
+                'status' => $voice->example_text !== null ? 'done' : 'idle',
+                'example_text' => $voice->example_text,
+            ]);
+        }
+
+        if (($status['status'] ?? null) === 'done') {
+            $voice->refresh();
+
+            return response()->json([
+                'status' => 'done',
+                'example_text' => $voice->example_text,
+            ]);
+        }
+
+        return response()->json($status);
     }
 
     /**

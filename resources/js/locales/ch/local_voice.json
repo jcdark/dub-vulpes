@@ -25,5 +25,8 @@
     "saving_edit": "保存中...",
     "updated": "语音更新成功！",
     "update_error": "更新语音时出错。",
-    "name_error": "请输入语音名称。"
+    "name_error": "请输入语音名称。",
+    "transcribe_audio": "转录音频",
+    "transcribing": "转录中…",
+    "transcribe_error": "转录剪辑失败。"
 }

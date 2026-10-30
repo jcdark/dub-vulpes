@@ -43,9 +43,9 @@ class EditorVoicesEnginesTest extends TestCase
             'reference_audio_path' => 'voices/2/reference.wav',
             'example_text' => 'Texto de exemplo',
         ]);
-        // Clonada na nuvem com clipe salvo, SEM a transcrição do clipe: o
-        // Drama-3 (e o Fish Speech) clonam por referência in-context — sem
-        // example_text a voz não entra no seletor dessas engines
+        // Clonada na nuvem com clipe salvo, SEM a transcrição do clipe: entra
+        // nos seletores de drama3/fish_speech (critério do clipe) — na
+        // GERAÇÃO o clipe é transcrito sozinho antes de gerar
         $localSemTexto = Voice::create([
             'user_id' => $user->id,
             'name' => 'Voz Local Sem Transcrição',
@@ -86,12 +86,15 @@ class EditorVoicesEnginesTest extends TestCase
         // fish_speech_v2: engine desabilitada (enabled=false, pendente de
         // desenvolvimento) — não aparece nas engines da voz
         $this->assertNotContains('fish_speech_v2', $localPayload['engines']);
-        // Drama-3 usa o MESMO critério do Fish Speech (referência in-context:
-        // clipe + transcrição do clipe)
+        // Drama-3 usa o MESMO critério do Fish Speech (clipe de referência):
+        // voz sem transcrição TAMBÉM entra — a geração transcreve o clipe
+        // sozinha antes de gerar (VoiceReferenceTranscriber::ensureForEngine)
         $this->assertContains('drama3', $localPayload['engines']);
         $semTexto = $voices->firstWhere('id', $localSemTexto->id);
-        $this->assertNotContains('drama3', $semTexto['engines']);
-        $this->assertNotContains('fish_speech_v1', $semTexto['engines']);
+        $this->assertContains('drama3', $semTexto['engines']);
+        $this->assertContains('fish_speech_v1', $semTexto['engines']);
+        // Nuvem (fish) continua exigindo binding/clipe de nuvem
+        $this->assertNotContains('fish', $semTexto['engines']);
     }
 
     public function test_editor_expoe_sts_e_modelos_whisper_baixados(): void

@@ -1,7 +1,7 @@
 import Modal from '@/Components/Modal';
 import LanguageSelect from '@/Components/LanguageSelect';
 import { appAlert } from '@/Components/Dialog';
-import {Image as ImageIcon, Loader2, Mic} from 'lucide-react';
+import {FileAudio, Image as ImageIcon, Loader2, Mic} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import axios from 'axios';
@@ -34,6 +34,9 @@ export default function LocalVoiceEditModal({voice, onClose}: LocalVoiceEditModa
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Transcrição do clipe (WhisperX na fila): preenche o texto de exemplo —
+    // o MESMO texto que Drama-3/Fish Speech usam como referência in-context
+    const [transcribing, setTranscribing] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const [avatarPreview, setAvatarPreview] = useState<string | null>(voice.avatarUrl);
 
@@ -44,6 +47,37 @@ export default function LocalVoiceEditModal({voice, onClose}: LocalVoiceEditModa
 
         return () => URL.revokeObjectURL(url);
     }, [avatarFile]);
+
+    /** Transcreve o clipe na fila e preenche o campo com o texto devolvido. */
+    const transcribe = async () => {
+        if (transcribing) return;
+
+        setTranscribing(true);
+        setError(null);
+
+        try {
+            await axios.post(route('voices.transcribeReference', voice.id));
+
+            // Polling do status na fila (WhisperX no clipe — segundos a ~1 min)
+            for (;;) {
+                await new Promise((resolve) => window.setTimeout(resolve, 2000));
+                const {data} = await axios.get(route('voices.transcribeReference.status', voice.id));
+                if (data.status === 'done') {
+                    setExampleText(String(data.example_text ?? ''));
+                    break;
+                }
+                if (data.status === 'failed') {
+                    setError(data.error ?? t('transcribe_error'));
+                    break;
+                }
+            }
+        } catch (requestError) {
+            const response = (requestError as {response?: {data?: {message?: string}}})?.response?.data;
+            setError(response?.message ?? t('transcribe_error'));
+        } finally {
+            setTranscribing(false);
+        }
+    };
 
     const submit = async () => {
         if (saving) return;
@@ -130,10 +164,23 @@ export default function LocalVoiceEditModal({voice, onClose}: LocalVoiceEditModa
                         />
                     </label>
 
-                    <label className="block">
-                        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                            {t('example_text_label')}
-                        </span>
+                    <div>
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className="block text-xs font-medium uppercase tracking-wide text-gray-500">
+                                {t('example_text_label')}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => void transcribe()}
+                                disabled={transcribing || saving}
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-sky-300 transition hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                {transcribing
+                                    ? <Loader2 size={12} className="animate-spin"/>
+                                    : <FileAudio size={12}/>}
+                                {transcribing ? t('transcribing') : t('transcribe_audio')}
+                            </button>
+                        </div>
                         <textarea
                             id="local-voice-edit-example"
                             value={exampleText}
@@ -143,7 +190,7 @@ export default function LocalVoiceEditModal({voice, onClose}: LocalVoiceEditModa
                             placeholder={t('example_text_placeholder')}
                             className="w-full rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-sky-400 focus:outline-none"
                         />
-                    </label>
+                    </div>
 
                     <div>
                         <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">

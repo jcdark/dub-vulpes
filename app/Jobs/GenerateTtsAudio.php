@@ -9,6 +9,7 @@ use App\Services\GenerationStepPlanner;
 use App\Services\LocalModelManager;
 use App\Services\Sts\StsManager;
 use App\Services\Tts\TtsManager;
+use App\Services\VoiceReferenceTranscriber;
 use App\Support\AudioFilename;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -106,6 +107,12 @@ class GenerateTtsAudio implements ShouldQueue
         $generation->update(['status' => 'processing', 'stage' => 'tts']);
 
         $voice = Voice::findOrFail($generation->voice_id);
+
+        // Drama-3/Fish Speech clonam por referência in-context: sem o texto
+        // do clipe, transcreve o áudio ANTES de gerar (fica salvo na voz —
+        // as próximas gerações vão direto)
+        VoiceReferenceTranscriber::ensureForEngine($voice, (string) $generation->engine);
+
         $mp3 = app(TtsManager::class)
             ->engine((string) $generation->engine)
             ->withUser($generation->user)

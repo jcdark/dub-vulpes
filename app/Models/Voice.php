@@ -47,8 +47,9 @@ class Voice extends Model
 
     /**
      * A voz funciona como locutor na engine informada?
-     * fish = binding/coluna legada; fish_speech = referência + texto do clipe
-     * (in-context learning); demais engines locais = clipe de referência.
+     * fish = binding/coluna legada; demais engines locais = clipe de
+     * referência. Fish Speech/Drama-3 usam o texto do clipe (in-context) —
+     * sem ele, a GERAÇÃO transcreve o áudio sozinha antes de gerar.
      */
     public function supportsTts(string $engine): bool
     {
@@ -63,12 +64,11 @@ class Voice extends Model
                 || $this->bindings()->where('provider', 'fish')->whereNotNull('provider_voice_id')->exists();
         }
 
-        // Fish Speech e Drama-3 clonam por referência in-context: exigem o
-        // clipe canônico E o texto do clipe (reference_text do modelo)
-        if (str_starts_with($engine, 'fish_speech') || $engine === 'drama3') {
-            return $this->supportsSts() && ! empty($this->example_text);
-        }
-
+        // Fish Speech/Drama-3 ficam no critério do clipe de referência: SEM
+        // o texto do clipe, a GERAÇÃO transcreve o áudio sozinha antes
+        // (VoiceReferenceTranscriber::ensureForEngine) e salva na voz — o
+        // provider continua exigindo o texto (assertVoice), a lacuna é
+        // fechada no job antes do tts()
         return $this->supportsSts();
     }
 

@@ -25,5 +25,8 @@
     "saving_edit": "Guardando...",
     "updated": "¡Voz actualizada con éxito!",
     "update_error": "Error al actualizar la voz.",
-    "name_error": "Introduce el nombre de la voz."
+    "name_error": "Introduce el nombre de la voz.",
+    "transcribe_audio": "Transcribir audio",
+    "transcribing": "Transcribiendo…",
+    "transcribe_error": "Error al transcribir el clip."
 }
