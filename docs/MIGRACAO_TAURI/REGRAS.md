@@ -4,16 +4,18 @@
 > avanço legítimo, discuta com o dono e registre a exceção aqui — nunca
 > contorne em silêncio.
 
-## R1 — O produto em operação é intocável
+## R1 — Projeto novo standalone; o produto em operação é intocável
 
-- O fishDub NativePHP **continua servindo** (`deve.fishdub.com.br` via Apache
-  na pasta `C:\wamp64\www\fishDub`) e continua sendo **o produto de referência
-  até o S6**.
-- **PROIBIDO criar o projeto Tauri nesta árvore.** O checkout do projeto
-  desktop novo fica em pasta separada (sugerido: `C:\wamp64\www\dubvulpes-desktop`,
-  clone do mesmo repo, branch própria). Motivo: a pasta atual é servida pelo
-  Apache — `target/` do cargo, `node_modules` e builds poluiriam/arriscariam o
-  site em operação (lição das ferramentas externas de 30–31/10).
+- **[31/10/2026 — decisões do dono]** A reescrita acontece em **projeto NOVO
+  "Vulpes Desktop", em `C:\wamp64\www\vulpes-desktop`** (repo próprio, commit
+  inicial 558100f, com AGENTS.md + HANDOFF + docs de migração já transferidos
+  e adaptados). **A execução da migração acontece NO PROJETO NOVO** (sessão
+  aberta na pasta dele) — nesta árvore (fishDub) nada da migração roda.
+- O fishDub **continua servindo** (`deve.fishdub.com.br` via Apache) e é a
+  referência de comportamento e o produto em operação até o cutover. O papel
+  do fishDub na migração é **read-only**: o projeto novo LERÁ o código para
+  portar (UI, migrations, sidecars) — nada aqui é modificado por conta de
+  uma etapa da migração (bug encontrado = trabalho normal do fishDub, à parte).
 - Releases do app atual continuam normalmente durante toda a migração
   (correções de bug e melhorias de produto não param).
 

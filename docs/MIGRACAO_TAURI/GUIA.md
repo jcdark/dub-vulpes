@@ -31,8 +31,12 @@
 
 ## 2. Checkout e ferramentas
 
-- Checkout separado do repo (REGRAS R1): `git clone … dubvulpes-desktop` +
-  branch `migracao/tauri`. A pasta do Apache nunca recebe o projeto Tauri.
+- **[31/10/2026 — SUPERADO pela decisão do dono]** Não é mais clone/branch
+  deste repo: a reescrita é o **projeto NOVO "Vulpes Desktop"**
+  (`C:\wamp64\www\vulpes-desktop`) — docs de migração já transferidos e
+  adaptados lá (AGENTS.md + docs/HANDOFF.md + docs/MIGRACAO/). Este guia
+  segue válido como referência; a execução ocorre no projeto novo, onde o
+  fishDub é apenas fonte de consulta read-only para o port.
 - Instalar uma vez: **Rust stable** (rustup), **Tauri CLI** (`cargo install
   tauri-cli --version '^2'`), prereqs Linux (`libwebkit2gtk-4.1-dev` etc. —
   ver tauri v2 prerequisites).
