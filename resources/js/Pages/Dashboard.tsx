@@ -56,12 +56,26 @@ interface Gpu {
     vram_used_mb: number;
 }
 
+/** Uma linha do "Modelos em memória": servidor dedicado (processo próprio)
+    ou modelo do registry do ai-runner (pesos medidos pelo runner). */
+interface ModelMemory {
+    id: string;
+    label: string;
+    state: string;
+    device: string | null;
+    vram_mb: number | null;
+    ram_mb: number | null;
+    weights_mb: number | null;
+}
+
 interface Hardware {
     gpus: Gpu[];
     /** Índice da GPU principal (política de GPU); null = não sabemos ainda. */
     primary_gpu?: number | null;
     ram: { total_mb: number | null; used_mb: number | null };
     cpu_percent: number | null;
+    /** Modelos residentes agora; undefined = ainda não medido (cache frio). */
+    models?: ModelMemory[];
     captured_at: string;
 }
 
@@ -450,6 +464,47 @@ export default function Dashboard({
                                 </div>
                             </div>
                         </div>
+
+                        {/* Modelos em memória: servidores dedicados (VRAM/RAM do
+                            processo) + modelos do registry do runner (pesos) */}
+                        {hardware.models !== undefined && (
+                            <div className="mt-4 border-t border-white/10 pt-3">
+                                <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                                    {t('dashboard.hardware.loaded_models')}
+                                </p>
+                                {hardware.models.length === 0 ? (
+                                    <p className="mt-2 text-xs text-gray-600">{t('dashboard.hardware.no_models')}</p>
+                                ) : (
+                                    <ul className="mt-2 grid grid-cols-1 gap-1.5 lg:grid-cols-2">
+                                        {hardware.models.map((model) => (
+                                            <li
+                                                key={`${model.id}-${model.label}`}
+                                                className="flex items-center justify-between gap-2 rounded-md bg-gray-800/60 px-2.5 py-1.5 text-xs"
+                                            >
+                                                <span className="flex min-w-0 items-center gap-1.5 text-gray-300">
+                                                    <span
+                                                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                                            model.state === 'ready' ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                                                        }`}
+                                                    />
+                                                    <span className="truncate" title={model.label}>{model.label}</span>
+                                                </span>
+                                                <span className="shrink-0 tabular-nums text-gray-500">
+                                                    {model.device && <span className="text-gray-400">{model.device}</span>}
+                                                    {model.vram_mb !== null && (
+                                                        <> · {gb(model.vram_mb)} {t('dashboard.hardware.vram')}</>
+                                                    )}
+                                                    {model.weights_mb !== null && <> · {gb(model.weights_mb)}</>}
+                                                    {model.ram_mb !== null && (
+                                                        <> · {gb(model.ram_mb)} {t('dashboard.hardware.ram')}</>
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
                     </section>
 
                     {/* Último projeto editado → direto na tela de edição;

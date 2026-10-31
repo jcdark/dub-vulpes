@@ -31,6 +31,8 @@
         "vram": "显存",
         "ram": "内存",
         "cpu": "CPU",
+        "loaded_models": "内存中的模型",
+        "no_models": "当前没有已加载的模型",
         "gpu_missing": "未检测到 NVIDIA GPU",
         "primary_gpu": "主卡",
         "support_gpu": "支援"

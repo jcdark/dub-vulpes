@@ -31,6 +31,8 @@
         "vram": "VRAM",
         "ram": "RAM",
         "cpu": "CPU",
+        "loaded_models": "Modelos em memória",
+        "no_models": "Nenhum modelo carregado agora",
         "gpu_missing": "Nenhuma GPU NVIDIA detectada",
         "primary_gpu": "Prioritária",
         "support_gpu": "Apoio"

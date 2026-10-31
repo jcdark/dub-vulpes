@@ -20,6 +20,7 @@ class ModelRegistry:
             "error": None,
             "loaded_at": None,
             "device": None,    # cuda:N onde o modelo está residente
+            "weights_bytes": None,  # tamanho dos pesos (o card de hardware exibe)
         })
 
     def set_device(self, engine: str, device: str) -> None:
@@ -27,6 +28,12 @@ class ModelRegistry:
         política de GPU) para aparecer em /models/status."""
         with self._lock:
             self._entry(engine)["device"] = device
+
+    def set_weights_bytes(self, engine: str, weights_bytes) -> None:
+        """Tamanho aproximado dos pesos do modelo carregado (bytes) — medido
+        pelo loader logo após a carga; None quando não dá para medir."""
+        with self._lock:
+            self._entry(engine)["weights_bytes"] = weights_bytes
 
     def status(self) -> dict:
         with self._lock:
@@ -37,6 +44,7 @@ class ModelRegistry:
                     "error": entry["error"],
                     "loaded_at": entry["loaded_at"],
                     "device": entry["device"],
+                    "weights_bytes": entry["weights_bytes"],
                 }
                 for engine, entry in self._engines.items()
             }
@@ -89,6 +97,7 @@ class ModelRegistry:
                 entry["status"] = "idle"
                 entry["loaded_at"] = None
                 entry["device"] = None
+                entry["weights_bytes"] = None
 
             return {"status": entry["status"], "roles": sorted(entry["refs"])}
 

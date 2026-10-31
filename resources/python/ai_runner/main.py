@@ -270,6 +270,27 @@ LOADERS = {
 }
 
 
+def _weights_bytes(model):
+    """Tamanho aproximado dos pesos do modelo (bytes): soma numel ×
+    element_size dos parâmetros torch. Aceita nn.Module, dict, tuple/list
+    ou qualquer outra coisa — o que não der para medir volta None e o
+    card de hardware omite o número."""
+    try:
+        import torch.nn as nn
+
+        if isinstance(model, nn.Module):
+            return sum(p.numel() * p.element_size() for p in model.parameters())
+        if isinstance(model, dict):
+            parts = [_weights_bytes(v) for v in model.values()]
+        elif isinstance(model, (list, tuple)):
+            parts = [_weights_bytes(v) for v in model]
+        else:
+            return None
+        return None if any(v is None for v in parts) else sum(parts)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def loader_for(engine: str):
     """Envolve o loader: decide a GPU na hora da carga (policy relida a cada
     load) e registra o device no registry para /models/status."""
@@ -279,6 +300,7 @@ def loader_for(engine: str):
         device = pick_device(engine)
         model = base(device)
         registry.set_device(engine, device)
+        registry.set_weights_bytes(engine, _weights_bytes(model))
         return model
 
     return load

@@ -22,6 +22,8 @@ class HardwareStatus
 
     private const CACHE_RAM_CPU = 'fishdub.hardware.ram_cpu';
 
+    private const CACHE_MODELS = 'fishdub.hardware.models';
+
     public function snapshot(): array
     {
         // Caches separados: nvidia-smi é barato (~0,1s) e o card de VRAM
@@ -59,6 +61,7 @@ class HardwareStatus
                 'used_mb' => $ramUsedMb,
             ],
             'cpu_percent' => $cpuPercent,
+            'models' => Cache::remember(self::CACHE_MODELS, now()->addSeconds(5), fn () => $this->models()),
             'captured_at' => now()->toIso8601String(),
         ];
     }
@@ -87,8 +90,219 @@ class HardwareStatus
                 'used_mb' => $ramUsedMb,
             ],
             'cpu_percent' => $cpuPercent,
+            'models' => Cache::get(self::CACHE_MODELS),
             'captured_at' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * Modelos carregados em memória AGORA. Duas famílias:
+     *
+     * - Servidores dedicados (um modelo = um processo): Drama-3 e Fish Speech
+     *   (audiocpp), Seed-VC e OmniVoice (venv própria) — VRAM via
+     *   nvidia-smi --query-compute-apps por PID e RAM via WMI (WorkingSet);
+     * - Registry do ai-runner (um processo, vários modelos): estado/device e
+     *   o tamanho dos pesos vêm do /models/status do próprio runner.
+     *
+     * @return array<int, array{id: string, label: string, state: string, device: ?string, vram_mb: ?int, ram_mb: ?int, weights_mb: ?int}>
+     */
+    public function models(): array
+    {
+        return self::buildModelRows(
+            $this->localProcesses(),
+            $this->vramByPid(),
+            $this->registryEngines(),
+        );
+    }
+
+    /**
+     * Monta as linhas do card a partir das três fontes — puro, para testar
+     * sem WMI/nvidia-smi/runner.
+     *
+     * @param  array<int, array{pid: int, command: string, ram_mb: ?int}>  $processes
+     * @param  array<int, int>  $vramByPid  PID → VRAM (MB)
+     * @param  array<string, array{status: string, device: ?string, weights_bytes: ?int}>  $registry
+     * @return array<int, array{id: string, label: string, state: string, device: ?string, vram_mb: ?int, ram_mb: ?int, weights_mb: ?int}>
+     */
+    public static function buildModelRows(array $processes, array $vramByPid, array $registry): array
+    {
+        $rows = [];
+        $runnerUp = false;
+
+        foreach ($processes as $proc) {
+            $command = mb_strtolower($proc['command']);
+            $id = self::matchEngine($command);
+
+            if ($id === 'ai_runner') {
+                $runnerUp = true;
+
+                continue;
+            }
+
+            if ($id === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'id' => $id,
+                'label' => self::engineLabel($id),
+                'state' => 'ready',
+                'device' => null,
+                'vram_mb' => $vramByPid[$proc['pid']] ?? null,
+                'ram_mb' => $proc['ram_mb'],
+                'weights_mb' => null,
+            ];
+        }
+
+        // Registry: um processo do runner pode ter vários modelos residentes
+        if ($runnerUp) {
+            foreach ($registry as $engineId => $entry) {
+                if (($entry['status'] ?? 'idle') === 'idle') {
+                    continue;
+                }
+
+                $rows[] = [
+                    'id' => $engineId,
+                    'label' => self::engineLabel($engineId),
+                    'state' => (string) $entry['status'],
+                    'device' => $entry['device'] ?? null,
+                    'vram_mb' => null,
+                    'ram_mb' => null,
+                    'weights_mb' => isset($entry['weights_bytes']) && is_numeric($entry['weights_bytes'])
+                        ? (int) round(((int) $entry['weights_bytes']) / 1048576)
+                        : null,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** Id do motor dono do processo — needle em minúsculas; null = não é nosso. */
+    private static function matchEngine(string $command): ?string
+    {
+        // drama3 por último fragmento do config (o instalador não usa
+        // drama3-server.json — só o boot do servidor)
+        if (str_contains($command, 'audiocpp_server') && str_contains($command, 'drama3-server.json')) {
+            return 'drama3';
+        }
+
+        return match (true) {
+            str_contains($command, 'api_server.py') && str_contains($command, 'fish-speech') => 'fish_speech_v1',
+            str_contains($command, 'seed_vc_server.py') => 'seed_vc',
+            str_contains($command, 'omnivoice_server.py') => 'omnivoice',
+            str_contains($command, 'ai_runner') => 'ai_runner',
+            default => null,
+        };
+    }
+
+    /** Label amigável do motor (config de tts/sts; fallback = id). */
+    private static function engineLabel(string $id): string
+    {
+        foreach (['tts', 'sts'] as $role) {
+            $label = config("engines.{$role}.{$id}.label");
+            if (is_string($label) && $label !== '') {
+                return $label;
+            }
+        }
+
+        return $id;
+    }
+
+    /**
+     * Processos locais vivos (audiocpp/python): PID, linha de comando e RAM
+     * (WorkingSet) numa única consulta WMI.
+     *
+     * @return array<int, array{pid: int, command: string, ram_mb: ?int}>
+     */
+    private function localProcesses(): array
+    {
+        try {
+            $result = Process::timeout(10)->run([
+                'powershell', '-NoProfile', '-Command',
+                "Get-CimInstance Win32_Process -Filter \"Name='audiocpp_server.exe' OR Name='python.exe'\" | "
+                .'ForEach-Object { "$($_.ProcessId)|$($_.WorkingSetSize)|$($_.CommandLine)" }',
+            ]);
+
+            if (! $result->successful()) {
+                return [];
+            }
+
+            $procs = [];
+            foreach (preg_split('/\r?\n/', trim($result->output())) ?: [] as $line) {
+                $parts = explode('|', $line, 3);
+                if (count($parts) !== 3 || ! is_numeric($parts[0]) || ! isset($parts[2]) || $parts[2] === '') {
+                    continue;
+                }
+
+                $procs[] = [
+                    'pid' => (int) $parts[0],
+                    'ram_mb' => is_numeric($parts[1]) ? (int) round(((int) $parts[1]) / 1048576) : null,
+                    'command' => $parts[2],
+                ];
+            }
+
+            return $procs;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /** VRAM por PID dos processos com contexto CUDA (MB). */
+    private function vramByPid(): array
+    {
+        try {
+            $output = shell_exec(
+                'nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>&1',
+            );
+
+            if (! is_string($output) || trim($output) === '' || str_contains($output, 'NVML')) {
+                return [];
+            }
+
+            $vram = [];
+            foreach (preg_split('/\r?\n/', trim($output)) ?: [] as $line) {
+                $parts = array_map('trim', explode(',', $line));
+                if (count($parts) === 2 && is_numeric($parts[0]) && is_numeric($parts[1])) {
+                    $vram[(int) $parts[0]] = (int) $parts[1];
+                }
+            }
+
+            return $vram;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Estado por engine do registry do runner ([] = runner fora do ar —
+     * nada residindo nele).
+     *
+     * @return array<string, array{status: string, device: ?string, weights_bytes: ?int}>
+     */
+    private function registryEngines(): array
+    {
+        try {
+            $status = app(LocalModelManager::class)->status();
+        } catch (Throwable) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($status ?? [] as $engineId => $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $out[(string) $engineId] = [
+                'status' => (string) ($entry['status'] ?? 'idle'),
+                'device' => is_string($entry['device'] ?? null) ? $entry['device'] : null,
+                'weights_bytes' => isset($entry['weights_bytes']) && is_numeric($entry['weights_bytes'])
+                    ? (int) $entry['weights_bytes'] : null,
+            ];
+        }
+
+        return $out;
     }
 
     /**
