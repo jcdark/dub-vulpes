@@ -86,4 +86,25 @@ class HardwareModelsTest extends TestCase
 
         $this->assertSame([], $rows);
     }
+
+    public function test_runner_spawnado_com_cwd_e_reconhecido_pelo_python_do_projeto(): void
+    {
+        // Boot com script relativo ("main.py" + cwd): a command line não
+        // contém "ai_runner", mas o executável é o do projeto (bug do card
+        // "Nenhum modelo carregado" com Chatterbox VC residente)
+        $rows = HardwareStatus::buildModelRows(
+            processes: [
+                ['pid' => 50, 'command' => 'C:\wamp64\www\fishDub\resources\python-runtime\python.exe main.py', 'ram_mb' => 6144],
+            ],
+            vramByPid: [],
+            registry: [
+                'chatterbox_vc' => ['status' => 'ready', 'device' => 'cuda:1', 'weights_bytes' => null],
+            ],
+        );
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('chatterbox_vc', $rows[0]['id']);
+        $this->assertSame('cuda:1', $rows[0]['device']);
+        $this->assertNull($rows[0]['weights_mb']);
+    }
 }

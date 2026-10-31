@@ -191,7 +191,10 @@ class HardwareStatus
             str_contains($command, 'api_server.py') && str_contains($command, 'fish-speech') => 'fish_speech_v1',
             str_contains($command, 'seed_vc_server.py') => 'seed_vc',
             str_contains($command, 'omnivoice_server.py') => 'omnivoice',
-            str_contains($command, 'ai_runner') => 'ai_runner',
+            // Spawnado com cwd (boots antigos): o script entra como "main.py"
+            // sem o diretório na linha de comando — casa pelo python do projeto
+            str_contains($command, 'main.py')
+                && (str_contains($command, 'ai_runner') || str_contains($command, 'fishdub')) => 'ai_runner',
             default => null,
         };
     }

@@ -31,7 +31,10 @@ class FishRunnerCommand extends Command
         $this->info('ai-runner em '.config('fishdub.runner_url').' (Ctrl+C para encerrar)');
 
         $process = new Process(
-            [config('fishdub.python'), 'main.py'],
+            // Caminho ABSOLUTO do script: com "main.py" relativo a linha de
+            // comando do processo não expõe o diretório (o card "Modelos em
+            // memória" do dashboard classifica o processo pela command line)
+            [config('fishdub.python'), $aiDir.DIRECTORY_SEPARATOR.'main.py'],
             $aiDir,
             [
                 'FISHDUB_MODELS_DIR' => config('fishdub.models_dir'),
