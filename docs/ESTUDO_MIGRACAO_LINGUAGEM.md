@@ -14,6 +14,8 @@
 > `MIGRACAO_FULL_TS.md` (**SUPERADO** pela decisão de 31/10/2026 — mantido
 > como referência histórica; o inventário de §2 e as lições de execução
 > continuam válidos).
+> **PLANO DE EXECUÇÃO:** `MIGRACAO_TAURI/` (README + REGRAS + PLANO + GUIA) —
+> é por lá que a migração corre, uma etapa por sessão.
 
 ---
 
