@@ -6,10 +6,14 @@
 > funcionalidades existentes hoje, para estudarmos uma migração" — com plano
 > em sprints e vantagens/desvantagens.
 >
-> **Documentos-irmãos:** `MIGRACAO_FULL_TS.md` (plano de execução Electron+TS,
-> fases F0–F6), `ANALISE_DESKTOP.md` (estratégias de empacotamento A–E).
-> Este documento **compara linguagens/plataformas** e recomenda um alvo; a
-> execução detalhada continua sendo a do `MIGRACAO_FULL_TS.md`.
+> **Decisão do dono (31/10/2026):** **Electron/Node está fora** ("não quero
+> mais Electron/Node"). O alvo recomendado passou a ser **Tauri + Rust** —
+> linguagem desktop de verdade, reaproveitando a UI React existente.
+>
+> **Documentos-irmãos:** `ANALISE_DESKTOP.md` (estratégias de empacotamento),
+> `MIGRACAO_FULL_TS.md` (**SUPERADO** pela decisão de 31/10/2026 — mantido
+> como referência histórica; o inventário de §2 e as lições de execução
+> continuam válidos).
 
 ---
 
@@ -20,8 +24,8 @@ não no produto em si:
 
 | Sintoma recente | Causa raiz (camada PHP/Laravel) |
 |---|---|
-| Worker de fila executa código velho após deploy | `queue:work` é processo long-running que não relê código |
-| 500 no login com banco errado (`mantis_ensaio`) | Cache de config gerado por ferramenta externa vence o `.env` |
+| Worker de fila executa código velho após mudança | `queue:work` é processo long-running que não relê código |
+| 500 no login apontando para banco de outro sistema | Cache de config gerado por ferramenta externa vence o `.env` |
 | "Acesso negado" em rename de views compiladas | Dois runtimes PHP (Apache + CLI) brigando pelos mesmos arquivos |
 | Tela preta no site | Artefato de dev (`public/hot`) virou estado de produção |
 | Instalador ~214 MB, boot lento | Runtime PHP + Laravel + Electron embutidos |
@@ -39,66 +43,61 @@ reescrita de UI são inviáveis para um desenvolvedor solo.
 
 ## 2. Candidatos avaliados (estado 2026)
 
-| # | Opção | Reusa a UI React? | Linguagem do núcleo | Binário | RAM idle | Maturidade |
+| # | Opção | Reusa a UI React? | Linguagem do núcleo | Binário | RAM idle | Veredito |
 |---|---|---|---|---|---|---|
-| A | **Electron + TypeScript** | ✅ 100% | TS (Node) | ~150–250 MB | ~150–400 MB | Altíssima |
-| B | **Tauri 2/3 + Rust** | ✅ 100% | Rust | ~10–30 MB | ~40–80 MB | Alta (v2 estável) |
-| C | **Wails v3 + Go** | ✅ 100% | Go | ~10–30 MB | Baixa | v3.0.0 estável desde 26/10/2026 (recém) |
-| D | Avalonia + C# (.NET) | ❌ UI em XAML | C# | ~80–150 MB | Média | Alta (Linux com caveats) |
-| E | Flutter (Dart) | ❌ UI em Dart | Dart | ~50–100 MB | Média | Desktop estável; mídia/vídeo fraca |
-| F | Compose Multiplatform (Kotlin) | ❌ UI em Compose | Kotlin | ~100 MB+ (JVM) | Alta | Média |
-| G | Qt 6 (C++/PySide) | ❌ UI em QML/Widgets | C++ | Médio | Baixa | Alta; licença GPL/comercial |
-| H | Ficar no NativePHP (baseline) | ✅ | PHP | ~214 MB | Alta | É o status quo atual |
+| A | Electron + TypeScript | ✅ 100% | TS (Node) | ~150–250 MB | ~150–400 MB | ❌ **Rejeitada pelo dono** |
+| B | **Tauri 2 + Rust** | ✅ 100% | **Rust** | ~10–30 MB | ~40–80 MB | ⭐ **Recomendada** |
+| C | Wails v3 + Go | ✅ 100% | Go | ~10–30 MB | Baixa | Alternativa (v3 estável só desde 26/10/2026) |
+| D | Avalonia + C# (.NET) | ❌ UI em XAML | C# | ~80–150 MB | Média | "100% nativa" — custo de reescrita total |
+| E | Flutter (Dart) | ❌ UI em Dart | Dart | ~50–100 MB | Média | Ídem; mídia/vídeo fraca |
+| F | Compose Multiplatform (Kotlin) | ❌ UI em Compose | Kotlin | ~100 MB+ (JVM) | Alta | Ídem |
+| G | Qt 6 (C++/PySide) | ❌ UI em QML/Widgets | C++ | Médio | Baixa | Ídem; licença GPL/comercial |
+| H | Ficar no NativePHP (baseline) | ✅ | PHP | ~214 MB | Alta | Mantém todas as causas-raiz do §1 |
 
-**Nota crítica para um editor de DUBLAGEM (vídeo):** Electron embute Chromium
-→ comportamento de `<video>`, decodificadores (H.264/AAC) e Web Audio
-**idêntico nos 3 SOs**. Tauri/Wails usam o WebView do SO: no **Linux**
-(WebKitGTK) há histórico de lacunas de codecs/licenciamento — risco real de
-comportamento divergente de vídeo/áudio por sistema.
+**Nota crítica para um editor de DUBLAGEM (vídeo):** Tauri e Wails usam o
+WebView do SO (WebView2 no Windows, WKWebView no macOS, WebKitGTK no Linux).
+No **Linux** o WebKitGTK tem histórico de lacunas de codecs (H.264/AAC) — para
+exportação/preview de vídeo, o plano mitiga com ffmpeg (preview por pipeline
+próprio em vez de depender do decodificador do WebView) e validação de codec
+no Sprint 0 **antes** de comprometer o resto.
 
-## 3. Vantagens e desvantagens (top 3)
+## 3. Vantagens e desvantagens
 
-### A — Electron + TypeScript ⭐ RECOMENDADA
+### B — Tauri + Rust ⭐ RECOMENDADA
 
 ✔ **Vantagens**
-- Única peça reescrita é a orquestração; UI/i18n/tema 100% reaproveitados.
-- Um único runtime JS no pacote — elimina o PHP e TODA a classe de problemas
-  da tabela do §1 (worker velho, cache de config, conflito de runtimes, `hot`).
-- Chromium embutido: vídeo/áudio idêntico nos 3 SOs (crítico no editor).
-- Ecossistema gigante para exatamente o que o app precisa (ffmpeg wrappers,
-  better-sqlite3, electron-updater, zod, TanStack Query).
-- Plano F0–F6 já existe, com inventário e decisões fechadas (D1–D7) — o
-  custo desta migração já está estimado em 15–22 semanas.
-- Reaproveita o shell atual do `nativephp/electron` (splash, kill-app, NSIS).
+- **Linguagem desktop de verdade** (compilada, sem GC, sem runtime embutido)
+  — e elimina o PHP e TODA a classe de problemas da tabela do §1.
+- UI React/i18n/tema **100% reaproveitados** — o que preserva as
+  funcionalidades no prazo; o que migra é a orquestração (Rust).
+- Binário ~10–30 MB e RAM mínima (usa o WebView do SO; sem Chromium embutido).
+- Núcleo robusto para exatamente as necessidades do app: `tokio` (fila
+  in-process async), `rusqlite`/`sqlx` (SQLite + migrations), `reqwest`
+  (sidecars/Fish/ElevenLabs), `tauri-plugin-shell` (spawn/monitor de
+  sidecars), `tauri-plugin-updater` (auto-update), bundler NSIS/MSI/DMG/AppImage.
+- Compilador rigoroso: classes inteiras de bug de runtime somem; refactors
+  seguros — bom par com desenvolvimento assistido por IA.
 
 ✖ **Desvantagens**
-- Binário grande e RAM mais alta (Chromium embutido).
-- Precisa disciplinar a fila própria in-process (o Laravel fazia isso).
-- Código de main process assíncrono/IPC exige rigor (zod nos contratos).
+- **Curva de aprendizado Rust** (ownership, lifetimes, async) — a execução é
+  mais lenta que TS, refletida na estimativa dos sprints.
+- WebView diverge por SO — o caso de vídeo no Linux exige mitigação (§2).
+- Ecossistema de mídia menor que o de Node; debugging Rust mais duro.
+- IPC por commands com contratos tipados (serde/zod) exige disciplina.
 
-### B — Tauri + Rust
+### C — Wails v3 + Go (alternativa webview)
 
-✔ Binário ~20–50× menor, RAM bem menor, startup rápido, segurança forte,
-  auto-update e bundler multiplataforma nativos.
-✖ **Rust tem curva de aprendizado íngreme** (borrow checker, async) — custo
-  alto em dev solo; WebView do SO = divergência de vídeo/áudio por SO
-  (WebKitGTK no Linux); ecossistema de mídia menor; reescrita da orquestração
-  em Rust é mais lenta que em TS; perde-se o reaproveitamento do shell atual.
+✔ Go é simples e produtivo; binário pequeno.
+✖ v3 estável há dias (26/10/2026) — API nova, comunidade menor, menos
+  referências em apps de mídia; mesmos riscos de WebView do Tauri.
 
-### C — Wails v3 + Go
+### D/E/F/G — Reescrita total de UI (Avalonia/Flutter/Compose/Qt)
 
-✔ Go é simples e produtivo; binário pequeno; v3 ficou estável agora
-  (26/10/2026) — API nova, comunidade menor.
-✖ Mesmos riscos de WebView do Tauri; ecossistema de áudio/vídeo/banco fraco
-  comparado a Node; v3 recém-nascida (bugs de borda esperados); menos
-  referências de apps de mídia em produção.
-
-### D–G — Reescrita de UI (Avalonia/Flutter/Compose/Qt)
-
-✔ Performance nativa e binários enxutos (D/E), apelo "app de verdade".
+✔ App 100% nativo em linguagem desktop clássica; sem WebView.
 ✖ **Reescrever Editor + Timeline + 82 componentes destrói o principal ativo do
-  projeto** — esforço de 1–2 anos para um dev solo, com regressão garantida em
-  funcionalidades sutis (timeline, waveforms, export). Descartadas.
+  projeto** — 12–24 meses para um dev solo, com regressão garantida em
+  funcionalidades sutis. Só faz sentido se um dia a UI for descartada por
+  decisão de produto — não para preservar funcionalidades.
 
 ### H — Baseline NativePHP
 
@@ -107,37 +106,41 @@ comportamento divergente de vídeo/áudio por sistema.
 
 ## 4. Recomendação
 
-**Electron + TypeScript**, evoluindo o plano já fechado em
-`MIGRACAO_FULL_TS.md` (decisão D1 lá registrada é **reafirmada** por este
-estudo, agora com o diagnóstico de instabilidade como motivação adicional).
-Tauri+Rust permanece a alternativa **se** tamanho de binário/RAM virar
-exigência de produto **depois** do cutover — migrar de Electron para Tauri
-nessa altura é barato (a UI React é a mesma).
+**Tauri 2 + Rust** — atende ao pedido literal (linguagem desktop, Win/Linux/
+macOS) preservando a UI React e os 5 sidecars Python; eliminando PHP **e**
+Node/Electron do pacote. Wails+Go é o plano B se Rust se mostrar um peso
+demais na execução (a arquitetura dos sprints é a mesma).
 
-## 5. Plano em sprints (1 dev · ~15–22 semanas)
+## 5. Plano em sprints (1 dev · ~17–25 semanas)
 
-Mesmas fases do `MIGRACAO_FULL_TS.md` com numeração de sprint e critérios de
-aceite. Regra de execução: **1 sprint por sessão**, testes do domínio portados
-antes de fechar o sprint, commit por sprint, app NativePHP continua sendo o
-produto de referência até o S7.
+Inspirado nas fases F0–F6 do plano superado, reestimado para Rust. Regra de
+execução: **1 sprint por sessão**; os 209 testes PHPUnit são a ESPECIFICAÇÃO —
+cada sprint porta os testes do seu domínio antes de fechar; commit por sprint;
+o app NativePHP continua sendo o produto de referência até o S6.
 
 | Sprint | Escopo | Entregável / aceite | Estimativa |
 |---|---|---|---|
-| **S0** | Scaffold Electron+Vite+TS sobre o shell atual; IPC tipado (zod); SQLite (better-sqlite3) + port 1:1 das 44 migrations; safeStorage; logging; i18n | Shell abre, banco migrado, smoke de IPC; vitest de schema idêntico | 2–3 sem |
-| **S1** | Domínio + CRUD: repositórios TS (projects, chapters, tracks/clips, generations, vozes, emotions, books, users) + telas básicas no cliente IPC | Gestão completa de projetos sem PHP; vitest de repositórios | 3–4 sem |
-| **S2** | Pipeline de mídia: ffmpeg/ffprobe, imports por file picker, streaming `protocol://` com Range, fila in-process com progresso por IPC push, exports/mixdown/stems | Importar vídeo, gerar/exportar/mixar sem PHP; vitest dos jobs com fixtures | 3–4 sem |
-| **S3** | Orquestração de IA: supervisor dos sidecars (port do LocalServerSupervisor/EngineResidency/gpu-policy), GenerationStepPlanner, geração TTS/STS/transcrição, BYOK | Pipeline completo de dublagem com sidecars reais; vitest com sidecars fake | 2–3 sem |
-| **S4** | Vozes + backup: biblioteca de referência, voice design/clonagem, import Fish/ElevenLabs, emotions/descriptores, Google Drive | Ecossistema de vozes em paridade; vitest padrão ReferenceVoiceTest | 2–3 sem |
-| **S5** | Shell + distribuição: NSIS (licenças/kill-app reaproveitados), auto-update, assinatura, **ferramenta de importação de dados do app atual** | Instalador 1.0-alpha; instalação limpa e sobre app atual com dados | 2–3 sem |
+| **S0** | Scaffold Tauri 2 + Vite + React (renderer atual migrado); núcleo Rust: commands por domínio (serde), SQLite (`rusqlite`) + port 1:1 das 44 migrations, segredos (keyring/safeStorage), logging em arquivo, i18n; **prova de vídeo/áudio no WebView dos 3 SOs** | Shell abre, banco migrado, smoke de commands; POC de codec documentada | 3–4 sem |
+| **S1** | Domínio + CRUD: repositórios Rust (projects, chapters, tracks/clips, generations, vozes, emotions, books, users) + telas básicas no cliente invoke | Gestão completa de projetos sem PHP; testes de repositório | 3–4 sem |
+| **S2** | Pipeline de mídia: ffmpeg/ffprobe via `tokio::process`, custom protocol com Range, fila in-process persistida (progresso por evento), exports/mixdown/stems | Importar vídeo, gerar/exportar/mixar sem PHP; testes dos jobs com fixtures | 3–4 sem |
+| **S3** | Orquestração de IA: supervisor dos sidecars (spawn/health/restart, gpu-policy), step planner, geração TTS/STS/transcrição, clientes Fish/ElevenLabs + BYOK | Pipeline completo de dublagem com sidecars reais; testes com sidecars fake | 3–4 sem |
+| **S4** | Vozes + backup: biblioteca de referência, voice design/clonagem, import Fish/ElevenLabs, emotions/descriptores, Google Drive (OAuth loopback) | Ecossistema de vozes em paridade | 2–3 sem |
+| **S5** | Distribuição: bundler NSIS/MSI + DMG/AppImage, updater, assinatura, **importação dos dados do app atual** (SQLite + storage) | Instalador 1.0-alpha; instalação limpa e sobre app atual com dados | 2–3 sem |
 | **S6** | Cutover: checklist de paridade guiado pelos 209 testes, remoção total do PHP, docs | Checklist 100% + testes portados verdes; release 1.0 | 1–2 sem |
-| **S7** (opt.) | Avaliação Tauri/Rust pós-cutover **se** binário/RAM virar dor de produto | Decisão documentada (migra barata — UI é a mesma) | 1–2 sem |
+| **S7** (opt.) | Reavaliar Wails/Go **se** Rust se mostrar impeditivo (arquitetura preservada) | Decisão documentada | — |
 
 **Ficam de fora (não fazer):** servidores/multiusuário, novos motores de IA,
-refactor visual da UI, Pinokio (só pós-cutover, decisão do dono de 04/10).
+refactor visual da UI, Pinokio (a decisão de 04/10 — "só pós-migração" —
+precisa ser reavaliada pelo dono, pois o plano que a ancorava foi superado).
 
 ## 6. Riscos e mitigações
 
-Herdados do §5 do `MIGRACAO_FULL_TS.md`: big-bang (mitigado por sprints
-independentes), regressão silenciosa (209 testes como especificação), dados de
-usuários (schema idêntico + import no S5), scope creep (refactor de UI
-proibido durante a migração), motivação (S0–S2 já entregam valor isolado).
+| Risco | Mitigação |
+|---|---|
+| Big-bang / branch eterno | Sprints independentes, cada um termina utilizável; commit por sprint |
+| Regressão silenciosa | 209 testes = especificação; port por domínio ANTES de fechar o sprint |
+| Curva Rust desacelerar | Sprints reestimados (§5); plano B Wails/Go sem mudança de arquitetura |
+| Vídeo no WebView do Linux | POC de codec no S0; preview/exports via ffmpeg (não do WebView) |
+| Dados dos usuários | Schema idêntico + ferramenta de import no S5; A/B até o cutover |
+| Comportamento implícito do Eloquent | Port 1:1 das queries; nada de "melhorar no meio" |
+| Scope creep | Refactor de UI PROIBIDO durante a migração |

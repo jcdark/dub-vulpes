@@ -1,5 +1,12 @@
 # Plano de Migração Full-TS — Electron (main Node/TypeScript) + React SPA
 
+> **[SUPERADO — 31/10/2026]** Decisão do dono: **Electron/Node está fora**
+> ("não quero mais Electron/Node; preciso de uma linguagem desktop"). O alvo
+> passou a ser **Tauri + Rust** — ver `ESTUDO_MIGRACAO_LINGUAGEM.md` (§4 e §5,
+> com plano em sprints). Este documento permanece como referência histórica:
+> o inventário (§2) e as lições de execução/risco continuam válidos para a
+> migração Tauri; as decisões D1/D3/D4 e as fases F0–F6 **não**.
+
 > **Escopo:** plano para eliminar o PHP do pacote desktop, movendo toda a camada
 > Laravel (API, banco, jobs, storage, orquestração de IA) para o **main process
 > do Electron em Node/TypeScript**, com o React atual virando **SPA pura**. Os
