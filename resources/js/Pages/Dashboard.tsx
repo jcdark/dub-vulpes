@@ -63,6 +63,8 @@ interface ModelMemory {
     label: string;
     state: string;
     device: string | null;
+    /** Nome amigável da placa ("NVIDIA GeForce RTX 4060 Ti") — resolvido pelo runner. */
+    device_name: string | null;
     vram_mb: number | null;
     ram_mb: number | null;
     weights_mb: number | null;
@@ -490,11 +492,13 @@ export default function Dashboard({
                                                     <span className="truncate" title={model.label}>{model.label}</span>
                                                 </span>
                                                 <span className="shrink-0 tabular-nums text-gray-500">
-                                                    {model.device && <span className="text-gray-400">{model.device}</span>}
+                                                    {(model.device_name ?? model.device) && (
+                                                        <span className="text-gray-400">{model.device_name ?? model.device}</span>
+                                                    )}
+                                                    {model.weights_mb !== null && <> · {gb(model.weights_mb)}</>}
                                                     {model.vram_mb !== null && (
                                                         <> · {gb(model.vram_mb)} {t('dashboard.hardware.vram')}</>
                                                     )}
-                                                    {model.weights_mb !== null && <> · {gb(model.weights_mb)}</>}
                                                     {model.ram_mb !== null && (
                                                         <> · {gb(model.ram_mb)} {t('dashboard.hardware.ram')}</>
                                                     )}

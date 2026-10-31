@@ -104,7 +104,7 @@ class HardwareStatus
      * - Registry do ai-runner (um processo, vários modelos): estado/device e
      *   o tamanho dos pesos vêm do /models/status do próprio runner.
      *
-     * @return array<int, array{id: string, label: string, state: string, device: ?string, vram_mb: ?int, ram_mb: ?int, weights_mb: ?int}>
+     * @return array<int, array{id: string, label: string, state: string, device: ?string, device_name: ?string, vram_mb: ?int, ram_mb: ?int, weights_mb: ?int}>
      */
     public function models(): array
     {
@@ -122,7 +122,7 @@ class HardwareStatus
      * @param  array<int, array{pid: int, command: string, ram_mb: ?int}>  $processes
      * @param  array<int, int>  $vramByPid  PID → VRAM (MB)
      * @param  array<string, array{status: string, device: ?string, weights_bytes: ?int}>  $registry
-     * @return array<int, array{id: string, label: string, state: string, device: ?string, vram_mb: ?int, ram_mb: ?int, weights_mb: ?int}>
+     * @return array<int, array{id: string, label: string, state: string, device: ?string, device_name: ?string, vram_mb: ?int, ram_mb: ?int, weights_mb: ?int}>
      */
     public static function buildModelRows(array $processes, array $vramByPid, array $registry): array
     {
@@ -148,6 +148,7 @@ class HardwareStatus
                 'label' => self::engineLabel($id),
                 'state' => 'ready',
                 'device' => null,
+                'device_name' => null,
                 'vram_mb' => $vramByPid[$proc['pid']] ?? null,
                 'ram_mb' => $proc['ram_mb'],
                 'weights_mb' => null,
@@ -166,6 +167,7 @@ class HardwareStatus
                     'label' => self::engineLabel($engineId),
                     'state' => (string) $entry['status'],
                     'device' => $entry['device'] ?? null,
+                    'device_name' => $entry['device_name'] ?? null,
                     'vram_mb' => null,
                     'ram_mb' => null,
                     'weights_mb' => isset($entry['weights_bytes']) && is_numeric($entry['weights_bytes'])
@@ -281,7 +283,7 @@ class HardwareStatus
      * Estado por engine do registry do runner ([] = runner fora do ar —
      * nada residindo nele).
      *
-     * @return array<string, array{status: string, device: ?string, weights_bytes: ?int}>
+     * @return array<string, array{status: string, device: ?string, device_name: ?string, weights_bytes: ?int}>
      */
     private function registryEngines(): array
     {
@@ -300,6 +302,7 @@ class HardwareStatus
             $out[(string) $engineId] = [
                 'status' => (string) ($entry['status'] ?? 'idle'),
                 'device' => is_string($entry['device'] ?? null) ? $entry['device'] : null,
+                'device_name' => is_string($entry['device_name'] ?? null) ? $entry['device_name'] : null,
                 'weights_bytes' => isset($entry['weights_bytes']) && is_numeric($entry['weights_bytes'])
                     ? (int) $entry['weights_bytes'] : null,
             ];

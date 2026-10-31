@@ -58,9 +58,14 @@ class HardwareModelsTest extends TestCase
             ],
             vramByPid: [],
             registry: [
-                'chatterbox' => ['status' => 'ready', 'device' => 'cuda:0', 'weights_bytes' => 3_000_000_000],
-                'qwen3' => ['status' => 'loading', 'device' => null, 'weights_bytes' => null],
-                'qwen3_design' => ['status' => 'idle', 'device' => null, 'weights_bytes' => null],
+                'chatterbox' => [
+                    'status' => 'ready',
+                    'device' => 'cuda:0',
+                    'device_name' => 'NVIDIA GeForce RTX 4060 Ti',
+                    'weights_bytes' => 3_000_000_000,
+                ],
+                'qwen3' => ['status' => 'loading', 'device' => null, 'device_name' => null, 'weights_bytes' => null],
+                'qwen3_design' => ['status' => 'idle', 'device' => null, 'device_name' => null, 'weights_bytes' => null],
             ],
         );
 
@@ -68,7 +73,7 @@ class HardwareModelsTest extends TestCase
         $this->assertCount(2, $rows);
         $this->assertSame('chatterbox', $rows[0]['id']);
         $this->assertSame('ready', $rows[0]['state']);
-        $this->assertSame('cuda:0', $rows[0]['device']);
+        $this->assertSame('NVIDIA GeForce RTX 4060 Ti', $rows[0]['device_name']);
         $this->assertSame(2861, $rows[0]['weights_mb']); // 3 GB em MiB
         $this->assertSame('loading', $rows[1]['state']);
         $this->assertNull($rows[1]['weights_mb']);

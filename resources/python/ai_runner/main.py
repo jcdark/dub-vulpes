@@ -272,23 +272,59 @@ LOADERS = {
 
 def _weights_bytes(model):
     """Tamanho aproximado dos pesos do modelo (bytes): soma numel ×
-    element_size dos parâmetros torch. Aceita nn.Module, dict, tuple/list
-    ou qualquer outra coisa — o que não der para medir volta None e o
-    card de hardware omite o número."""
+    element_size de TODOS os nn.Module alcançáveis. O modelo pode vir como
+    nn.Module direto, dict/tuple, ou WRAPPER com módulos em atributos
+    (ChatterboxVC/ChatterboxMultilingualTTS não são nn.Module). O que não
+    der para medir volta None e o card de hardware omite o número."""
     try:
         import torch.nn as nn
 
-        if isinstance(model, nn.Module):
-            return sum(p.numel() * p.element_size() for p in model.parameters())
-        if isinstance(model, dict):
-            parts = [_weights_bytes(v) for v in model.values()]
-        elif isinstance(model, (list, tuple)):
-            parts = [_weights_bytes(v) for v in model]
-        else:
-            return None
-        return None if any(v is None for v in parts) else sum(parts)
+        seen: set = set()
+
+        def measure(obj, depth=0):
+            if isinstance(obj, nn.Module):
+                if id(obj) in seen:  # mesmo módulo em vários atributos
+                    return 0
+                seen.add(id(obj))
+
+                return sum(p.numel() * p.element_size() for p in obj.parameters())
+            if depth >= 6:
+                return None
+            if isinstance(obj, dict):
+                parts = [measure(v, depth + 1) for v in obj.values()]
+            elif isinstance(obj, (list, tuple, set)):
+                parts = [measure(v, depth + 1) for v in obj]
+            elif hasattr(obj, "__dict__"):
+                parts = [measure(v, depth + 1) for v in vars(obj).values()]
+            else:
+                return None
+            known = [v for v in parts if v is not None]
+            # ramo sem nada mensurável = None (não zero)
+            return sum(known) if known else None
+
+        total = measure(model)
+
+        return total or None
     except Exception:  # noqa: BLE001
         return None
+
+
+def _device_name(device: str):
+    """Nome amigável do device ('NVIDIA GeForce RTX 4060 Ti' / 'CPU') —
+    resolvido AQUI porque o índice CUDA do torch NÃO corresponde à ordem do
+    nvidia-smi; o PHP não tem como mapear sozinho."""
+    try:
+        import torch
+
+        if device.startswith("cuda"):
+            idx = int(device.split(":")[1]) if ":" in device else 0
+            return torch.cuda.get_device_name(idx)
+        if device == "cpu":
+            return "CPU"
+    except Exception:  # noqa: BLE001
+        pass
+
+    return None
 
 
 def loader_for(engine: str):
@@ -299,7 +335,7 @@ def loader_for(engine: str):
     def load():
         device = pick_device(engine)
         model = base(device)
-        registry.set_device(engine, device)
+        registry.set_device(engine, device, _device_name(device))
         registry.set_weights_bytes(engine, _weights_bytes(model))
         return model
 

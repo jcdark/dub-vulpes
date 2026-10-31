@@ -20,14 +20,18 @@ class ModelRegistry:
             "error": None,
             "loaded_at": None,
             "device": None,    # cuda:N onde o modelo está residente
+            "device_name": None,  # nome da placa ("NVIDIA GeForce RTX…")
             "weights_bytes": None,  # tamanho dos pesos (o card de hardware exibe)
         })
 
-    def set_device(self, engine: str, device: str) -> None:
+    def set_device(self, engine: str, device: str, name=None) -> None:
         """Registrado pelo loader logo após a carga (device escolhido pela
-        política de GPU) para aparecer em /models/status."""
+        política de GPU) para aparecer em /models/status. `name` = nome
+        amigável da placa, resolvido pelo runner (tem o torch)."""
         with self._lock:
-            self._entry(engine)["device"] = device
+            entry = self._entry(engine)
+            entry["device"] = device
+            entry["device_name"] = name
 
     def set_weights_bytes(self, engine: str, weights_bytes) -> None:
         """Tamanho aproximado dos pesos do modelo carregado (bytes) — medido
@@ -44,6 +48,7 @@ class ModelRegistry:
                     "error": entry["error"],
                     "loaded_at": entry["loaded_at"],
                     "device": entry["device"],
+                    "device_name": entry["device_name"],
                     "weights_bytes": entry["weights_bytes"],
                 }
                 for engine, entry in self._engines.items()
@@ -97,6 +102,7 @@ class ModelRegistry:
                 entry["status"] = "idle"
                 entry["loaded_at"] = None
                 entry["device"] = None
+                entry["device_name"] = None
                 entry["weights_bytes"] = None
 
             return {"status": entry["status"], "roles": sorted(entry["refs"])}
