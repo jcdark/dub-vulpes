@@ -63,9 +63,10 @@ class HardwareModelsTest extends TestCase
                     'device' => 'cuda:0',
                     'device_name' => 'NVIDIA GeForce RTX 4060 Ti',
                     'weights_bytes' => 3_000_000_000,
+                    'vram_bytes' => 1_200_000_000,
                 ],
-                'qwen3' => ['status' => 'loading', 'device' => null, 'device_name' => null, 'weights_bytes' => null],
-                'qwen3_design' => ['status' => 'idle', 'device' => null, 'device_name' => null, 'weights_bytes' => null],
+                'qwen3' => ['status' => 'loading', 'device' => null, 'device_name' => null, 'weights_bytes' => null, 'vram_bytes' => null],
+                'qwen3_design' => ['status' => 'idle', 'device' => null, 'device_name' => null, 'weights_bytes' => null, 'vram_bytes' => null],
             ],
         );
 
@@ -74,7 +75,8 @@ class HardwareModelsTest extends TestCase
         $this->assertSame('chatterbox', $rows[0]['id']);
         $this->assertSame('ready', $rows[0]['state']);
         $this->assertSame('NVIDIA GeForce RTX 4060 Ti', $rows[0]['device_name']);
-        $this->assertSame(2861, $rows[0]['weights_mb']); // 3 GB em MiB
+        $this->assertSame(1144, $rows[0]['vram_mb']); // VRAM real medida no load
+        $this->assertSame(2861, $rows[0]['weights_mb']); // peso teórico fica como fallback
         $this->assertSame('loading', $rows[1]['state']);
         $this->assertNull($rows[1]['weights_mb']);
     }

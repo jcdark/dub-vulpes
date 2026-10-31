@@ -495,9 +495,9 @@ export default function Dashboard({
                                                     {(model.device_name ?? model.device) && (
                                                         <span className="text-gray-400">{model.device_name ?? model.device}</span>
                                                     )}
-                                                    {model.weights_mb !== null && <> · {gb(model.weights_mb)}</>}
-                                                    {model.vram_mb !== null && (
-                                                        <> · {gb(model.vram_mb)} {t('dashboard.hardware.vram')}</>
+                                                    {/* VRAM real (medida no load); sem medição, o peso teórico */}
+                                                    {(model.vram_mb !== null || model.weights_mb !== null) && (
+                                                        <> · {gb(model.vram_mb ?? model.weights_mb)} {t('dashboard.hardware.vram')}</>
                                                     )}
                                                     {model.ram_mb !== null && (
                                                         <> · {gb(model.ram_mb)} {t('dashboard.hardware.ram')}</>

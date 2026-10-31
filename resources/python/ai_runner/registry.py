@@ -22,6 +22,7 @@ class ModelRegistry:
             "device": None,    # cuda:N onde o modelo está residente
             "device_name": None,  # nome da placa ("NVIDIA GeForce RTX…")
             "weights_bytes": None,  # tamanho dos pesos (o card de hardware exibe)
+            "vram_bytes": None,  # VRAM alocada de fato (delta medido no load)
         })
 
     def set_device(self, engine: str, device: str, name=None) -> None:
@@ -39,6 +40,13 @@ class ModelRegistry:
         with self._lock:
             self._entry(engine)["weights_bytes"] = weights_bytes
 
+    def set_vram_bytes(self, engine: str, vram_bytes) -> None:
+        """VRAM alocada DE FATO pelo modelo (delta de torch.cuda
+        .memory_allocated no load) — é o número que a GPU acusa; None em
+        carga CPU ou quando não dá para medir."""
+        with self._lock:
+            self._entry(engine)["vram_bytes"] = vram_bytes
+
     def status(self) -> dict:
         with self._lock:
             return {
@@ -50,6 +58,7 @@ class ModelRegistry:
                     "device": entry["device"],
                     "device_name": entry["device_name"],
                     "weights_bytes": entry["weights_bytes"],
+                    "vram_bytes": entry["vram_bytes"],
                 }
                 for engine, entry in self._engines.items()
             }
@@ -104,6 +113,7 @@ class ModelRegistry:
                 entry["device"] = None
                 entry["device_name"] = None
                 entry["weights_bytes"] = None
+                entry["vram_bytes"] = None
 
             return {"status": entry["status"], "roles": sorted(entry["refs"])}
 

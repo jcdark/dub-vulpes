@@ -334,9 +334,22 @@ def loader_for(engine: str):
 
     def load():
         device = pick_device(engine)
+        before = None
+        if device.startswith("cuda"):
+            import torch
+
+            idx = int(device.split(":")[1]) if ":" in device else 0
+            before = torch.cuda.memory_allocated(idx)
+
         model = base(device)
         registry.set_device(engine, device, _device_name(device))
         registry.set_weights_bytes(engine, _weights_bytes(model))
+        if before is not None:
+            import torch
+
+            idx = int(device.split(":")[1]) if ":" in device else 0
+            registry.set_vram_bytes(engine, torch.cuda.memory_allocated(idx) - before)
+
         return model
 
     return load

@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Services\LocalModelManager;
 use App\Services\Tts\Drama3Provider;
 use App\Support\EnginePaths;
+use App\Support\GpuPolicy;
 use Illuminate\Console\Command;
 use Symfony\Component\Process\Process;
 
@@ -18,7 +20,8 @@ use Symfony\Component\Process\Process;
 class FishDrama3Command extends Command
 {
     protected $signature = 'fish:drama3
-        {--port= : porta do servidor (padrão: config fishdub.drama3.url)}';
+        {--port= : porta do servidor (padrão: config fishdub.drama3.url)}
+        {--device= : índice CUDA do ggml (ordem nvidia-smi); padrão: GPU prioritária da policy}';
 
     protected $description = 'Sobe o servidor Fish Drama-3 local (audio.cpp, TTS expressivo)';
 
@@ -38,12 +41,16 @@ class FishDrama3Command extends Command
             ?: parse_url((string) config('fishdub.drama3.url'), PHP_URL_PORT)
             ?: 8768);
 
-        // Porta pode ter mudado na config desde a instalação — o server.json
-        // é reescrito a cada boot com a config corrente (backend/device
-        // permanecem os escolhidos na instalação)
-        self::writeServerConfig($port);
+        $device = $this->option('device') !== null
+            ? (int) $this->option('device')
+            : $this->resolveDeviceIndex();
 
-        $this->info('Fish Drama-3 ('.Drama3Provider::MODEL_ID.") em 127.0.0.1:{$port} — Ctrl+C para encerrar");
+        // Porta e device acompanham a config corrente a cada boot (backend
+        // permanece o escolhido na instalação)
+        self::writeServerConfig($port, null, $device);
+
+        $this->info('Fish Drama-3 ('.Drama3Provider::MODEL_ID.") em 127.0.0.1:{$port}"
+            .($device !== null ? ' [cuda:'.$device.']' : ' [cpu]').' — Ctrl+C para encerrar');
 
         $process = new Process([$exe, '--config', 'drama3-server.json'], $home, null, null, null);
 
@@ -54,6 +61,106 @@ class FishDrama3Command extends Command
         $process->run(fn (string $type, string $buffer) => $this->output->write($buffer));
 
         return $process->isSuccessful() ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * Device ggml (ordem CUDA) da GPU prioritária: casar o NOME da policy —
+     * índice de ferramenta diverge (nvidia-smi ≠ torch/ggml, e a ordem do
+     * próprio nvidia-smi muda entre boots). Fonte da ordem CUDA = /healthz
+     * do runner (torch); sem runner, nvidia-smi (melhor esforço). Sem escolha
+     * explícita, a de MAIOR VRAM — o GGUF drama3-small (~10,5 GB) não cabe
+     * em placas de 8 GB. null = sem NVIDIA (o backend cpu da instalação).
+     */
+    protected function resolveDeviceIndex(): ?int
+    {
+        $gpus = $this->runnerGpus();
+        if ($gpus === []) {
+            $gpus = $this->nvidiaGpus();
+        }
+
+        if ($gpus === []) {
+            return null;
+        }
+
+        $policy = json_decode((string) @file_get_contents(GpuPolicy::path()), true) ?? [];
+        $name = $policy['primary_gpu_name'] ?? null;
+        if (is_string($name) && $name !== '') {
+            foreach ($gpus as $index => $gpu) {
+                if (strcasecmp($gpu['name'], $name) === 0) {
+                    return $index;
+                }
+            }
+        }
+
+        $explicit = GpuPolicy::primaryIndex();
+        if ($explicit !== null && isset($gpus[$explicit])) {
+            return $explicit;
+        }
+
+        $best = array_keys($gpus)[0];
+        foreach ($gpus as $index => $gpu) {
+            if ($gpu['vram_total_mb'] > $gpus[$best]['vram_total_mb']) {
+                $best = $index;
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * GPUs na ordem CUDA (a do ggml/torch) — /healthz do runner.
+     *
+     * @return array<int, array{name: string, vram_total_mb: int}>
+     */
+    protected function runnerGpus(): array
+    {
+        try {
+            $health = app(LocalModelManager::class)->health();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($health['gpus'] ?? [] as $gpu) {
+            if (is_array($gpu) && isset($gpu['index'], $gpu['name'])) {
+                $out[(int) $gpu['index']] = [
+                    'name' => (string) $gpu['name'],
+                    'vram_total_mb' => (int) ($gpu['total_mb'] ?? 0),
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * GPUs na ordem do nvidia-smi CLI — fallback quando o runner está fora
+     * do ar (essa ordem pode divergir da CUDA).
+     *
+     * @return array<int, array{name: string, vram_total_mb: int}> índice = ordem nvidia-smi
+     */
+    protected function nvidiaGpus(): array
+    {
+        // Via cmd (shell_exec): sob o Apache-as-service o nvml falha quando
+        // o binário roda direto — via cmd funciona sempre (padrão do
+        // HardwareStatus)
+        $output = shell_exec(
+            'nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>&1',
+        );
+
+        if (! is_string($output) || trim($output) === '' || str_contains($output, 'NVML')) {
+            return [];
+        }
+
+        $gpus = [];
+        foreach (preg_split('/\r?\n/', trim($output)) ?: [] as $line) {
+            $parts = array_map('trim', explode(',', $line));
+            if (count($parts) === 2 && is_numeric($parts[1])) {
+                $gpus[count($gpus)] = ['name' => $parts[0], 'vram_total_mb' => (int) $parts[1]];
+            }
+        }
+
+        return $gpus;
     }
 
     /**

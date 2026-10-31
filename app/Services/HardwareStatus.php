@@ -168,7 +168,9 @@ class HardwareStatus
                     'state' => (string) $entry['status'],
                     'device' => $entry['device'] ?? null,
                     'device_name' => $entry['device_name'] ?? null,
-                    'vram_mb' => null,
+                    'vram_mb' => isset($entry['vram_bytes']) && is_numeric($entry['vram_bytes'])
+                        ? (int) round(((int) $entry['vram_bytes']) / 1048576)
+                        : null,
                     'ram_mb' => null,
                     'weights_mb' => isset($entry['weights_bytes']) && is_numeric($entry['weights_bytes'])
                         ? (int) round(((int) $entry['weights_bytes']) / 1048576)
@@ -305,6 +307,8 @@ class HardwareStatus
                 'device_name' => is_string($entry['device_name'] ?? null) ? $entry['device_name'] : null,
                 'weights_bytes' => isset($entry['weights_bytes']) && is_numeric($entry['weights_bytes'])
                     ? (int) $entry['weights_bytes'] : null,
+                'vram_bytes' => isset($entry['vram_bytes']) && is_numeric($entry['vram_bytes'])
+                    ? (int) $entry['vram_bytes'] : null,
             ];
         }
 

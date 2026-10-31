@@ -8,6 +8,7 @@ use App\Models\Voice;
 use App\Services\Tts\Drama3Provider;
 use App\Services\Tts\Exceptions\VoiceNotBoundException;
 use App\Support\EnginesInstallStatus;
+use App\Support\GpuPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -311,6 +312,64 @@ class Drama3EngineTest extends TestCase
 
         $this->assertSame('cpu', $config['backend']);
         $this->assertSame(9999, $config['port']);
+    }
+
+    public function test_resolve_device_escolhe_a_gpu_prioritaria_da_policy(): void
+    {
+        // Policy casa pelo NOME na ordem CUDA (a do runner/ggml) — o índice
+        // do nvidia-smi CLI pode divergir (e a ordem dele muda entre boots);
+        // sem runner, cai no nvidia-smi; sem NVIDIA, null (backend cpu)
+        $policyPath = GpuPolicy::path();
+        $backup = (string) @file_get_contents($policyPath);
+
+        try {
+            GpuPolicy::write(0, 'NVIDIA GeForce RTX 5060 Ti');
+
+            $cmd = Mockery::mock(FishDrama3Command::class)
+                ->makePartial()
+                ->shouldAllowMockingProtectedMethods();
+
+            // Ordem CUDA correta (runner) — 5060 Ti = 1; nvidia-smi divergente
+            $cmd->shouldReceive('runnerGpus')->andReturn([
+                0 => ['name' => 'NVIDIA GeForce RTX 4060 Ti', 'vram_total_mb' => 8187],
+                1 => ['name' => 'NVIDIA GeForce RTX 5060 Ti', 'vram_total_mb' => 16283],
+            ]);
+            $cmd->shouldReceive('nvidiaGpus')->andReturn([
+                0 => ['name' => 'NVIDIA GeForce RTX 5060 Ti', 'vram_total_mb' => 16283],
+                1 => ['name' => 'NVIDIA GeForce RTX 4060 Ti', 'vram_total_mb' => 8187],
+            ]);
+            // O NOME manda: 1 na ordem CUDA, mesmo com o índice divergente
+            $this->assertSame(1, $cmd->resolveDeviceIndex());
+
+            // Runner fora do ar → usa a ordem do nvidia-smi (5060 Ti = 0)
+            $cmd2 = Mockery::mock(FishDrama3Command::class)
+                ->makePartial()
+                ->shouldAllowMockingProtectedMethods();
+            $cmd2->shouldReceive('runnerGpus')->andReturn([]);
+            $cmd2->shouldReceive('nvidiaGpus')->andReturn([
+                0 => ['name' => 'NVIDIA GeForce RTX 5060 Ti', 'vram_total_mb' => 16283],
+                1 => ['name' => 'NVIDIA GeForce RTX 4060 Ti', 'vram_total_mb' => 8187],
+            ]);
+            $this->assertSame(0, $cmd2->resolveDeviceIndex());
+
+            // Sem nome e sem índice válido na policy: a de MAIOR VRAM
+            GpuPolicy::write(null, null);
+            $this->assertSame(1, $cmd->resolveDeviceIndex());
+
+            // Sem NVIDIA: null
+            $semGpu = Mockery::mock(FishDrama3Command::class)
+                ->makePartial()
+                ->shouldAllowMockingProtectedMethods();
+            $semGpu->shouldReceive('runnerGpus')->andReturn([]);
+            $semGpu->shouldReceive('nvidiaGpus')->andReturn([]);
+            $this->assertNull($semGpu->resolveDeviceIndex());
+        } finally {
+            if ($backup !== '') {
+                file_put_contents($policyPath, $backup);
+            } else {
+                @unlink($policyPath);
+            }
+        }
     }
 
     public function test_install_command_rejeita_backend_invalido(): void
