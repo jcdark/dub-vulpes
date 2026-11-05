@@ -6,6 +6,7 @@ use App\Jobs\TranscribeVoiceReference;
 use App\Models\Voice;
 use App\Services\AudioProbe;
 use App\Services\ElevenLabs\ElevenLabsClient;
+use App\Services\EngineResidency;
 use App\Services\Engines\EngineCredentials;
 use App\Services\FishAudioApi;
 use App\Services\LocalModelManager;
