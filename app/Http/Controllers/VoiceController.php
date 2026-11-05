@@ -256,6 +256,17 @@ class VoiceController extends Controller
             $error = $e->getMessage();
         }
 
+        // O seletor "Escolher Locutor" carrega o catálogo self por scroll
+        // infinito (fetch JSON página a página)
+        if ($request->wantsJson()) {
+            return response()->json([
+                'items' => $result['items'] ?? [],
+                'total' => $result['total'] ?? 0,
+                'has_more' => $result['has_more'] ?? false,
+                'error' => $error,
+            ]);
+        }
+
         return Inertia::render('Voices/Index', [
             'result' => $result,
             'filters' => $request->only(['search', 'page_number']),

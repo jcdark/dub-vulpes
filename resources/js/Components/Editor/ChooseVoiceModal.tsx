@@ -79,6 +79,9 @@ export default function ChooseVoiceModal({
             setChosenLocalId(null);
             setLocalQuery('');
             setTab('catalog');
+            setMineItems([]);
+            setMineTotal(0);
+            setMineHasMore(false);
             audioRef.current?.pause();
             setPlayingId(null);
         }
@@ -304,6 +307,68 @@ export default function ChooseVoiceModal({
             });
     }, [localVoices, localQuery]);
 
+    // ---- "Minhas vozes" completa (regra do dono, 05/11/2026): canônicas
+    // SEM binding Fish (as que não existem no catálogo do Fish Audio) no
+    // topo + o catálogo self do usuário com SCROLL INFINITO — a API do
+    // Fish pagina de 50 em 50, então carregamos ao rolar
+    const localWithoutFish = useMemo(
+        () => localCardData.filter(({entry}) => !entry.fish_audio_voice_id),
+        [localCardData],
+    );
+    const [mineItems, setMineItems] = useState<FishVoice[]>([]);
+    const [mineTotal, setMineTotal] = useState(0);
+    const [mineHasMore, setMineHasMore] = useState(false);
+    const [minePage, setMinePage] = useState(1);
+    const [mineLoading, setMineLoading] = useState(false);
+    const mineSentinelRef = useRef<HTMLDivElement | null>(null);
+
+    const loadMine = useCallback(async (page: number, append: boolean) => {
+        setMineLoading(true);
+        try {
+            const params = new URLSearchParams();
+            if (localQuery.trim()) params.set('search', localQuery.trim());
+            params.set('page_number', String(page));
+
+            const response = await fetch(`${route('voices.mine')}?${params}`, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const json = await response.json();
+            setMineItems((current) => (append ? [...current, ...(json.items ?? [])] : json.items ?? []));
+            setMineTotal(json.total ?? 0);
+            setMineHasMore(json.has_more ?? false);
+            setMinePage(page);
+        } catch {
+            if (!append) {
+                setMineItems([]);
+                setMineTotal(0);
+                setMineHasMore(false);
+            }
+        } finally {
+            setMineLoading(false);
+        }
+    }, [localQuery]);
+
+    // Busca com debounce: página 1 sempre recarrega
+    useEffect(() => {
+        if (!show || tab !== 'local') return;
+        const timeout = setTimeout(() => void loadMine(1, false), 400);
+        return () => clearTimeout(timeout);
+    }, [show, tab, localQuery, loadMine]);
+
+    // Scroll infinito: sentinel visível + tem mais → próxima página
+    useEffect(() => {
+        if (tab !== 'local' || !mineHasMore || mineLoading) return;
+        const sentinel = mineSentinelRef.current;
+        if (!sentinel) return;
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                void loadMine(minePage + 1, true);
+            }
+        }, { rootMargin: '240px' });
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [tab, mineHasMore, mineLoading, minePage, loadMine]);
+
     const years = availableYears(result.items);
 
     const chosenVoice = result.items.find((v) => v._id === chosenId) ?? null;
@@ -327,7 +392,11 @@ export default function ChooseVoiceModal({
                         {onConfirmLocal && (
                             <button
                                 type="button"
-                                onClick={() => setTab(tab === 'local' ? 'catalog' : 'local')}
+                                onClick={() => {
+                                    setTab(tab === 'local' ? 'catalog' : 'local');
+                                    setChosenLocalId(null);
+                                    setChosenId(null);
+                                }}
                                 className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                                     tab === 'local'
                                         ? 'bg-emerald-500 text-gray-950'
@@ -339,7 +408,7 @@ export default function ChooseVoiceModal({
                         )}
                         <span className="text-xs text-gray-500">
                             {tab === 'local'
-                                ? t('local_voices_count', { count: localVoices.length })
+                                ? t('local_voices_count', { count: localWithoutFish.length + mineTotal })
                                 : loading
                                     ? t('loading')
                                     : t('voices_count', { count: result.total })}
@@ -363,21 +432,22 @@ export default function ChooseVoiceModal({
                             />
                         </div>
                         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-                        {localVoices.length === 0 ? (
+                        {localWithoutFish.length === 0 && mineItems.length === 0 ? (
                             <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-gray-500">
                                 <Mic size={32} className="text-gray-700" />
-                                {t('no_local_voices')}
-                                <span className="text-xs">
-                                    {t('no_local_voices_hint')}
-                                </span>
+                                {mineLoading ? t('loading') : t('no_local_voices')}
+                                {!mineLoading && (
+                                    <span className="text-xs">
+                                        {t('no_local_voices_hint')}
+                                    </span>
+                                )}
                             </div>
-                        ) : localCardData.length === 0 ? (
-                            <p className="py-10 text-center text-sm text-gray-500">
-                                {t('local_search_no_results')}
-                            </p>
                         ) : (
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                                {localCardData.map(({ card, entry }) => {
+                                {/* Vozes canônicas sem binding Fish: locais puras e
+                                    importadas do ElevenLabs — não existem no catálogo
+                                    self do Fish Audio */}
+                                {localWithoutFish.map(({ card, entry }) => {
                                     // Usável = a voz gera em ALGUMA engine (fish,
                                     // elevenlabs, chatterbox, qwen3...). O critério
                                     // antigo (capabilities fish/local) apagava as
@@ -428,6 +498,30 @@ export default function ChooseVoiceModal({
                                         </div>
                                     );
                                 })}
+
+                                {/* Catálogo self do usuário (Fish Audio): scroll
+                                    infinito — escolher aqui adota a voz e cria o
+                                    registro canônico no confirm */}
+                                {mineItems.map((voice) => (
+                                    <VoiceCard
+                                        key={voice._id}
+                                        voice={voice}
+                                        isPlaying={playingId === voice._id}
+                                        onTogglePlay={() => togglePlay(voice)}
+                                        selected={chosenId === voice._id}
+                                        onSelect={() => setChosenId(voice._id)}
+                                        mine
+                                        engines={['fish']}
+                                    />
+                                ))}
+
+                                {mineLoading && (
+                                    <p className="col-span-full py-4 text-center text-sm text-gray-500">
+                                        {t('loading')}
+                                    </p>
+                                )}
+                                {/* Sentinel do scroll infinito */}
+                                <div ref={mineSentinelRef} className="col-span-full h-1" />
                             </div>
                         )}
                         </div>
@@ -659,7 +753,14 @@ export default function ChooseVoiceModal({
                                 ? t('selected_speaker', {
                                       name: localVoices.find((v) => v.id === chosenLocalId)?.name ?? '',
                                   })
-                                : t('select_local_voice')}
+                                : chosenId !== null
+                                    ? (<>
+                                        {t('selected_speaker_label')}{' '}
+                                        <span className="text-gray-300">
+                                            {mineItems.find((v) => v._id === chosenId)?.name}
+                                        </span>
+                                    </>)
+                                    : t('select_local_voice')}
                         </span>
                     ) : chosenVoice || chosenUsedVoice ? (
                         <span className="text-xs text-gray-500">
@@ -685,12 +786,15 @@ export default function ChooseVoiceModal({
                             disabled={
                                 processing
                                 || (tab === 'local'
-                                    ? chosenLocalId === null
+                                    ? chosenLocalId === null && chosenId === null
                                     : chosenId === null)
                             }
                             onClick={() => {
                                 if (tab === 'local') {
+                                    // Voz canônica (sem Fish) direto; voz do catálogo
+                                    // self passa pelo onConfirm, que adota/cria
                                     if (chosenLocalId !== null && onConfirmLocal) onConfirmLocal(chosenLocalId);
+                                    else if (chosenId !== null) onConfirm(chosenId);
                                 } else if (chosenId !== null) {
                                     onConfirm(chosenId);
                                 }
