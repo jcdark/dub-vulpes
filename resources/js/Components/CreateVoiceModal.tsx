@@ -25,9 +25,10 @@ export default function CreateVoiceModal({ open, onClose }: Props) {
     if (!open) return null;
 
     return (
+        // Fechamento só pelos botões (X/Fechar): o clique fora não fecha
+        // mais — evita perder o preenchimento com um clique acidental
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-            onClick={onClose}
         >
             <div
                 className="flex h-[75vh] w-[75vw] flex-col overflow-hidden rounded-xl border border-white/10 bg-gray-900"

@@ -130,7 +130,9 @@ export default function CloneVoiceModal({ open, onClose }: Props) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+        // Fechamento só pelos botões (X/Cancelar): o clique fora não fecha
+        // mais — evita perder o preenchimento com um clique acidental
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <div
                 className="max-h-[90vh] w-[60%] min-w-[340px] overflow-y-auto rounded-xl border border-white/10 bg-gray-900 p-6 pb-8"
                 onClick={(e) => e.stopPropagation()}
