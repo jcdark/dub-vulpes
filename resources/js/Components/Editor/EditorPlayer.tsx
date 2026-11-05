@@ -63,27 +63,35 @@ export default function EditorPlayer({
         });
     };
 
+    // Aspect ratio real do vídeo (lido do arquivo): dimensiona a caixa do
+    // player. Limites percentuais de max-height/max-width num wrapper de
+    // altura auto não resolvem (percentual cíclico) — o vídeo ficava na
+    // largura intrínseca e o container cortava. Com aspect-ratio explícito
+    // a caixa acompanha o vídeo e o object-contain garante imagem inteira.
+    const [aspect, setAspect] = useState<number | null>(null);
+
     return (
         <div id="player-section" className={`flex shrink-0 flex-col ${compact ? 'h-[28vh]' : 'h-[45vh]'}`}>
             {children}
             <div id="player-container" className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black p-4">
                 {hasVideo ? (
-                    // Grid stack: vídeo e overlay na mesma célula — a célula
-                    // tem o tamanho do vídeo renderizado (sempre contido,
-                    // sem cortar nem estourar) e a legenda fica exatamente
-                    // sobre ele, não sobre as barras pretas.
-                    // place-content-center (não place-items): impede o stretch
-                    // dos tracks auto, que os deixaria do tamanho do container
-                    <div id="player-video-wrapper" className="relative grid h-full w-full place-content-center">
+                    <div
+                        id="player-video-wrapper"
+                        className="relative flex items-center justify-center"
+                        style={{height: '100%', ...(aspect ? {aspectRatio: String(aspect), maxWidth: '100%'} : {})}}
+                    >
                         <video
                             ref={videoRef}
                             key={chapter.video_url ?? undefined}
                             src={chapter.video_url ?? undefined}
                             controls={false}
                             muted
-                            style={{gridArea: '1 / 1'}}
-                            className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
-                            onLoadedMetadata={() => {
+                            className="h-full max-h-full w-full rounded-lg object-contain shadow-2xl"
+                            onLoadedMetadata={(e) => {
+                                const {videoWidth, videoHeight} = e.currentTarget;
+                                if (videoWidth > 0 && videoHeight > 0) {
+                                    setAspect(videoWidth / videoHeight);
+                                }
                                 // duração oficial vem de chapter.duration_seconds (salvo no upload)
                             }}
                             onPlay={onPlay}
@@ -94,9 +102,8 @@ export default function EditorPlayer({
                             <div
                                 id="player-subtitle-overlay"
                                 style={{
-                                    gridArea: '1 / 1',
-                                    width: '100%',
-                                    height: '100%',
+                                    position: 'absolute',
+                                    inset: 0,
                                     padding: 20,
                                     backgroundColor: 'transparent',
                                     pointerEvents: 'none',
