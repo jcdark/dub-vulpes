@@ -15,6 +15,7 @@ class ClipGeneration extends Model
         'engine',
         'voice_id',
         'style',
+        'model',
         'strategy',
         'text',
         'target_track_id',

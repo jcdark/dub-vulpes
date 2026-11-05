@@ -718,6 +718,9 @@ class TrackController extends Controller
                 Rule::exists('tracks', 'id')->where('chapter_id', $chapter->id)->where('type', 'audio'),
             ],
             'engine' => ['nullable', 'string'],
+            // Modelo de geração Fish Audio (radios do modal); outras engines
+            // não enviam — null = usa o modelo das configurações
+            'model' => ['nullable', 'string', Rule::in(array_keys((array) config('fish.models')))],
         ]);
 
         $targetTrack = Track::findOrFail($validated['target_track_id']);
@@ -748,6 +751,7 @@ class TrackController extends Controller
             'style' => $style ?? 'normal',
             'strategy' => app(SettingsRepository::class)->get($request->user(), SettingKeys::GENERATION_STRATEGY) ?? 'tts',
             'text' => $validated['text'],
+            'model' => $validated['model'] ?? null,
             'target_track_id' => $validated['target_track_id'],
         ]);
         GenerateClipAudio::dispatch($generation);
@@ -779,6 +783,7 @@ class TrackController extends Controller
                 Rule::exists('voices', 'id')->where('user_id', auth()->id()),
             ],
             'engine' => ['nullable', 'string'],
+            'model' => ['nullable', 'string', Rule::in(array_keys((array) config('fish.models')))],
         ]);
 
         $voice = Voice::findOrFail($validated['voice_id']);
@@ -805,6 +810,7 @@ class TrackController extends Controller
             'style' => $style ?? 'normal',
             'strategy' => app(SettingsRepository::class)->get($request->user(), SettingKeys::GENERATION_STRATEGY) ?? 'tts',
             'text' => $validated['text'],
+            'model' => $validated['model'] ?? null,
         ]);
         GenerateClipAudio::dispatch($generation);
 

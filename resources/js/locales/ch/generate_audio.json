@@ -13,6 +13,7 @@
     "invalid_key": "密钥无效。",
     "key_validation_failed": "密钥验证失败。",
     "style_label": "说话风格",
+    "generation_model_label": "生成模型",
     "style_normal": "正常",
     "style_calm": "平静",
     "style_happy": "开心",

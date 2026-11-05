@@ -13,6 +13,7 @@
     "invalid_key": "Chave inválida.",
     "key_validation_failed": "Falha ao validar a chave.",
     "style_label": "Estilo de fala",
+    "generation_model_label": "Modelo de geração",
     "style_normal": "Normal",
     "style_calm": "Calmo",
     "style_happy": "Feliz",

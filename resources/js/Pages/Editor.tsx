@@ -58,6 +58,9 @@ interface Props {
     emotions: EmotionData[];
     engines: EngineData[];
     engineDefault: string;
+    /** Modelos de geração Fish Audio (radios do modal Gerar Áudio). */
+    fishModels: { id: string; label: string }[];
+    fishModel: string;
     /** Engines STS + default (modal de passos TTS→STS). */
     stsEngines?: { id: string; label: string; kind: string; configured: boolean }[];
     stsDefault?: string;
@@ -80,6 +83,8 @@ export default function Editor({
     emotions,
     engines,
     engineDefault,
+    fishModels,
+    fishModel,
     stsEngines = [],
     stsDefault = '',
     downloadedWhisperModels = [],
@@ -440,6 +445,7 @@ export default function Editor({
         targetTrackId: number,
         style: string = 'normal',
         engine?: string,
+        model?: string | null,
     ) => {
         if (!generateAudioClip) return;
         setGeneratingAudio(true);
@@ -457,8 +463,8 @@ export default function Editor({
         const routeName = isRegeneration ? 'clips.regenerateAudio' : 'clips.generateAudio';
         const params = [project.id, chapter.id, generateAudioClip.trackId, generateAudioClip.clipId];
         const payload = isRegeneration
-            ? {text, voice_id: voiceId, style, engine}
-            : {text, voice_id: voiceId, target_track_id: targetTrackId, style, engine};
+            ? {text, voice_id: voiceId, style, engine, model}
+            : {text, voice_id: voiceId, target_track_id: targetTrackId, style, engine, model};
 
         // Polling do job assíncrono (engines cloud e locais, UX única).
         // Tolerante a falhas transitórias: só desiste após 3 erros seguidos
@@ -1645,6 +1651,27 @@ export default function Editor({
                 generationStrategy={generationStrategy}
                 voices={voices}
                 fallbackTrackId={fallbackTrackId}
+                fishModels={fishModels}
+                fishModel={fishModel}
+                // Locutor já marcado (regra do dono): edição de áudio → a
+                // faixa/voz do clip; criação → o modal casa a faixa de áudio
+                // alvo (fallbackTrackId) ou a primeira disponível
+                initialSpeakerTrackId={
+                    (() => {
+                        const target = generateAudioClip;
+                        if (!target) return null;
+                        const track = localTracks.find((t) => t.id === target.trackId);
+                        return track?.type === 'audio' ? target.trackId : null;
+                    })()
+                }
+                initialSpeakerVoiceId={
+                    (() => {
+                        const target = generateAudioClip;
+                        if (!target) return null;
+                        const track = localTracks.find((t) => t.id === target.trackId);
+                        return track?.clips.find((c) => c.id === target.clipId)?.voice_id ?? null;
+                    })()
+                }
                 onClose={() => setGenerateAudioClip(null)}
                 onGenerate={confirmGenerateAudio}
                 processing={generatingAudio}

@@ -108,6 +108,55 @@ class GenerateClipAudioTest extends TestCase
         $this->assertNotSame('projects/1/old.mp3', $audioClip->media_path);
     }
 
+    public function test_model_da_geracao_e_persistido_no_clip_generation(): void
+    {
+        // Regra do dono (05/11/2026): modelo de geração Fish Audio escolhido
+        // nos radios do modal — s2-pro / s2.1-pro / s2.1-pro-free / drama-3
+        [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
+        $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-1']);
+
+        $response = $this->actingAs($user)->postJson(
+            route('clips.generateAudio', [$project, $chapter, $subtitleTrack, $clip]),
+            ['text' => 'Olá', 'voice_id' => $voice->id, 'target_track_id' => $audioTrack->id, 'engine' => 'fish', 'model' => 'drama-3'],
+        )->assertOk();
+
+        $this->assertSame('drama-3', ClipGeneration::find($response->json('generation'))->model);
+    }
+
+    public function test_model_invalido_e_rejeitado(): void
+    {
+        [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
+        $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-1']);
+
+        $this->actingAs($user)->postJson(
+            route('clips.generateAudio', [$project, $chapter, $subtitleTrack, $clip]),
+            ['text' => 'Olá', 'voice_id' => $voice->id, 'target_track_id' => $audioTrack->id, 'model' => 'nao-existe'],
+        )->assertStatus(422);
+
+        $this->assertSame(0, $this->fake->calls);
+    }
+
+    public function test_model_do_regenerate_e_persistido(): void
+    {
+        [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
+        $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-1']);
+
+        $audioClip = $audioTrack->clips()->create([
+            'start_time' => 1.0,
+            'end_time' => 2.0,
+            'content' => 'antigo',
+            'media_path' => 'projects/1/old.mp3',
+            'is_generated' => true,
+        ]);
+
+        $response = $this->actingAs($user)->postJson(
+            route('clips.regenerateAudio', [$project, $chapter, $audioTrack, $audioClip]),
+            ['text' => 'novo texto', 'voice_id' => $voice->id, 'engine' => 'fish', 'model' => 's2-pro'],
+        )->assertOk();
+
+        $this->assertSame('s2-pro', ClipGeneration::find($response->json('generation'))->model);
+    }
+
     public function test_provider_failure_marks_generation_failed_with_message(): void
     {
         [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();

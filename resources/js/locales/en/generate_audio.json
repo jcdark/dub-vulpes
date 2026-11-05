@@ -13,6 +13,7 @@
     "invalid_key": "Invalid key.",
     "key_validation_failed": "Failed to validate the key.",
     "style_label": "Speech style",
+    "generation_model_label": "Generation model",
     "style_normal": "Normal",
     "style_calm": "Calm",
     "style_happy": "Happy",

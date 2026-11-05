@@ -48,8 +48,17 @@ interface GenerateAudioModalProps {
      * motor (o áudio precisa de uma faixa para aterrissar).
      */
     fallbackTrackId?: number | null;
+    /** Modelos de geração Fish Audio (radios) e o modelo corrente do usuário. */
+    fishModels?: {id: string; label: string}[];
+    fishModel?: string;
+    /**
+     * Locutor já marcado na abertura (regra do dono): edição de áudio → a
+     * faixa/voz do próprio clip; criação → a voz da faixa de áudio alvo.
+     */
+    initialSpeakerTrackId?: number | null;
+    initialSpeakerVoiceId?: number | null;
     onClose: () => void;
-    onGenerate: (text: string, voiceId: number, targetTrackId: number, style: string, engine: string) => void;
+    onGenerate: (text: string, voiceId: number, targetTrackId: number, style: string, engine: string, model?: string | null) => void;
     processing: boolean;
 }
 
@@ -78,6 +87,10 @@ export default function GenerateAudioModal({
                                                generationStrategy = 'tts',
                                                voices = [],
                                                fallbackTrackId = null,
+                                               fishModels = [],
+                                               fishModel = 's2.1-pro',
+                                               initialSpeakerTrackId = null,
+                                               initialSpeakerVoiceId = null,
                                                onClose,
                                                onGenerate,
                                                processing,
@@ -88,6 +101,9 @@ export default function GenerateAudioModal({
     const [selectedOtherVoiceId, setSelectedOtherVoiceId] = useState<number | null>(null);
     const [voiceQuery, setVoiceQuery] = useState('');
     const [style, setStyle] = useState('normal');
+    // Modelo de geração Fish Audio (radios da row do estilo); outras
+    // engines não enviam — null = modelo das configurações do usuário
+    const [model, setModel] = useState<string | null>(fishModel);
     const [engineId, setEngineId] = useState<string>('');
     const [configuredEngines, setConfiguredEngines] = useState<Record<string, boolean>>({});
     const [apiKey, setApiKey] = useState('');
@@ -109,12 +125,11 @@ export default function GenerateAudioModal({
         wasOpen.current = true;
 
         setText(initialText);
-        setSelectedTrackId(null);
-        setSelectedOtherVoiceId(null);
         setVoiceQuery('');
         setStyle('normal');
         setApiKey('');
         setConnectError(null);
+        setModel(fishModel);
 
         const stored = window.localStorage.getItem(ENGINE_STORAGE_KEY);
         const initial =
@@ -124,6 +139,35 @@ export default function GenerateAudioModal({
         setEngineId(initial);
         setConfiguredEngines(Object.fromEntries(engines.map((e) => [e.id, e.configured])));
         setVoiceStates(Object.fromEntries(voices.map((v) => [v.id, v])));
+
+        // Locutor já marcado na abertura (regra do dono): edição de áudio →
+        // a faixa/voz do próprio clip; criação a partir da legenda → a voz
+        // da faixa de áudio alvo. Voz incompatível com a engine inicial não
+        // marca (o changeEngine também limparia)
+        const preferred =
+            speakers.find((s) => s.trackId === initialSpeakerTrackId)
+            ?? speakers.find((s) => s.voiceId === initialSpeakerVoiceId)
+            ?? speakers.find((s) => s.trackId === fallbackTrackId)
+            ?? speakers[0]
+            ?? null;
+        if (preferred && (preferred.engines ?? []).includes(initial)) {
+            setSelectedTrackId(preferred.trackId);
+            setSelectedOtherVoiceId(null);
+            return;
+        }
+        setSelectedTrackId(null);
+        // Sem locutor de faixa compatível: a voz do clip entra como
+        // "Outra voz" (ex.: clip gerado com voz que não está mais na track)
+        const clipVoice =
+            initialSpeakerVoiceId !== null
+                ? voices.find((v) => v.id === initialSpeakerVoiceId)
+                : null;
+        if (clipVoice && voiceEngines(clipVoice).includes(initial)) {
+            setSelectedOtherVoiceId(clipVoice.id);
+            return;
+        }
+        setSelectedOtherVoiceId(null);
+
         // Deliberado: valores de abertura capturados no momento em que o
         // modal abre; mudanças de props com o modal aberto NÃO resetam estado
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -244,7 +288,17 @@ export default function GenerateAudioModal({
             return;
         }
 
-        onGenerate(text.trim(), voiceId, targetTrackId, style, engine.id);
+        // Estilo e modelo de geração são exclusivos do Fish Audio: sem a
+        // UI para as outras engines, o backend recebe o default (normal)
+        const isFish = engine.id === 'fish';
+        onGenerate(
+            text.trim(),
+            voiceId,
+            targetTrackId,
+            isFish ? style : 'normal',
+            engine.id,
+            isFish ? model : null,
+        );
     };
 
     return (
@@ -356,29 +410,61 @@ export default function GenerateAudioModal({
                         </div>
                     )}
 
-                    <div className="mt-5">
-                    <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                        {t('style_label')}
-                    </span>
-                        <div id="generate-audio-styles" className="flex flex-wrap gap-4">
-                            {styleOptions.map((option) => (
-                                <label
-                                    key={option.value}
-                                    className="flex cursor-pointer items-center gap-2 text-sm text-gray-300 transition hover:text-white"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="generate-audio-style"
-                                        value={option.value}
-                                        checked={style === option.value}
-                                        onChange={() => setStyle(option.value)}
-                                        className="h-4 w-4 accent-sky-500"
-                                    />
-                                    {option.label}
-                                </label>
-                            ))}
+                    {engineId === 'fish' && (
+                        // Regra do dono (05/11/2026): estilo de fala e modelo
+                        // de geração são exclusivos do Fish Audio, na mesma row
+                        <div className="mt-5 flex flex-wrap items-start gap-10">
+                            <div>
+                                <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-gray-500">
+                                    {t('style_label')}
+                                </span>
+                                <div id="generate-audio-styles" className="flex flex-wrap gap-4">
+                                    {styleOptions.map((option) => (
+                                        <label
+                                            key={option.value}
+                                            className="flex cursor-pointer items-center gap-2 text-sm text-gray-300 transition hover:text-white"
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="generate-audio-style"
+                                                value={option.value}
+                                                checked={style === option.value}
+                                                onChange={() => setStyle(option.value)}
+                                                className="h-4 w-4 accent-sky-500"
+                                            />
+                                            {option.label}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {fishModels.length > 0 && (
+                                <div>
+                                    <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-gray-500">
+                                        {t('generation_model_label')}
+                                    </span>
+                                    <div id="generate-audio-models" className="flex flex-wrap gap-4">
+                                        {fishModels.map((option) => (
+                                            <label
+                                                key={option.id}
+                                                className="flex cursor-pointer items-center gap-2 text-sm text-gray-300 transition hover:text-white"
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="generate-audio-model"
+                                                    value={option.id}
+                                                    checked={model === option.id}
+                                                    onChange={() => setModel(option.id)}
+                                                    className="h-4 w-4 accent-sky-500"
+                                                />
+                                                {option.label}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
-                    </div>
+                    )}
 
                     <div className="mt-5">
                         <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-gray-500">

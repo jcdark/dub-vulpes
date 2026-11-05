@@ -169,6 +169,13 @@ class ChapterController extends Controller
                 auth()->user(),
                 SettingKeys::DEFAULT_TTS_ENGINE,
             ) ?? (string) config('engines.defaults.tts', 'fish'),
+            // Modelos de geração Fish Audio (radios do modal Gerar Áudio) e o
+            // modelo corrente do usuário como default
+            'fishModels' => collect(config('fish.models'))
+                ->map(fn ($label, $id) => ['id' => $id, 'label' => $label])
+                ->values()->all(),
+            'fishModel' => app(SettingsRepository::class)->get(auth()->user(), SettingKeys::FISH_MODEL)
+                ?? (string) config('fish.model'),
             // STS default/labels para o modal de passos TTS→STS
             'stsEngines' => app(StsManager::class)->available(auth()->user()),
             'stsDefault' => app(StsManager::class)->defaultEngine(auth()->user()),

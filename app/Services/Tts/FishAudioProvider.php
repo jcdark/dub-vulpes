@@ -20,6 +20,9 @@ class FishAudioProvider implements CloudTtsProvider
 {
     protected ?User $contextUser = null;
 
+    /** Modelo escolhido na geração (modal do editor) — vence o setting. */
+    protected ?string $overrideModel = null;
+
     public function withUser(?User $user): static
     {
         $this->contextUser = $user;
@@ -75,6 +78,17 @@ class FishAudioProvider implements CloudTtsProvider
     }
 
     /**
+     * Modelo de geração Fish Audio desta geração (radios "Modelo de
+     * Geração" do modal do editor) com prioridade sobre o setting.
+     */
+    public function withModel(?string $model): static
+    {
+        $this->overrideModel = $model;
+
+        return $this;
+    }
+
+    /**
      * Modelo de geração Fish Audio do usuário (Configurações → Engines): o
      * valor vai EXATAMENTE no header "model" da API. null = fallback do
      * config (que já resolve o setting quando há auth de web; aqui cobre os
@@ -82,6 +96,10 @@ class FishAudioProvider implements CloudTtsProvider
      */
     protected function model(): ?string
     {
+        if ($this->overrideModel !== null) {
+            return $this->overrideModel;
+        }
+
         $user = $this->contextUser();
 
         return $user !== null

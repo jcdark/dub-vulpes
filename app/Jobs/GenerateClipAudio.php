@@ -101,6 +101,12 @@ class GenerateClipAudio implements ShouldQueue
 
                         $provider = app(TtsManager::class)->engine($engineName)->withUser($generation->user);
 
+                        // Modelo de geração escolhido no modal (só Fish Audio
+                        // tem radios de modelo) vence o setting do usuário
+                        if ($generation->model !== null && method_exists($provider, 'withModel')) {
+                            $provider = $provider->withModel($generation->model);
+                        }
+
                         // Drama-3/Fish Speech clonam por referência in-context:
                         // sem o texto do clipe, transcreve o áudio ANTES de
                         // gerar (fica salvo na voz — as próximas vão direto)
