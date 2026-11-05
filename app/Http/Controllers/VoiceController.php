@@ -711,13 +711,15 @@ class VoiceController extends Controller
         ]);
         $fishId = $validated['fish_voice_id'];
 
-        // Já adotada e local? Nada a fazer (sem chamada à API)
+        // Já adotada com clipe E capa? Nada a fazer (sem chamada à API).
+        // Sem capa, o fluxo segue para buscar a imagem do catálogo
         $existing = Voice::where('user_id', $request->user()->id)
             ->where('fish_audio_voice_id', $fishId)
             ->first();
         if ($existing
             && $existing->reference_audio_path
-            && Storage::disk('public')->exists($existing->reference_audio_path)) {
+            && Storage::disk('public')->exists($existing->reference_audio_path)
+            && $existing->avatar !== null) {
             return response()->json([
                 'success' => true,
                 'message' => 'A voz já possui clipe de referência local.',
