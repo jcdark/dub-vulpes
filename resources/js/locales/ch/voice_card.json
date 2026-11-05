@@ -5,5 +5,7 @@
     "generate_reference": "生成参考语音",
     "enable_fish": "在 Fish Audio 上启用",
     "enable_fish_done": "语音已在 Fish Audio 上启用！",
+    "make_local": "转为本地语音",
+    "make_local_done": "语音已转为本地！参考片段已下载。",
     "delete_confirm_button": "删除"
 }

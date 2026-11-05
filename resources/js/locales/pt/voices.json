@@ -49,5 +49,12 @@
     "reference_save": "Salvar",
     "reference_saving": "Salvando...",
     "reference_delete_button": "Excluir",
-    "fish_unavailable": "Nenhuma credencial do Fish Audio vinculada — mostrando apenas as suas vozes locais. Vincule o token em Configurações → Engines para ver o catálogo do Fish Audio."
+    "fish_unavailable": "Nenhuma credencial do Fish Audio vinculada — mostrando apenas as suas vozes locais. Vincule o token em Configurações → Engines para ver o catálogo do Fish Audio.",
+    "backup_voices": "Backup",
+    "backup_hint": "Baixar ZIP com todas as vozes locais (dados + áudios)",
+    "restore_voices": "Restaurar",
+    "restore_hint": "Importar um backup ZIP de vozes locais",
+    "restoring": "Restaurando...",
+    "restore_done": "Vozes restauradas!",
+    "restore_failed": "Falha ao restaurar o backup."
 }

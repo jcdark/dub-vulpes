@@ -49,5 +49,12 @@
     "reference_save": "保存",
     "reference_saving": "保存中...",
     "reference_delete_button": "删除",
-    "fish_unavailable": "未关联 Fish Audio 凭据——仅显示您的本地语音。请在“设置 → 引擎”中关联令牌以浏览 Fish Audio 目录。"
+    "fish_unavailable": "未关联 Fish Audio 凭据——仅显示您的本地语音。请在“设置 → 引擎”中关联令牌以浏览 Fish Audio 目录。",
+    "backup_voices": "备份",
+    "backup_hint": "下载包含所有本地语音的 ZIP（数据 + 音频）",
+    "restore_voices": "恢复",
+    "restore_hint": "导入本地语音的 ZIP 备份",
+    "restoring": "恢复中...",
+    "restore_done": "语音已恢复！",
+    "restore_failed": "恢复备份失败。"
 }

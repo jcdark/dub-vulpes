@@ -729,6 +729,14 @@ export default function Editor({
                 return;
             }
 
+            // ESC = pausar a timeline (o espaço alterna play/pause; o ESC
+            // sempre paraliza — regra do dono)
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                videoRef.current?.pause();
+                return;
+            }
+
             if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
                 e.preventDefault();
                 togglePlay();

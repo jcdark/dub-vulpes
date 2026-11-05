@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -528,6 +529,172 @@ class VoiceController extends Controller
             'success' => true,
             'fish_voice_id' => $fishId,
             'capabilities' => $voice->fresh()->capabilities,
+        ]);
+    }
+
+    /**
+     * "Tornar voz local" (regra do dono, 05/11/2026): voz criada na nuvem
+     * (Fish/ElevenLabs) ganha o clipe de referência baixado da amostra e
+     * gravado localmente — é o que a habilita nos motores locais
+     * (Chatterbox, Drama-3, Fish Speech, Qwen3...).
+     */
+    public function makeLocal(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+
+        if ($voice->reference_audio_path && Storage::disk('public')->exists($voice->reference_audio_path)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'A voz já possui clipe de referência local.',
+                'reference_audio_path' => $voice->reference_audio_path,
+                'capabilities' => $voice->capabilities,
+            ]);
+        }
+
+        $path = VoiceLocalClipResolver::ensure($voice);
+
+        if ($path === null) {
+            return response()->json([
+                'message' => 'Nenhuma amostra disponível para baixar desta voz online.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz tornada local! O clipe de referência foi baixado e salvo.',
+            'reference_audio_path' => $path,
+            'capabilities' => $voice->fresh()->capabilities,
+        ]);
+    }
+
+    /**
+     * Backup das vozes locais do usuário (regra do dono, 05/11/2026): ZIP
+     * com vozes.json (dados de cada voz) + audios/ (referência e avatar) —
+     * restaurável em qualquer máquina pelo restoreLocal.
+     */
+    public function backupLocal(Request $request)
+    {
+        $voices = Voice::where('user_id', $request->user()->id)
+            ->whereNotNull('reference_audio_path')
+            ->orderBy('id')
+            ->get();
+
+        $tmp = tempnam(sys_get_temp_dir(), 'fishdub-voices-');
+        $zip = new \ZipArchive;
+        if ($zip->open($tmp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            abort(500, 'Não foi possível montar o arquivo de backup.');
+        }
+
+        $disk = Storage::disk('public');
+        $entries = [];
+        foreach ($voices as $voice) {
+            if (! $disk->exists($voice->reference_audio_path)) {
+                continue;
+            }
+
+            $slug = Str::slug($voice->name) ?: 'voz-'.$voice->id;
+            $extension = strtolower(pathinfo($voice->reference_audio_path, PATHINFO_EXTENSION) ?: 'mp3');
+            $audioName = 'audios/'.$voice->id.'-'.$slug.'.'.$extension;
+            $zip->addFromString($audioName, $disk->get($voice->reference_audio_path));
+
+            $avatarName = null;
+            if ($voice->avatar && ! str_starts_with($voice->avatar, 'http') && $disk->exists($voice->avatar)) {
+                $avatarExtension = strtolower(pathinfo($voice->avatar, PATHINFO_EXTENSION) ?: 'png');
+                $avatarName = 'audios/'.$voice->id.'-avatar.'.$avatarExtension;
+                $zip->addFromString($avatarName, $disk->get($voice->avatar));
+            }
+
+            $entries[] = [
+                'name' => $voice->name,
+                'description' => $voice->description,
+                'language' => $voice->language,
+                'tags' => $voice->tags,
+                'example_text' => $voice->example_text,
+                'audio' => $audioName,
+                'avatar' => $avatarName,
+            ];
+        }
+
+        $zip->addFromString('vozes.json', (string) json_encode(
+            ['version' => 1, 'exported_at' => now()->toISOString(), 'voices' => $entries],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        ));
+        $zip->close();
+
+        return response()->download(
+            $tmp,
+            'vozes-locais-'.now()->format('Ymd-His').'.zip',
+            ['Content-Type' => 'application/zip'],
+        )->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Restaura um backup gerado pelo backupLocal: cada voz do ZIP volta
+     * como uma voz local nova (id novo, mesmo conteúdo).
+     */
+    public function restoreLocal(Request $request)
+    {
+        $validated = $request->validate([
+            'backup' => ['required', 'file', 'mimes:zip', 'max:512000'],
+        ]);
+
+        $zip = new \ZipArchive;
+        if ($zip->open($validated['backup']->getRealPath()) !== true) {
+            return response()->json(['message' => 'Arquivo ZIP inválido.'], 422);
+        }
+
+        $payload = json_decode((string) $zip->getFromName('vozes.json'), true);
+        if (! is_array($payload) || ! is_array($payload['voices'] ?? null) || $payload['voices'] === []) {
+            $zip->close();
+
+            return response()->json(['message' => 'O arquivo não contém vozes locais do VulpesDub.'], 422);
+        }
+
+        $disk = Storage::disk('public');
+        $imported = 0;
+        foreach ($payload['voices'] as $entry) {
+            if (! is_array($entry) || ! is_string($entry['audio'] ?? null)) {
+                continue;
+            }
+
+            $audioBytes = $zip->getFromName($entry['audio']);
+            if ($audioBytes === false || $audioBytes === '') {
+                continue;
+            }
+
+            $voice = Voice::create([
+                'user_id' => $request->user()->id,
+                'name' => mb_substr((string) ($entry['name'] ?? 'Voz'), 0, 100),
+                'description' => isset($entry['description']) ? mb_substr((string) $entry['description'], 0, 2000) : null,
+                'example_text' => isset($entry['example_text']) ? (string) $entry['example_text'] : null,
+                'language' => isset($entry['language']) ? mb_substr((string) $entry['language'], 0, 10) : null,
+                'tags' => is_array($entry['tags'] ?? null) ? array_slice($entry['tags'], 0, 20) : null,
+            ]);
+
+            $extension = strtolower(pathinfo($entry['audio'], PATHINFO_EXTENSION) ?: 'mp3');
+            $path = "voices/{$voice->id}/reference-".uniqid().'.'.$extension;
+            $disk->put($path, $audioBytes);
+            $voice->update(['reference_audio_path' => $path]);
+
+            if (is_string($entry['avatar'] ?? null)) {
+                $avatarBytes = $zip->getFromName($entry['avatar']);
+                if ($avatarBytes !== false && $avatarBytes !== '') {
+                    $avatarExtension = strtolower(pathinfo($entry['avatar'], PATHINFO_EXTENSION) ?: 'png');
+                    $avatarPath = "voices/{$voice->id}/avatar-".uniqid().'.'.$avatarExtension;
+                    $disk->put($avatarPath, $avatarBytes);
+                    $voice->update(['avatar' => $avatarPath]);
+                }
+            }
+
+            $imported++;
+        }
+
+        $zip->close();
+
+        return response()->json([
+            'success' => true,
+            'imported' => $imported,
+            'message' => $imported.' voz(es) restaurada(s) com sucesso.',
         ]);
     }
 

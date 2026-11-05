@@ -49,5 +49,12 @@
     "reference_save": "Save",
     "reference_saving": "Saving...",
     "reference_delete_button": "Delete",
-    "fish_unavailable": "No Fish Audio credential linked — showing only your local voices. Link the token in Settings → Engines to browse the Fish Audio catalog."
+    "fish_unavailable": "No Fish Audio credential linked — showing only your local voices. Link the token in Settings → Engines to browse the Fish Audio catalog.",
+    "backup_voices": "Backup",
+    "backup_hint": "Download a ZIP with all local voices (data + audio)",
+    "restore_voices": "Restore",
+    "restore_hint": "Import a ZIP backup of local voices",
+    "restoring": "Restoring...",
+    "restore_done": "Voices restored!",
+    "restore_failed": "Failed to restore the backup."
 }

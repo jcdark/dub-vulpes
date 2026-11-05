@@ -7,7 +7,7 @@ import { flagCountry, default as LanguageSelect } from '@/Components/LanguageSel
 import { appAlert, appConfirm } from '@/Components/Dialog';
 import { Head, router } from '@inertiajs/react';
 import { AudioLines, ChevronLeft, ChevronRight, Download, Loader2, Mic, Pause, Pencil, Play, Search, Trash2, X } from 'lucide-react';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 
@@ -426,6 +426,39 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
 
     const onSearchSubmit = (e: FormEvent) => e.preventDefault();
 
+    // ---- Backup / Restauração das vozes locais (regra do dono, 05/11/2026) ----
+    const restoreInputRef = useRef<HTMLInputElement>(null);
+    const [restoring, setRestoring] = useState(false);
+
+    const handleBackupVoices = () => {
+        // Download direto do ZIP (a rota exige sessão — cookie resolve)
+        window.location.href = route('voices.backupLocal');
+    };
+
+    const handleRestoreSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || restoring) return;
+
+        setRestoring(true);
+        try {
+            const form = new FormData();
+            form.append('backup', file);
+            const { data } = await axios.post(route('voices.restoreLocal'), form, {
+                headers: { Accept: 'application/json' },
+            });
+            await appAlert(data?.message ?? t('voices.restore_done'), {success: true});
+            window.location.reload();
+        } catch (error) {
+            const message = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+            await appAlert(message ?? t('voices.restore_failed'), {danger: true});
+        } finally {
+            setRestoring(false);
+        }
+    };
+
     const voicesWithSample = result.items.filter(
         (voice) => voice.samples?.[0]?.audio || voice.samples?.[0]?.task_id,
     );
@@ -618,6 +651,32 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                     >
                         {t('voices.new_local_voice')}
                     </button>
+
+                    {/* Backup / restauração das vozes locais (ZIP) */}
+                    <button
+                        type="button"
+                        onClick={handleBackupVoices}
+                        className="rounded-full border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-300 transition hover:text-white"
+                        title={t('voices.backup_hint')}
+                    >
+                        {t('voices.backup_voices')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => restoreInputRef.current?.click()}
+                        disabled={restoring}
+                        className="rounded-full border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-300 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        title={t('voices.restore_hint')}
+                    >
+                        {restoring ? t('voices.restoring') : t('voices.restore_voices')}
+                    </button>
+                    <input
+                        ref={restoreInputRef}
+                        type="file"
+                        accept=".zip,application/zip"
+                        className="hidden"
+                        onChange={handleRestoreSelected}
+                    />
                 </div>
             </div>
 

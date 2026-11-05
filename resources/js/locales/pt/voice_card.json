@@ -5,5 +5,7 @@
     "generate_reference": "Gerar voz de referência",
     "enable_fish": "Habilitar no Fish Audio",
     "enable_fish_done": "Voz habilitada no Fish Audio!",
+    "make_local": "Tornar voz local",
+    "make_local_done": "Voz tornada local! O clipe de referência foi baixado.",
     "delete_confirm_button": "Excluir"
 }

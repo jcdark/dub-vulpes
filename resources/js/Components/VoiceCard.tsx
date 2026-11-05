@@ -97,6 +97,7 @@ export default function VoiceCard({
     const [deleting, setDeleting] = useState(false);
     const [referenceOpen, setReferenceOpen] = useState(false);
     const [enablingFish, setEnablingFish] = useState(false);
+    const [makingLocal, setMakingLocal] = useState(false);
 
     // Catálogo Fish Audio = sempre fish; vozes locais informam as engines
     const availableEngines = engines ?? ['fish'];
@@ -197,6 +198,31 @@ export default function VoiceCard({
             await appAlert(message ?? t('voice_card.server_error'), {danger: true});
         } finally {
             setEnablingFish(false);
+        }
+    };
+
+    // Torna local uma voz criada na nuvem (regra do dono): baixa a amostra
+    // da voz online como clipe de referência — é o que a habilita nos
+    // motores locais (Chatterbox, Drama-3, Fish Speech...)
+    const handleMakeLocal = async () => {
+        if (!local || makingLocal) return;
+        setMenu(null);
+        setMakingLocal(true);
+        try {
+            const { data } = await axios.post(
+                route('voices.makeLocal', local.id),
+                {},
+                { headers: { Accept: 'application/json' } },
+            );
+            await appAlert(data?.message ?? t('voice_card.make_local_done'), {success: true});
+            window.location.reload();
+        } catch (error) {
+            const message = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+            await appAlert(message ?? t('voice_card.server_error'), {danger: true});
+        } finally {
+            setMakingLocal(false);
         }
     };
 
@@ -371,6 +397,17 @@ export default function VoiceCard({
                         >
                             <UploadCloud size={14} />
                             {enablingFish ? t('voices.enabling') : t('voice_card.enable_fish')}
+                        </button>
+                    )}
+                    {local && local.capabilities.fish && !local.referenceAudioPath && (
+                        <button
+                            type="button"
+                            onClick={handleMakeLocal}
+                            disabled={makingLocal}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-sky-400 transition hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <Download size={14} />
+                            {makingLocal ? t('voices.enabling') : t('voice_card.make_local')}
                         </button>
                     )}
                     {mine && (

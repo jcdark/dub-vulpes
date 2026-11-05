@@ -87,12 +87,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/voices/clone', [VoiceController::class, 'store'])->name('voices.clone');
     Route::post('/voices/design', [VoiceController::class, 'design'])->name('voices.design');
     Route::post('/voices/local', [VoiceController::class, 'storeLocal'])->name('voices.storeLocal');
+    Route::get('/voices/local/backup', [VoiceController::class, 'backupLocal'])->name('voices.backupLocal');
+    Route::post('/voices/local/restore', [VoiceController::class, 'restoreLocal'])->name('voices.restoreLocal');
     Route::match(['put', 'patch'], '/voices/local/{voice}/update', [VoiceController::class, 'updateLocal'])->name('voices.updateLocal');
     Route::delete('/voices/local/{voice}', [VoiceController::class, 'destroyLocal'])->name('voices.destroyLocal');
     Route::post('/voices/{voice}/transcribe-reference', [VoiceController::class, 'transcribeReference'])->name('voices.transcribeReference');
     Route::get('/voices/{voice}/transcribe-reference/status', [VoiceController::class, 'transcribeReferenceStatus'])->name('voices.transcribeReference.status');
     Route::get('/voices/{voice}/reference-audio', [VoiceController::class, 'referenceAudio'])->name('voices.reference-audio');
     Route::post('/voices/{voice}/enable-fish', [VoiceController::class, 'enableFish'])->name('voices.enableFish');
+    Route::post('/voices/{voice}/make-local', [VoiceController::class, 'makeLocal'])->name('voices.makeLocal');
     Route::get('/reference-voices', [ReferenceVoiceController::class, 'index'])->name('referenceVoices.index');
     Route::get('/reference-voices/all', [ReferenceVoiceController::class, 'all'])->name('referenceVoices.all');
     Route::get('/reference-voices/recent', [ReferenceVoiceController::class, 'recent'])->name('referenceVoices.recent');

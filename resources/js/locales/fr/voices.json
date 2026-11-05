@@ -49,5 +49,12 @@
     "reference_save": "Enregistrer",
     "reference_saving": "Enregistrement...",
     "reference_delete_button": "Supprimer",
-    "fish_unavailable": "Aucune identification Fish Audio liée — affichage de vos voix locales uniquement. Liez le jeton dans Paramètres → Engines pour parcourir le catalogue Fish Audio."
+    "fish_unavailable": "Aucune identification Fish Audio liée — affichage de vos voix locales uniquement. Liez le jeton dans Paramètres → Engines pour parcourir le catalogue Fish Audio.",
+    "backup_voices": "Backup",
+    "backup_hint": "Télécharger un ZIP avec toutes les voix locales (données + audios)",
+    "restore_voices": "Restaurer",
+    "restore_hint": "Importer un backup ZIP de voix locales",
+    "restoring": "Restauration...",
+    "restore_done": "Voix restaurées !",
+    "restore_failed": "Échec de la restauration du backup."
 }
