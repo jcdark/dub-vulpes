@@ -68,17 +68,20 @@ export default function EditorPlayer({
             {children}
             <div id="player-container" className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black p-4">
                 {hasVideo ? (
-                    <div id="player-video-wrapper" className="relative flex max-h-full max-w-full items-center justify-center">
+                    // Grid stack: vídeo e overlay na mesma célula — a célula
+                    // tem o tamanho do vídeo renderizado (sempre contido,
+                    // sem cortar nem estourar) e a legenda fica exatamente
+                    // sobre ele, não sobre as barras pretas.
+                    // place-content-center (não place-items): impede o stretch
+                    // dos tracks auto, que os deixaria do tamanho do container
+                    <div id="player-video-wrapper" className="relative grid h-full w-full place-content-center">
                         <video
                             ref={videoRef}
                             key={chapter.video_url ?? undefined}
                             src={chapter.video_url ?? undefined}
                             controls={false}
                             muted
-                            // Sem width/height fixos: o vídeo se adapta ao
-                            // container (mantendo o aspect ratio), nunca o
-                            // contrário — antes estourava a tela em 4:3 e
-                            // empurrava a timeline para fora
+                            style={{gridArea: '1 / 1'}}
                             className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
                             onLoadedMetadata={() => {
                                 // duração oficial vem de chapter.duration_seconds (salvo no upload)
@@ -91,8 +94,9 @@ export default function EditorPlayer({
                             <div
                                 id="player-subtitle-overlay"
                                 style={{
-                                    position: 'absolute',
-                                    inset: 0,
+                                    gridArea: '1 / 1',
+                                    width: '100%',
+                                    height: '100%',
                                     padding: 20,
                                     backgroundColor: 'transparent',
                                     pointerEvents: 'none',
