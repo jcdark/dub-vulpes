@@ -26,7 +26,13 @@ class EngineResidency
             $runtime = $config['runtime'] ?? null;
 
             if ($runtime === null) {
-                // Servidor dedicado (Fish Speech): o modelo vive no processo
+                // Servidores dedicados: o modelo vive no processo
+                if ($id === 'drama3') {
+                    $this->supervisor->stopDrama3();
+
+                    continue;
+                }
+
                 $version = ['fish_speech_v1' => 'v1', 'fish_speech_v2' => 'v2'][$id] ?? null;
                 if ($version !== null) {
                     $this->supervisor->stopFishSpeech($version);

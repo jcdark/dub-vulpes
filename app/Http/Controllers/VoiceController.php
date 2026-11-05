@@ -1106,6 +1106,12 @@ class VoiceController extends Controller
      */
     private function designWithLocalTts(array $validated, string $engine): array
     {
+        // Regra de residência (1 TTS + 1 STS): o design carrega um TTS
+        // grande (Qwen3 VoiceDesign 1.7B, ~7 GB) — ejeta os demais TTS
+        // residentes (Drama-3/Fish Speech dedicados o runner não alcança);
+        // o STS da outra GPU permanece
+        app(EngineResidency::class)->enforceSingle('tts', $engine);
+
         $manager = $engine === 'omnivoice'
             ? app(LocalModelManager::class, [
                 'baseUrl' => rtrim((string) config('fishdub.omnivoice_url'), '/'),

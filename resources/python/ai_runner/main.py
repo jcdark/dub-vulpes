@@ -53,7 +53,9 @@ ENGINE_VRAM_MB = {
     "chatterbox": 3500,
     "chatterbox_vc": 3500,
     "qwen3": 2500,
-    "qwen3_design": 5500,
+    # VoiceDesign 1.7B: o OOM real alocou 7.13 GiB antes de estourar —
+    # estimativa 5500 fazia o pick achar que cabia na GPU principal
+    "qwen3_design": 8000,
 }
 
 _policy_cache = {"mtime": None, "data": None}
@@ -174,9 +176,11 @@ def pick_device(engine: str) -> str:
             print(f"[gpu-policy] {engine}: principal cuda:{primary} sem VRAM livre "
                   f"({by_index[primary]['free_mb']} MB); usando apoio cuda:{gpu['index']}")
             return f"cuda:{gpu['index']}"
-    print(f"[gpu-policy] {engine}: nenhuma GPU com VRAM livre para a estimativa "
-          f"({ENGINE_VRAM_MB.get(engine, 3500)} MB); carregando na principal cuda:{primary}")
-    return f"cuda:{primary}"
+    print(f"[gpu-policy] {engine}: nenhuma GPU comporta a estimativa "
+          f"({ENGINE_VRAM_MB.get(engine, 3500)} MB); usando a com mais espaço "
+          f"livre (rede de segurança — a estimativa pode ser conservadora)")
+    best = max(supported, key=lambda g: g["free_mb"])
+    return f"cuda:{best['index']}"
 
 
 def resolve_device() -> str:
@@ -544,6 +548,16 @@ def voice_design(request: VoiceDesignRequest):
     """
     acquired = False
     try:
+        # Regra de residência (1 TTS + 1 STS): o VoiceDesign 1.7B é um TTS
+        # grande e efêmero — descarrega os demais TTS residentes no runner
+        # (o STS chatterbox_vc permanece). Servidores dedicados (Drama-3,
+        # Fish Speech) ficam por conta do enforceSingle no PHP
+        for other in ("chatterbox", "qwen3"):
+            try:
+                registry.release(other, "tts")
+            except Exception:  # noqa: BLE001
+                pass
+
         with LOAD_LOCK:
             model = registry.acquire("qwen3_design", "tts", loader_for("qwen3_design"))
         acquired = True
