@@ -725,12 +725,22 @@ class VoiceController extends Controller
             ]);
         }
 
-        // Título + amostra do catálogo em uma única chamada
+        // Título, descrição, capa e amostra do catálogo em uma única chamada
         $title = 'Voz '.$fishId;
+        $description = null;
+        $avatar = null;
         $sample = null;
         try {
             $model = FishAudioApi::make()->getModel($fishId);
             $title = is_string($model['title'] ?? null) ? $model['title'] : $title;
+            $description = is_string($model['description'] ?? null) ? $model['description'] : null;
+            // Mesma regra do adopt: capa relativa vive no bucket público R2
+            $cover = is_string($model['cover_image'] ?? null) ? $model['cover_image'] : '';
+            if ($cover !== '') {
+                $avatar = preg_match('#^https?://#i', $cover)
+                    ? $cover
+                    : 'https://public-platform.r2.fish.audio/'.$cover;
+            }
             $sample = is_array($model['samples'][0] ?? null) ? $model['samples'][0] : null;
         } catch (\Throwable) {
             // sem API: voz recém-adotada ganha nome fallback; amostra null
@@ -746,7 +756,14 @@ class VoiceController extends Controller
             'user_id' => $request->user()->id,
             'fish_audio_voice_id' => $fishId,
             'name' => $title,
+            'description' => $description,
+            'avatar' => $avatar,
         ]);
+
+        // Voz adotada antes da capa entrar no fluxo: retroalimenta
+        if ($avatar !== null && $voice->avatar === null) {
+            $voice->update(['avatar' => $avatar]);
+        }
 
         $path = VoiceLocalClipResolver::ensureFromSample($voice, $sample);
         if ($path === null) {
