@@ -378,7 +378,12 @@ export default function ChooseVoiceModal({
                         ) : (
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                                 {localCardData.map(({ card, entry }) => {
-                                    const usable = entry.capabilities.fish || entry.capabilities.local;
+                                    // Usável = a voz gera em ALGUMA engine (fish,
+                                    // elevenlabs, chatterbox, qwen3...). O critério
+                                    // antigo (capabilities fish/local) apagava as
+                                    // vozes importadas do ElevenLabs com binding
+                                    // pronto — pareciam "não carregadas"
+                                    const usable = (entry.engines ?? []).length > 0;
                                     return (
                                         <div
                                             key={card._id}
