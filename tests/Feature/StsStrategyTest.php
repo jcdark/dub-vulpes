@@ -113,8 +113,11 @@ class StsStrategyTest extends TestCase
         }]);
     }
 
-    public function test_tts_sts_strategy_converts_and_archives_pure_tts(): void
+    public function test_tts_sts_sem_voz_de_referencia_na_track_nao_converte(): void
     {
+        // Regra do dono (05/11/2026): sem voz de referência na track de
+        // áudio, NÃO há passo de STS — nem com clipe canônico na voz (o
+        // timbre-alvo seria a própria voz que o TTS já gerou)
         $this->fakeStsSuccess();
 
         [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
@@ -135,24 +138,12 @@ class StsStrategyTest extends TestCase
 
         $generation = ClipGeneration::find($response->json('generation'));
         $this->assertSame('ready', $generation->status, (string) $generation->error);
-        $this->assertNull($generation->warning);
-        // Estágio final da híbrida: passou pelo TTS e chegou ao STS
-        $this->assertSame('sts', $generation->stage);
-
-        $this->actingAs($user)
-            ->getJson(route('clips.generateAudio.status', $generation->id))
-            ->assertOk()
-            ->assertJsonPath('stage', 'sts')
-            ->assertJsonPath('strategy', 'tts_sts');
+        $this->assertSame('sts_indisponivel_sem_referencia', $generation->warning);
 
         $audioClip = $audioTrack->clips()->first();
-        // Nome do arquivo: "{motor}_{voz}_{TTS+STS}_{hash}.mp3"
-        $this->assertStringContainsString('TTS+STS', (string) $audioClip->media_path);
-        $this->assertTrue(Storage::disk('public')->exists($audioClip->media_path));
-
-        // O áudio TTS puro foi arquivado no histórico antes da conversão
-        $this->assertSame(1, TrackClipHistory::where('track_clip_id', $audioClip->id)->count());
-        $this->assertStringContainsString('_TTS_', (string) TrackClipHistory::where('track_clip_id', $audioClip->id)->first()->media_path);
+        // TTS puro: sem TTS+STS no nome e sem histórico (não houve conversão)
+        $this->assertStringNotContainsString('TTS+STS', (string) $audioClip->media_path);
+        $this->assertSame(0, TrackClipHistory::where('track_clip_id', $audioClip->id)->count());
     }
 
     public function test_tts_sts_usa_voz_de_referencia_da_track(): void
@@ -227,6 +218,15 @@ class StsStrategyTest extends TestCase
             'reference_audio_path' => 'voices/1/reference.wav',
         ]);
         Storage::disk('public')->put('voices/1/reference.wav', $this->wavBytes(12));
+
+        // O STS só entra com voz de referência na track (regra do dono)
+        Storage::disk('public')->put('referencias/ref-track.wav', $this->wavBytes(8));
+        $reference = ReferenceVoice::create([
+            'user_id' => $user->id,
+            'name' => 'Referência da track',
+            'audio_path' => 'referencias/ref-track.wav',
+        ]);
+        $audioTrack->update(['reference_voice_id' => $reference->id]);
 
         app(SettingsRepository::class)->set($user, SettingKeys::GENERATION_STRATEGY, 'tts_sts');
 

@@ -53,9 +53,11 @@ class GenerateClipAudio implements ShouldQueue
                 throw new \RuntimeException('Clip de origem não encontrado.');
             }
 
-            // Estratégia mista (T5): o timbre-alvo é a VOZ DE REFERÊNCIA
-            // vinculada à track de áudio (botão direito no cabeçalho) ou, em
-            // fallback, o clipe canônico da voz
+            // Estratégia mista (T5): o timbre-alvo é EXCLUSIVAMENTE a voz de
+            // referência vinculada à track de áudio (botão direito no
+            // cabeçalho). Sem referência na track NÃO há STS — o clipe
+            // canônico da própria voz é o mesmo timbre que o TTS já gerou
+            // (regra do dono, 05/11/2026)
             $stsReferencePath = null;
             if ($generation->strategy === 'tts_sts') {
                 $referenceTrack = $generation->target_track_id
@@ -65,9 +67,6 @@ class GenerateClipAudio implements ShouldQueue
                 $trackReference = $referenceTrack?->referenceVoice;
                 if ($trackReference && is_file($trackReference->absoluteAudioPath())) {
                     $stsReferencePath = $trackReference->absoluteAudioPath();
-                } elseif ($voice->reference_audio_path) {
-                    $candidate = Storage::disk('public')->path($voice->reference_audio_path);
-                    $stsReferencePath = is_file($candidate) ? $candidate : null;
                 }
             }
 
