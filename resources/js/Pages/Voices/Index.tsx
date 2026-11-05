@@ -249,6 +249,14 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
             });
     }, [filteredLocalVoices, search, fishLanguagesById]);
 
+    // Filtro "Vozes Locais": apenas as vozes com clipe de referência local
+    // (mesmo critério do backup) — vozes cloud-only (adotadas sem clipe,
+    // importadas do ElevenLabs sem referência) não são locais e ficam fora
+    const localOnlyCards = useMemo(
+        () => localCardData.filter(({entry}) => entry.reference_audio_path !== null),
+        [localCardData],
+    );
+
     /** De onde vem o áudio do "Gerar voz de referência" de cada voz local. */
     const referenceSourceOf = (voice: LocalVoiceEntry) =>
         voice.fish_audio_voice_id
@@ -832,12 +840,12 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
 
             <p className="mb-4 text-sm text-gray-400">
                 {localOnly
-                    ? t('voices.results', {count: localCardData.length})
+                    ? t('voices.results', {count: localOnlyCards.length})
                     : t('voices.results', {count: result.total})}
             </p>
 
             {(localOnly
-                ? localCardData.length === 0
+                ? localOnlyCards.length === 0
                 : result.items.length === 0 && (!onlyMine || localCardData.length === 0)) && !error && (
                 <p className="py-16 text-center text-sm text-gray-500">
                     {t('voices.no_results')}
@@ -846,8 +854,8 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
                 {/* Vozes do usuário ("Minhas Vozes" ou filtro de locais):
-                    locais, ElevenLabs e clonadas */}
-                {(onlyMine || localOnly) && localCardData.map(({ card, entry }) => (
+                    no filtro, apenas as com clipe de referência local */}
+                {(localOnly ? localOnlyCards : onlyMine ? localCardData : []).map(({ card, entry }) => (
                     <VoiceCard
                         key={card._id}
                         voice={card}
