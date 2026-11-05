@@ -68,10 +68,13 @@
         "undo_tooltip": "Undo (Ctrl+Z)",
         "redo_tooltip": "Redo (Ctrl+Shift+Z)"
     },
+    "import_subtitle_error": "Could not import the subtitle.",
     "player": {
         "no_video": "No video uploaded to this chapter.",
         "uploading": "Uploading...",
-        "upload_video": "Upload Video"
+        "upload_video": "Upload Video",
+        "reduce_video": "Reduce video (more space for the timeline)",
+        "expand_video": "Expand video"
     },
     "transport": {
         "play_tooltip": "Play (Space)",

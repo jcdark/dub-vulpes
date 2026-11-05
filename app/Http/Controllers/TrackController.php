@@ -294,8 +294,11 @@ class TrackController extends Controller
         abort_unless($track->chapter_id === $chapter->id, 404);
         abort_unless($track->type === 'subtitle', 422, 'A faixa precisa ser do tipo legenda.');
 
+        // Sem regra mimes: o finfo não reconhece SRT (com BOM detecta
+        // application/octet-stream) e reprovava uploads reais. O gate é a
+        // extensão original do arquivo, checada abaixo.
         $request->validate([
-            'subtitle' => ['required', 'file', 'mimes:srt,ass,ssa,txt'],
+            'subtitle' => ['required', 'file'],
         ]);
 
         $file = $request->file('subtitle');

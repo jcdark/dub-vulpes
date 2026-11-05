@@ -68,10 +68,13 @@
         "undo_tooltip": "Deshacer (Ctrl+Z)",
         "redo_tooltip": "Rehacer (Ctrl+Shift+Z)"
     },
+    "import_subtitle_error": "No se pudo importar el subtítulo.",
     "player": {
         "no_video": "No hay video cargado en este capítulo.",
         "uploading": "Subiendo...",
-        "upload_video": "Cargar Video"
+        "upload_video": "Cargar Video",
+        "reduce_video": "Reducir video (más espacio para la línea de tiempo)",
+        "expand_video": "Ampliar video"
     },
     "transport": {
         "play_tooltip": "Reproducir (Espacio)",

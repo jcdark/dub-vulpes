@@ -977,8 +977,12 @@ export default function Editor({
                     setImportTargetTrackId(null);
                     e.target.value = '';
                 },
-                onError: () => {
+                onError: (errors) => {
+                    setImportTargetTrackId(null);
                     e.target.value = '';
+                    // Sem isso a falha (validação, arquivo ruim) fica
+                    // invisível — parecia "não importou" sem motivo
+                    void appAlert(errors.subtitle ?? t('editor.import_subtitle_error'));
                 },
             },
         );

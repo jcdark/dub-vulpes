@@ -68,10 +68,13 @@
         "undo_tooltip": "Annuler (Ctrl+Z)",
         "redo_tooltip": "Rétablir (Ctrl+Shift+Z)"
     },
+    "import_subtitle_error": "Impossible d'importer le sous-titre.",
     "player": {
         "no_video": "Aucune vidéo chargée dans ce chapitre.",
         "uploading": "Téléversement...",
-        "upload_video": "Téléverser la Vidéo"
+        "upload_video": "Téléverser la Vidéo",
+        "reduce_video": "Réduire la vidéo (plus d'espace pour la timeline)",
+        "expand_video": "Agrandir la vidéo"
     },
     "transport": {
         "play_tooltip": "Lire (Espace)",

@@ -68,10 +68,13 @@
         "undo_tooltip": "Desfazer (Ctrl+Z)",
         "redo_tooltip": "Refazer (Ctrl+Shift+Z)"
     },
+    "import_subtitle_error": "Não foi possível importar a legenda.",
     "player": {
         "no_video": "Nenhum vídeo carregado neste capítulo.",
         "uploading": "Enviando...",
-        "upload_video": "Carregar Vídeo"
+        "upload_video": "Carregar Vídeo",
+        "reduce_video": "Reduzir vídeo (mais espaço para a timeline)",
+        "expand_video": "Ampliar vídeo"
     },
     "transport": {
         "play_tooltip": "Reproduzir (Espaço)",

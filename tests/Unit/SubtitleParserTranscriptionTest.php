@@ -39,6 +39,34 @@ class SubtitleParserTranscriptionTest extends TestCase
         $this->assertSame('Mundo com acentuação', $blocks[1]['text']);
     }
 
+    public function test_srt_com_bom_nao_perde_o_primeiro_bloco(): void
+    {
+        // SRTs salvos pelo Windows costumam vir com BOM UTF-8: sem removê-lo,
+        // a 1ª linha vira "\ufeff1" (não numérica) e o 1º bloco era descartado
+        $srt = "\xEF\xBB\xBF1\n00:00:00,000 --> 00:00:01,030\nEu vim para pôr um fim nisto.\n\n2\n00:00:03,030 --> 00:00:04,550\nNão irei.\n";
+
+        $blocks = SubtitleParser::parse($srt, 'srt');
+
+        $this->assertCount(2, $blocks);
+        $this->assertSame(0.0, $blocks[0]['start']);
+        $this->assertSame('Eu vim para pôr um fim nisto.', $blocks[0]['text']);
+        $this->assertSame('Não irei.', $blocks[1]['text']);
+    }
+
+    public function test_srt_utf16_com_bom_e_convertido(): void
+    {
+        $srt = mb_convert_encoding(
+            "1\n00:00:00,000 --> 00:00:01,030\nEu vim para pôr um fim nisto.\n",
+            'UTF-16LE',
+            'UTF-8',
+        );
+
+        $blocks = SubtitleParser::parse("\xFF\xFE".$srt, 'srt');
+
+        $this->assertCount(1, $blocks);
+        $this->assertSame('Eu vim para pôr um fim nisto.', $blocks[0]['text']);
+    }
+
     private static function srtTime(float $seconds): string
     {
         $ms = (int) round($seconds * 1000);

@@ -1,8 +1,8 @@
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import {formatTime} from '@/Components/Editor/editorTypes';
-import {Film, Pause, Play, Trash2, Upload} from 'lucide-react';
-import type {ChangeEvent, ReactNode, RefObject} from 'react';
+import {Film, Maximize2, Minimize2, Pause, Play, Trash2, Upload} from 'lucide-react';
+import {useState, type ChangeEvent, type ReactNode, type RefObject} from 'react';
 import {useTranslation} from 'react-i18next';
 
 interface EditorPlayerProps {
@@ -53,21 +53,33 @@ export default function EditorPlayer({
     const {t} = useTranslation();
     const hasVideo = Boolean(chapter.video_url);
 
+    // Vídeo compacto: player ocupa menos da tela, sobra espaço para a
+    // timeline (persistido entre sessões)
+    const [compact, setCompact] = useState(() => localStorage.getItem('fishdub.editor.videoCompact') === '1');
+    const toggleCompact = () => {
+        setCompact((v) => {
+            localStorage.setItem('fishdub.editor.videoCompact', v ? '0' : '1');
+            return !v;
+        });
+    };
+
     return (
-        <div id="player-section" className="flex shrink-0 flex-col">
+        <div id="player-section" className={`flex shrink-0 flex-col ${compact ? 'h-[28vh]' : 'h-[45vh]'}`}>
             {children}
-            <div id="player-container" className="relative flex flex-1 items-center justify-center overflow-hidden bg-black p-4">
+            <div id="player-container" className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black p-4">
                 {hasVideo ? (
-                    <div id="player-video-wrapper" className="relative">
+                    <div id="player-video-wrapper" className="relative flex max-h-full max-w-full items-center justify-center">
                         <video
                             ref={videoRef}
                             key={chapter.video_url ?? undefined}
                             src={chapter.video_url ?? undefined}
                             controls={false}
                             muted
-                            width={800}
-                            height={600}
-                            className="rounded-lg shadow-2xl"
+                            // Sem width/height fixos: o vídeo se adapta ao
+                            // container (mantendo o aspect ratio), nunca o
+                            // contrário — antes estourava a tela em 4:3 e
+                            // empurrava a timeline para fora
+                            className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
                             onLoadedMetadata={() => {
                                 // duração oficial vem de chapter.duration_seconds (salvo no upload)
                             }}
@@ -106,7 +118,7 @@ export default function EditorPlayer({
                         )}
                     </div>
                 ) : (
-                    <div id="player-upload-placeholder" style={{ width: 640, height: 460 }} className="flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-white/10 bg-gray-900/50 text-center">
+                    <div id="player-upload-placeholder" className="flex h-full max-h-[460px] w-full max-w-2xl flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-white/10 bg-gray-900/50 text-center">
                         <Film size={48} className="text-gray-600" />
                         <p className="text-sm text-gray-400">
                             {t('editor.player.no_video')}
@@ -144,6 +156,16 @@ export default function EditorPlayer({
                     <span className="text-xs tabular-nums text-gray-400">
                         {formatTime(currentTime)} / {formatTime(duration)}
                     </span>
+
+                    {hasVideo && (
+                        <button
+                            onClick={toggleCompact}
+                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
+                            title={compact ? t('editor.player.expand_video') : t('editor.player.reduce_video')}
+                        >
+                            {compact ? <Maximize2 size={15} /> : <Minimize2 size={15} />}
+                        </button>
+                    )}
 
                     <button
                         onClick={onRemoveVideo}

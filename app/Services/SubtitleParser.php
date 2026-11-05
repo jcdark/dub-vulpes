@@ -15,6 +15,17 @@ class SubtitleParser
      */
     public static function parse(string $content, string $extension): array
     {
+        // BOM no início gruda na 1ª linha e quebra o casamento do índice/
+        // timecode ("\ufeff1" não é numérico) — o 1º bloco era descartado.
+        // SRTs de Windows costumam vir com BOM UTF-8; UTF-16 também acontece.
+        if (str_starts_with($content, "\xEF\xBB\xBF")) {
+            $content = substr($content, 3);
+        } elseif (str_starts_with($content, "\xFF\xFE")) {
+            $content = mb_convert_encoding(substr($content, 2), 'UTF-8', 'UTF-16LE');
+        } elseif (str_starts_with($content, "\xFE\xFF")) {
+            $content = mb_convert_encoding(substr($content, 2), 'UTF-8', 'UTF-16BE');
+        }
+
         return match (strtolower($extension)) {
             'srt' => self::parseSrt($content),
             'ass', 'ssa' => self::parseAss($content),

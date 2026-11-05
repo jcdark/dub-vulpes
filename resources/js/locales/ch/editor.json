@@ -68,10 +68,13 @@
         "undo_tooltip": "撤销（Ctrl+Z）",
         "redo_tooltip": "重做（Ctrl+Shift+Z）"
     },
+    "import_subtitle_error": "无法导入字幕。",
     "player": {
         "no_video": "此章节尚未上传视频。",
         "uploading": "上传中...",
-        "upload_video": "上传视频"
+        "upload_video": "上传视频",
+        "reduce_video": "缩小视频（为时间线留出更多空间）",
+        "expand_video": "放大视频"
     },
     "transport": {
         "play_tooltip": "播放（空格）",
