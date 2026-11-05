@@ -427,6 +427,8 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
     const onSearchSubmit = (e: FormEvent) => e.preventDefault();
 
     // ---- Backup / Restauração das vozes locais (regra do dono, 05/11/2026) ----
+    // Visíveis apenas no filtro de vozes locais
+    const [localOnly, setLocalOnly] = useState(false);
     const restoreInputRef = useRef<HTMLInputElement>(null);
     const [restoring, setRestoring] = useState(false);
 
@@ -613,7 +615,7 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                     )}
                 </div>
 
-                {/* Ações: Minhas vozes, Clonar Voz, Criar voz e nova voz local */}
+                {/* Ações: Minhas vozes, Vozes locais (filtro), Clonar Voz, Criar voz e nova voz local */}
                 <div id="voices-actions" className="flex flex-wrap items-center gap-3">
                     <button
                         type="button"
@@ -625,6 +627,19 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                         }`}
                     >
                         {t('voices.my_voices')}
+                    </button>
+
+                    {/* Filtro: listar apenas as vozes locais */}
+                    <button
+                        type="button"
+                        onClick={() => setLocalOnly((v) => !v)}
+                        className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                            localOnly
+                                ? 'bg-emerald-500 text-white'
+                                : 'border border-gray-700 bg-gray-900 text-gray-400 hover:text-white'
+                        }`}
+                    >
+                        {t('voices.local_voices')}
                     </button>
 
                     <button
@@ -652,31 +667,36 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                         {t('voices.new_local_voice')}
                     </button>
 
-                    {/* Backup / restauração das vozes locais (ZIP) */}
-                    <button
-                        type="button"
-                        onClick={handleBackupVoices}
-                        className="rounded-full border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-300 transition hover:text-white"
-                        title={t('voices.backup_hint')}
-                    >
-                        {t('voices.backup_voices')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => restoreInputRef.current?.click()}
-                        disabled={restoring}
-                        className="rounded-full border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-300 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                        title={t('voices.restore_hint')}
-                    >
-                        {restoring ? t('voices.restoring') : t('voices.restore_voices')}
-                    </button>
-                    <input
-                        ref={restoreInputRef}
-                        type="file"
-                        accept=".zip,application/zip"
-                        className="hidden"
-                        onChange={handleRestoreSelected}
-                    />
+                    {/* Backup / restauração das vozes locais (ZIP) — só no
+                        filtro de vozes locais */}
+                    {localOnly && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleBackupVoices}
+                                className="rounded-full border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-300 transition hover:text-white"
+                                title={t('voices.backup_hint')}
+                            >
+                                {t('voices.backup_voices')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => restoreInputRef.current?.click()}
+                                disabled={restoring}
+                                className="rounded-full border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-300 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                title={t('voices.restore_hint')}
+                            >
+                                {restoring ? t('voices.restoring') : t('voices.restore_voices')}
+                            </button>
+                            <input
+                                ref={restoreInputRef}
+                                type="file"
+                                accept=".zip,application/zip"
+                                className="hidden"
+                                onChange={handleRestoreSelected}
+                            />
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -811,19 +831,23 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
             )}
 
             <p className="mb-4 text-sm text-gray-400">
-                {t('voices.results', {count: result.total})}
+                {localOnly
+                    ? t('voices.results', {count: localCardData.length})
+                    : t('voices.results', {count: result.total})}
             </p>
 
-            {result.items.length === 0 && (!onlyMine || localCardData.length === 0) && !error && (
+            {(localOnly
+                ? localCardData.length === 0
+                : result.items.length === 0 && (!onlyMine || localCardData.length === 0)) && !error && (
                 <p className="py-16 text-center text-sm text-gray-500">
                     {t('voices.no_results')}
                 </p>
             )}
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
-                {/* Vozes do usuário ("Minhas Vozes"): locais, ElevenLabs e
-                    clonadas — só aparecem com o filtro Minhas Vozes ativo */}
-                {onlyMine && localCardData.map(({ card, entry }) => (
+                {/* Vozes do usuário ("Minhas Vozes" ou filtro de locais):
+                    locais, ElevenLabs e clonadas */}
+                {(onlyMine || localOnly) && localCardData.map(({ card, entry }) => (
                     <VoiceCard
                         key={card._id}
                         voice={card}
@@ -851,7 +875,7 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                         onDownloadAudio={() => void downloadLocalCard(entry)}
                     />
                 ))}
-                {visibleVoices.map((voice) => (
+                {!localOnly && visibleVoices.map((voice) => (
                     <VoiceCard
                         key={voice._id}
                         voice={voice}
@@ -863,8 +887,8 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                 ))}
             </div>
 
-            {/* Paginação */}
-            {(pageNumber > 1 || result.has_more) && (
+            {/* Paginação (do catálogo) — sem sentido no filtro de locais */}
+            {!localOnly && (pageNumber > 1 || result.has_more) && (
                 <div className="mt-8 flex items-center justify-center gap-3">
                     <button
                         type="button"
