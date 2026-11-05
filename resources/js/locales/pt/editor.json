@@ -69,6 +69,11 @@
         "redo_tooltip": "Refazer (Ctrl+Shift+Z)"
     },
     "import_subtitle_error": "Não foi possível importar a legenda.",
+    "clip_gone_reload": "Este clip não existe mais — a legenda foi atualizada na importação. A tela será recarregada.",
+    "import_failed": "Falha ao importar o arquivo.",
+    "drop_audio_on_audio_track": "Arraste o arquivo de áudio para uma faixa de áudio.",
+    "drop_subtitle_on_subtitle_track": "Arraste a legenda para uma faixa de legenda.",
+    "drop_unsupported_file": "Formato de arquivo não suportado na timeline.",
     "player": {
         "no_video": "Nenhum vídeo carregado neste capítulo.",
         "uploading": "Enviando...",

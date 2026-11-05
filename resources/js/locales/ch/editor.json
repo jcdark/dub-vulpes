@@ -69,6 +69,11 @@
         "redo_tooltip": "重做（Ctrl+Shift+Z）"
     },
     "import_subtitle_error": "无法导入字幕。",
+    "clip_gone_reload": "该剪辑已不存在——字幕已在导入时更新。页面将刷新。",
+    "import_failed": "导入文件失败。",
+    "drop_audio_on_audio_track": "请将音频文件拖放到音频轨道上。",
+    "drop_subtitle_on_subtitle_track": "请将字幕拖放到字幕轨道上。",
+    "drop_unsupported_file": "时间线不支持该文件格式。",
     "player": {
         "no_video": "此章节尚未上传视频。",
         "uploading": "上传中...",

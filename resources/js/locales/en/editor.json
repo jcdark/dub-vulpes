@@ -69,6 +69,11 @@
         "redo_tooltip": "Redo (Ctrl+Shift+Z)"
     },
     "import_subtitle_error": "Could not import the subtitle.",
+    "clip_gone_reload": "This clip no longer exists — the subtitle was re-imported. The page will reload.",
+    "import_failed": "Failed to import the file.",
+    "drop_audio_on_audio_track": "Drop the audio file on an audio track.",
+    "drop_subtitle_on_subtitle_track": "Drop the subtitle on a subtitle track.",
+    "drop_unsupported_file": "Unsupported file format for the timeline.",
     "player": {
         "no_video": "No video uploaded to this chapter.",
         "uploading": "Uploading...",

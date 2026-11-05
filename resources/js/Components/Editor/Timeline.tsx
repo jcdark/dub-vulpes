@@ -92,6 +92,8 @@ interface TimelineProps {
     onMoveClip: (trackId: number, clipId: number, newStart: number) => void;
     onImportSubtitle: (trackId: number) => void;
     onImportAudio: (trackId: number) => void;
+    /** Arquivo arrastado do sistema para a área de clips de uma faixa. */
+    onDropFile?: (track: TrackData, file: File, dropTime: number) => void;
     onSplitStems: () => void;
     onSplitClipStems: (trackId: number, clipId: number, mode: 'vocal' | 'instrumental' | 'both') => void;
     onChooseVoice: (trackId: number) => void;
@@ -522,6 +524,8 @@ interface SortableTrackRowProps {
     onSelect?: () => void;
     voiceName?: string;
     voiceAvatar?: string | null;
+    /** Arquivo arrastado do sistema para a área de clips desta faixa. */
+    onDropFile?: (track: TrackData, file: File, dropTime: number) => void;
 }
 
 function SortableTrackRow({
@@ -545,6 +549,7 @@ function SortableTrackRow({
     onSelect,
     voiceName,
     voiceAvatar,
+    onDropFile,
 }: SortableTrackRowProps) {
     const {
         attributes,
@@ -556,6 +561,17 @@ function SortableTrackRow({
     } = useSortable({ id: track.id });
 
     const config = TYPE_CONFIG[track.type];
+
+    // ---- Arrastar arquivo do sistema para a área de clips ----
+    const clipsRef = useRef<HTMLDivElement | null>(null);
+    const [fileDragOver, setFileDragOver] = useState<number | null>(null);
+    // Tempo sob o cursor: a área de clips desliza com o scroll horizontal,
+    // então rect.left já desconta o header e o scroll do container
+    const dropTimeAt = (clientX: number) => {
+        const rect = clipsRef.current?.getBoundingClientRect();
+        if (!rect) return 0;
+        return Math.max(0, (clientX - rect.left) / pixelsPerSecond);
+    };
 
     return (
         <div
@@ -596,12 +612,40 @@ function SortableTrackRow({
 
             <div
                 id={`track-row-${track.id}-clips`}
-                className="relative h-14 flex-1"
+                ref={clipsRef}
+                className={`relative h-14 flex-1 transition-colors ${fileDragOver !== null ? 'bg-sky-400/10 ring-1 ring-inset ring-sky-400/60' : ''}`}
                 style={{
-                    backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.07)' : undefined,
+                    backgroundColor: fileDragOver !== null
+                        ? undefined
+                        : isSelected ? 'rgba(56, 189, 248, 0.07)' : undefined,
                 }}
                 onContextMenu={(e) => onContextMenu(track, e)}
+                onDragOver={(e) => {
+                    // Só arquivos do sistema (o reordenar interno usa dnd-kit)
+                    if (!e.dataTransfer.types.includes('Files')) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    setFileDragOver(dropTimeAt(e.clientX));
+                }}
+                onDragLeave={(e) => {
+                    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                    setFileDragOver(null);
+                }}
+                onDrop={(e) => {
+                    if (!e.dataTransfer.types.includes('Files')) return;
+                    e.preventDefault();
+                    setFileDragOver(null);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file && onDropFile) onDropFile(track, file, dropTimeAt(e.clientX));
+                }}
             >
+                {/* Linha-guia do ponto onde o arquivo vai cair */}
+                {fileDragOver !== null && (
+                    <div
+                        className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-sky-400"
+                        style={{ left: `${fileDragOver * pixelsPerSecond}px` }}
+                    />
+                )}
                 {track.clips.map((clip) => (
                     <DraggableClip
                         key={clip.id}
@@ -643,6 +687,7 @@ export default function Timeline({
     onMoveClip,
     onImportSubtitle,
     onImportAudio,
+    onDropFile,
     onSplitStems,
     onSplitClipStems,
     onChooseVoice,
@@ -1022,6 +1067,7 @@ export default function Timeline({
                                     key={track.id}
                                     track={track}
                                     pixelsPerSecond={pixelsPerSecond}
+                                    onDropFile={onDropFile}
                                     stsDisabled={!hybridStsEnabled}
                                     onMoveClip={(clipId, newStart) =>
                                         onMoveClip(track.id, clipId, newStart)

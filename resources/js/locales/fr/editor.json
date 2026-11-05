@@ -69,6 +69,11 @@
         "redo_tooltip": "Rétablir (Ctrl+Shift+Z)"
     },
     "import_subtitle_error": "Impossible d'importer le sous-titre.",
+    "clip_gone_reload": "Ce clip n'existe plus — le sous-titre a été mis à jour. La page va être rechargée.",
+    "import_failed": "Échec de l'import du fichier.",
+    "drop_audio_on_audio_track": "Déposez le fichier audio sur une piste audio.",
+    "drop_subtitle_on_subtitle_track": "Déposez le sous-titre sur une piste de sous-titres.",
+    "drop_unsupported_file": "Format de fichier non pris en charge pour la timeline.",
     "player": {
         "no_video": "Aucune vidéo chargée dans ce chapitre.",
         "uploading": "Téléversement...",

@@ -69,6 +69,11 @@
         "redo_tooltip": "Rehacer (Ctrl+Shift+Z)"
     },
     "import_subtitle_error": "No se pudo importar el subtítulo.",
+    "clip_gone_reload": "Este clip ya no existe — el subtítulo fue actualizado. La página se recargará.",
+    "import_failed": "Fallo al importar el archivo.",
+    "drop_audio_on_audio_track": "Arrastra el archivo de audio a una pista de audio.",
+    "drop_subtitle_on_subtitle_track": "Arrastra el subtítulo a una pista de subtítulos.",
+    "drop_unsupported_file": "Formato de archivo no soportado en la línea de tiempo.",
     "player": {
         "no_video": "No hay video cargado en este capítulo.",
         "uploading": "Subiendo...",

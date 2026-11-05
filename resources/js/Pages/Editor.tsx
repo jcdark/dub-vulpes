@@ -530,6 +530,16 @@ export default function Editor({
                 }
                 setGenSteps(null);
                 setGeneratingAudio(false);
+
+                // Clip fantasma: a legenda foi re-importada (o import recria
+                // os clips com ids novos) e a tela ainda tinha o id antigo —
+                // recarrega para os ids frescos, senão o erro repete
+                if (message.includes('[App\\Models\\TrackClip]')) {
+                    void appAlert(t('editor.clip_gone_reload'), {danger: true})
+                        .then(() => window.location.reload());
+                    return;
+                }
+
                 appAlert(message);
             });
     };
@@ -977,29 +987,57 @@ export default function Editor({
         subtitleInputRef.current?.click();
     };
 
+    // ---- Importar por ARQUIVO (usado pelo input e pelo drag & drop) ----
+    const importSubtitleFile = (trackId: number, file: File) => {
+        const data = new FormData();
+        data.append('subtitle', file);
+        router.post(route('tracks.importSubtitle', [project.id, chapter.id, trackId]), data, {
+            forceFormData: true,
+            preserveScroll: true,
+            onError: (errors) => {
+                void appAlert(errors.subtitle ?? t('editor.import_failed'), {danger: true});
+            },
+        });
+    };
+
+    const importAudioFile = (trackId: number, file: File, startTime: number) => {
+        const data = new FormData();
+        data.append('audio', file);
+        data.append('start_time', String(Math.round(startTime * 1000) / 1000));
+        router.post(route('tracks.importAudio', [project.id, chapter.id, trackId]), data, {
+            forceFormData: true,
+            preserveScroll: true,
+            onError: (errors) => {
+                void appAlert(errors.audio ?? t('editor.import_failed'), {danger: true});
+            },
+        });
+    };
+
+    // ---- Arrastar arquivo do sistema para a timeline ----
+    const handleTimelineDropFile = (track: TrackData, file: File, dropTime: number) => {
+        const isAudio = /\.(mp3|flac|wav|aac|ogg|opus|wma|m4a|mp4a|weba)$/i.test(file.name);
+        const isSubtitle = /\.(srt|ass|ssa)$/i.test(file.name);
+
+        if (track.type === 'audio' && isAudio) {
+            // Áudio entra no PONTO onde o arquivo foi solto
+            importAudioFile(track.id, file, dropTime);
+            return;
+        }
+        if (track.type === 'subtitle' && isSubtitle) {
+            importSubtitleFile(track.id, file);
+            return;
+        }
+        if (isAudio) void appAlert(t('editor.drop_audio_on_audio_track'), {danger: true});
+        else if (isSubtitle) void appAlert(t('editor.drop_subtitle_on_subtitle_track'), {danger: true});
+        else void appAlert(t('editor.drop_unsupported_file'), {danger: true});
+    };
+
     const handleSubtitleSelected = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file || importTargetTrackId === null) return;
-
-        router.post(
-            route('tracks.importSubtitle', [project.id, chapter.id, importTargetTrackId]),
-            { subtitle: file },
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onSuccess: () => {
-                    setImportTargetTrackId(null);
-                    e.target.value = '';
-                },
-                onError: (errors) => {
-                    setImportTargetTrackId(null);
-                    e.target.value = '';
-                    // Sem isso a falha (validação, arquivo ruim) fica
-                    // invisível — parecia "não importou" sem motivo
-                    void appAlert(errors.subtitle ?? t('editor.import_subtitle_error'));
-                },
-            },
-        );
+        importSubtitleFile(importTargetTrackId, file);
+        setImportTargetTrackId(null);
     };
 
     // ---- Importar Áudio (context menu em faixa de áudio) ----
@@ -1010,26 +1048,11 @@ export default function Editor({
 
     const handleAudioFileSelected = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file || importAudioTargetTrackId === null) return;
-
-        router.post(
-            route('tracks.importAudio', [project.id, chapter.id, importAudioTargetTrackId]),
-            {
-                audio: file,
-                start_time: currentTime,
-            },
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onSuccess: () => {
-                    setImportAudioTargetTrackId(null);
-                    e.target.value = '';
-                },
-                onError: () => {
-                    e.target.value = '';
-                },
-            },
-        );
+        // Via menu: entra no playhead (mesmo comportamento de antes)
+        importAudioFile(importAudioTargetTrackId, file, currentTime);
+        setImportAudioTargetTrackId(null);
     };
 
     // ---- Split Vocal/Instrumental (context menu em faixa de áudio vazia) ----
@@ -1520,6 +1543,7 @@ export default function Editor({
                     duration={duration}
                     currentTime={currentTime}
                     pixelsPerSecond={PIXELS_PER_SECOND}
+                    onDropFile={handleTimelineDropFile}
                     hybridStsEnabled={generationStrategy === 'tts_sts'}
                     onToggleMute={toggleMute}
                     onAddTrack={addTrack}
