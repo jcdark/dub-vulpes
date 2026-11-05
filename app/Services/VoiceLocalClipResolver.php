@@ -63,6 +63,38 @@ class VoiceLocalClipResolver
     }
 
     /**
+     * Grava o clipe canônico a partir de uma amostra JÁ obtida (modelo do
+     * catálogo Fish buscado pelo chamador) — evita um segundo getModel.
+     * null quando a amostra não tem áudio utilizável.
+     */
+    public static function ensureFromSample(Voice $voice, ?array $sample): ?string
+    {
+        if ($voice->reference_audio_path
+            && Storage::disk('public')->exists($voice->reference_audio_path)) {
+            return $voice->reference_audio_path;
+        }
+
+        $url = $sample['audio'] ?? null;
+        if (! $url && ! empty($sample['task_id'])) {
+            $url = 'https://platform.r2.fish.audio/task/'.$sample['task_id'].'.mp3';
+        }
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+
+        $bytes = self::download($url);
+        if ($bytes === null || $bytes === '') {
+            return null;
+        }
+
+        $path = 'voices/'.$voice->id.'/reference-'.uniqid().'.mp3';
+        Storage::disk('public')->put($path, $bytes);
+        $voice->update(['reference_audio_path' => $path]);
+
+        return $path;
+    }
+
+    /**
      * Whitelist de hosts de onde o servidor pode baixar áudio de voz:
      * Fish Audio (inclusive o bucket R2 que serve as amostras pré-assinadas),
      * ElevenLabs e o bucket público de prévias no Google Storage.

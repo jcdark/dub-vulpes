@@ -96,6 +96,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/voices/{voice}/reference-audio', [VoiceController::class, 'referenceAudio'])->name('voices.reference-audio');
     Route::post('/voices/{voice}/enable-fish', [VoiceController::class, 'enableFish'])->name('voices.enableFish');
     Route::post('/voices/{voice}/make-local', [VoiceController::class, 'makeLocal'])->name('voices.makeLocal');
+    Route::post('/voices/make-local-from-catalog', [VoiceController::class, 'makeLocalFromCatalog'])->name('voices.makeLocalFromCatalog');
     Route::get('/reference-voices', [ReferenceVoiceController::class, 'index'])->name('referenceVoices.index');
     Route::get('/reference-voices/all', [ReferenceVoiceController::class, 'all'])->name('referenceVoices.all');
     Route::get('/reference-voices/recent', [ReferenceVoiceController::class, 'recent'])->name('referenceVoices.recent');

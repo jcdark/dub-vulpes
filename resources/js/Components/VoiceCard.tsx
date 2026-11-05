@@ -201,17 +201,20 @@ export default function VoiceCard({
         }
     };
 
-    // Torna local uma voz criada na nuvem (regra do dono): baixa a amostra
-    // da voz online como clipe de referência — é o que a habilita nos
-    // motores locais (Chatterbox, Drama-3, Fish Speech...)
+    // "Tornar voz local" (regra do dono): voz online → clipe de referência
+    // local, habilitando-a nos motores locais (Chatterbox, Drama-3, ...).
+    // Voz canônica existente: preenche o path dela; card do catálogo Fish:
+    // adota a voz para o usuário e baixa a amostra do catálogo
     const handleMakeLocal = async () => {
-        if (!local || makingLocal) return;
+        if (makingLocal) return;
         setMenu(null);
         setMakingLocal(true);
         try {
             const { data } = await axios.post(
-                route('voices.makeLocal', local.id),
-                {},
+                local
+                    ? route('voices.makeLocal', local.id)
+                    : route('voices.makeLocalFromCatalog'),
+                local ? {} : { fish_voice_id: voice._id },
                 { headers: { Accept: 'application/json' } },
             );
             await appAlert(data?.message ?? t('voice_card.make_local_done'), {success: true});
@@ -225,6 +228,12 @@ export default function VoiceCard({
             setMakingLocal(false);
         }
     };
+
+    // Voz pode ser tornada local: canônica com Fish e sem clipe local, ou
+    // card do catálogo Fish (fora de contexto de seleção de referência)
+    const canMakeLocal = local
+        ? Boolean(local.capabilities.fish) && !local.referenceAudioPath
+        : !onSelect && availableEngines.includes('fish');
 
     const downloadSample = async () => {
         // Pais com áudio lazy (ex.: voz fish sem amostra local) resolvem sozinhos
@@ -399,7 +408,7 @@ export default function VoiceCard({
                             {enablingFish ? t('voices.enabling') : t('voice_card.enable_fish')}
                         </button>
                     )}
-                    {local && local.capabilities.fish && !local.referenceAudioPath && (
+                    {canMakeLocal && (
                         <button
                             type="button"
                             onClick={handleMakeLocal}

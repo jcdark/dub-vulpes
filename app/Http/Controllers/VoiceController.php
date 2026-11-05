@@ -698,6 +698,80 @@ class VoiceController extends Controller
         ]);
     }
 
+    /**
+     * "Tornar voz local" para um card do CATÁLOGO Fish (voz online, sem
+     * registro local): adota a voz para o usuário (criando-a se necessário)
+     * e baixa a amostra do catálogo como clipe de referência — é o que a
+     * habilita nos motores locais (Chatterbox, Drama-3, Fish Speech...).
+     */
+    public function makeLocalFromCatalog(Request $request)
+    {
+        $validated = $request->validate([
+            'fish_voice_id' => ['required', 'string', 'max:64'],
+        ]);
+        $fishId = $validated['fish_voice_id'];
+
+        // Já adotada e local? Nada a fazer (sem chamada à API)
+        $existing = Voice::where('user_id', $request->user()->id)
+            ->where('fish_audio_voice_id', $fishId)
+            ->first();
+        if ($existing
+            && $existing->reference_audio_path
+            && Storage::disk('public')->exists($existing->reference_audio_path)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'A voz já possui clipe de referência local.',
+                'voice_id' => $existing->id,
+            ]);
+        }
+
+        // Título + amostra do catálogo em uma única chamada
+        $title = 'Voz '.$fishId;
+        $sample = null;
+        try {
+            $model = FishAudioApi::make()->getModel($fishId);
+            $title = is_string($model['title'] ?? null) ? $model['title'] : $title;
+            $sample = is_array($model['samples'][0] ?? null) ? $model['samples'][0] : null;
+        } catch (\Throwable) {
+            // sem API: voz recém-adotada ganha nome fallback; amostra null
+        }
+
+        if (! is_array($sample) && ! $existing) {
+            return response()->json([
+                'message' => 'Não foi possível obter a amostra desta voz no Fish Audio.',
+            ], 502);
+        }
+
+        $voice = $existing ?? Voice::create([
+            'user_id' => $request->user()->id,
+            'fish_audio_voice_id' => $fishId,
+            'name' => $title,
+        ]);
+
+        $path = VoiceLocalClipResolver::ensureFromSample($voice, $sample);
+        if ($path === null) {
+            // Voz recém-criada sem clipe não fica órfã
+            if ($voice->wasRecentlyCreated) {
+                $voice->delete();
+            }
+
+            return response()->json([
+                'message' => 'Nenhuma amostra disponível para baixar desta voz online.',
+            ], 422);
+        }
+
+        $voice->bindings()->updateOrCreate(
+            ['provider' => 'fish'],
+            ['provider_voice_id' => $fishId, 'status' => 'ready'],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Voz tornada local! O clipe de referência foi baixado e salvo.',
+            'voice_id' => $voice->id,
+        ]);
+    }
+
     public function downloadSample(Request $request)
     {
         $validated = $request->validate([

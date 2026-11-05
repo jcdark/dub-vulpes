@@ -70,6 +70,30 @@ class VoiceLocalBackupTest extends TestCase
         $this->assertNull($voice->fresh()->reference_audio_path);
     }
 
+    public function test_make_local_do_catalogo_para_voz_ja_local(): void
+    {
+        // Card do catálogo Fish cuja voz já foi adotada e tem clipe local:
+        // sucesso sem nenhuma chamada à API (o getModel usa curl nativo,
+        // não fake-ável — os demais caminhos cobrem pelo ensure/Http)
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $voice = Voice::create([
+            'user_id' => $user->id,
+            'name' => 'BAN CRIANÇA',
+            'fish_audio_voice_id' => 'fish-abc',
+            'reference_audio_path' => null,
+        ]);
+        Storage::disk('public')->put('voices/'.$voice->id.'/ref.mp3', 'MP3');
+        $voice->update(['reference_audio_path' => 'voices/'.$voice->id.'/ref.mp3']);
+
+        $this->actingAs($user)
+            ->postJson(route('voices.makeLocalFromCatalog'), ['fish_voice_id' => 'fish-abc'])
+            ->assertOk()
+            ->assertJson(['success' => true, 'voice_id' => $voice->id]);
+
+        $this->assertSame(1, Voice::where('user_id', $user->id)->count());
+    }
+
     public function test_backup_gera_zip_com_dados_e_audios(): void
     {
         Storage::fake('public');
