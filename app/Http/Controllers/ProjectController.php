@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\TrackClip;
 use App\Models\TrackExport;
 use App\Models\Voice;
 use Illuminate\Http\Request;
@@ -30,6 +31,17 @@ class ProjectController extends Controller
                     ->values()
                     ->map->only(['id', 'avatar_url']),
             );
+
+            // Total de itens da legenda (linhas/blocos de diálogo) do projeto:
+            // soma dos clips das faixas de legenda — badge do card (06/11/2026)
+            $subtitleTrackIds = $project->chapters
+                ->flatMap->tracks
+                ->where('type', 'subtitle')
+                ->pluck('id');
+            $project->subtitle_lines = $subtitleTrackIds->isNotEmpty()
+                ? TrackClip::whereIn('track_id', $subtitleTrackIds)->count()
+                : 0;
+
             $project->unsetRelation('chapters');
         });
 
