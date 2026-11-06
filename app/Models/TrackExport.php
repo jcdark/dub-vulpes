@@ -12,6 +12,7 @@ class TrackExport extends Model
         'user_id',
         'status',
         'file_path',
+        'options',
         'error',
         'completed_at',
     ];
@@ -20,6 +21,7 @@ class TrackExport extends Model
     {
         return [
             'completed_at' => 'datetime',
+            'options' => 'array',
         ];
     }
 

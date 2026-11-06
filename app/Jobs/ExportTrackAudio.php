@@ -63,21 +63,32 @@ class ExportTrackAudio implements ShouldQueue
                 $parts[] = $this->mixOver($tmpDir, $i, end($parts), $part, (float) $clip->start_time);
             }
 
-            // Codec final configurado em Configurações → Multimídia (os
-            // intermediários são FLAC sem perdas; só o arquivo final converte)
-            $settings = MediaCodecs::forUser($this->export->user);
-            $ext = MediaCodecs::audioExtension($settings['audio_codec']);
+            // Codec final: opções do diálogo "Salvar áudio" da exportação
+            // (formato/codec/kHz/kbps/bits); sem elas, as preferências de
+            // Configurações → Multimídia (os intermediários são FLAC sem
+            // perdas; só o arquivo final converte)
+            $options = $this->export->options;
+            if (is_array($options) && isset($options['codec'], $options['container'])) {
+                $codec = (string) $options['codec'];
+                $container = (string) $options['container'];
+                $ext = (string) ($options['ext'] ?? MediaCodecs::audioExtension($codec));
+                $bitrate = (string) $options['bitrate'];
+                $sampleRate = (string) $options['sample_rate'];
+                $bitDepth = (string) $options['bit_depth'];
+            } else {
+                $settings = MediaCodecs::forUser($this->export->user);
+                $codec = $settings['audio_codec'];
+                $container = 'mkv';
+                $ext = MediaCodecs::audioExtension($codec);
+                $bitrate = $settings['audio_bitrate'];
+                $sampleRate = $settings['audio_sample_rate'];
+                $bitDepth = $settings['audio_bit_depth'];
+            }
 
             $final = $tmpDir.'/final.'.$ext;
             $this->runFfmpeg(array_merge(
                 ['ffmpeg', '-y', '-i', end($parts)],
-                MediaCodecs::audioEncoderArgs(
-                    $settings['audio_codec'],
-                    'mkv',
-                    $settings['audio_bitrate'],
-                    $settings['audio_sample_rate'],
-                    $settings['audio_bit_depth'],
-                ),
+                MediaCodecs::audioEncoderArgs($codec, $container, $bitrate, $sampleRate, $bitDepth),
                 ['-ac', '2', $final],
             ));
 

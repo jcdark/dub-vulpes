@@ -18,6 +18,7 @@ use App\Models\Voice;
 use App\Services\SettingsRepository;
 use App\Services\Sts\StsManager;
 use App\Services\Tts\TtsManager;
+use App\Support\MediaCodecs;
 use App\Support\SettingKeys;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -388,7 +389,7 @@ class ChapterController extends Controller
      * Dispara o mixdown do capítulo (todas as faixas de áudio -> um FLAC),
      * em background via queue worker.
      */
-    public function mixdownAudio(Project $project, Chapter $chapter)
+    public function mixdownAudio(Request $request, Project $project, Chapter $chapter)
     {
         $this->authorizeAccess($project);
         abort_unless($chapter->project_id === $project->id, 404);
@@ -417,6 +418,12 @@ class ChapterController extends Controller
             'user_id' => auth()->id(),
             'kind' => 'audio',
             'status' => 'processing',
+            // Opções do diálogo "Salvar áudio" (formato/codec/kHz/kbps/bits)
+            'meta' => [
+                'audio_export' => MediaCodecs::audioExportOptions($request->only([
+                    'format', 'codec', 'sample_rate', 'bitrate', 'bit_depth',
+                ])),
+            ],
         ]);
 
         MixdownChapterAudio::dispatch($export);

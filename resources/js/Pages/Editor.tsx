@@ -6,6 +6,7 @@ import ChooseVoiceModal from '@/Components/Editor/ChooseVoiceModal';
 import ClipHistoryModal from '@/Components/Editor/ClipHistoryModal';
 import EditorHeader from '@/Components/Editor/EditorHeader';
 import EditorPlayer from '@/Components/Editor/EditorPlayer';
+import ExportAudioDialog, {AudioExportOptions, ExportAudioProgress} from '@/Components/Editor/ExportAudioDialog';
 import GenerateAudioModal from '@/Components/Editor/GenerateAudioModal';
 import GenerationStepsModal from '@/Components/Editor/GenerationStepsModal';
 import {buildModalSteps, type PlanStep} from '@/Components/Editor/generationSteps';
@@ -563,91 +564,125 @@ export default function Editor({
         window.location.href = route('tracks.exportSrt', [project.id, chapter.id, trackId]);
     };
 
-    const exportAudio = async (trackId: number) => {
-        if (exportingAudio) return;
-        setExportingAudio(true);
+    // ---- Salvar áudio (regra do dono, 06/11/2026): diálogo de formato →
+    // seletor de lugar/nome → conversão em tela → grava e avisa ----
+    const [audioExportDialog, setAudioExportDialog] = useState<{
+        mode: 'track' | 'mixdown';
+        trackId?: number;
+        defaultName: string;
+    } | null>(null);
+    const [audioExportProgress, setAudioExportProgress] = useState<{done: boolean} | null>(null);
 
-        const poller = startJobPolling<{status: string; url?: string; error?: string | null}>({
-            statusUrlFor: (exportId) => route('tracks.exportAudio.status', [project.id, chapter.id, trackId, exportId]),
-            onStatus: (data, api) => {
-                if (data.status === 'ready' && data.url) {
-                    api.stop();
-                    setExportingAudio(false);
-                    window.location.href = data.url;
-                } else if (data.status === 'failed') {
-                    api.stop();
-                    setExportingAudio(false);
-                    appAlert(data.error ?? t('editor.export_audio.failed'));
-                }
-            },
-            onGiveUp: () => {
-                setExportingAudio(false);
-                appAlert(t('editor.export_audio.status_poll_failed'));
-            },
-        });
-
-        try {
-            const { data } = await axios.get(
-                route('tracks.exportAudio', [project.id, chapter.id, trackId]),
-            );
-            if (data.status === 'ready' && data.url) {
-                // exportação cacheada: download imediato
-                setExportingAudio(false);
-                window.location.href = data.url;
-            } else {
-                poller.begin(data.id);
-            }
-        } catch (error) {
-            let message = t('editor.export_audio.start_failed');
-            if (axios.isAxiosError(error) && error.response?.data?.message) {
-                message = error.response.data.message;
-            }
-            setExportingAudio(false);
-            appAlert(message);
-        }
+    const openTrackExport = (trackId: number) => {
+        const track = localTracks.find((t) => t.id === trackId);
+        setAudioExportDialog({mode: 'track', trackId, defaultName: track?.name ?? chapter.name});
+    };
+    const openMixdownDialog = () => {
+        setAudioExportDialog({mode: 'mixdown', defaultName: `${chapter.name} - mixdown`});
     };
 
-    // ---- Mixdown do capítulo (todas as faixas -> um único FLAC) ----
-    const mixdownAudio = async () => {
-        if (mixingDown) return;
-        setMixingDown(true);
+    const sanitizeExportFilename = (name: string) =>
+        name.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 150) || 'audio';
 
-        const poller = startJobPolling<{status: string; url?: string; error?: string | null}>({
-            statusUrlFor: (exportId) => route('chapters.mixdown.status', [project.id, chapter.id, exportId]),
-            onStatus: (data, api) => {
-                if (data.status === 'ready' && data.url) {
-                    api.stop();
-                    setMixingDown(false);
-                    window.location.href = data.url;
-                } else if (data.status === 'failed') {
-                    api.stop();
-                    setMixingDown(false);
-                    appAlert(data.error ?? t('editor.mixdown.failed'));
-                }
-            },
-            onGiveUp: () => {
-                setMixingDown(false);
-                appAlert(t('editor.mixdown.status_poll_failed'));
-            },
-        });
+    /** Grava o blob no seletor (Chrome/Edge) ou download padrão (Firefox). */
+    const writeExportedFile = async (filename: string, fileHandle: unknown, url: string) => {
+        const blob = await (await fetch(url)).blob();
+        if (fileHandle && typeof (fileHandle as {createWritable?: unknown}).createWritable === 'function') {
+            const writable = await (fileHandle as {createWritable: () => Promise<{write: (b: Blob) => Promise<void>; close: () => Promise<void>}>}).createWritable();
+            await writable.write(blob);
+            await writable.close();
+            return;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    };
+
+    const runAudioExport = async (opts: AudioExportOptions) => {
+        const dialog = audioExportDialog;
+        if (!dialog) return;
+
+        const ext = ({flac: '.flac', wav: '.wav', mp3: '.mp3', m4a: '.m4a', mka: '.mka'} as Record<string, string>)[opts.format] ?? '.flac';
+        const filename = sanitizeExportFilename(opts.filename) + ext;
+
+        // 1) Lugar + nome ANTES de converter: showSaveFilePicker exige o
+        // gesto do clique (transient activation expira após o await)
+        let fileHandle: unknown = null;
+        if (typeof (window as unknown as {showSaveFilePicker?: unknown}).showSaveFilePicker === 'function') {
+            try {
+                fileHandle = await (window as unknown as {
+                    showSaveFilePicker: (o: {suggestedName: string}) => Promise<unknown>;
+                }).showSaveFilePicker({suggestedName: filename});
+            } catch {
+                return; // usuário cancelou o seletor → cancela a exportação
+            }
+        }
+
+        setAudioExportDialog(null);
+        setAudioExportProgress({done: false});
+        setExportingAudio(dialog.mode === 'track');
+        setMixingDown(dialog.mode === 'mixdown');
+
+        const params = {
+            format: opts.format,
+            codec: opts.format === 'mka' ? opts.codec : undefined,
+            sample_rate: opts.sampleRate,
+            bitrate: opts.bitrate,
+            bit_depth: opts.format === 'wav' ? opts.bitDepth : undefined,
+        };
 
         try {
-            const { data } = await axios.post(
-                route('chapters.mixdown', [project.id, chapter.id]),
-            );
-            if (data.status === 'ready' && data.url) {
-                setMixingDown(false);
-                window.location.href = data.url;
-            } else {
-                poller.begin(data.id);
-            }
-        } catch (error) {
-            let message = t('editor.mixdown.start_failed');
-            if (axios.isAxiosError(error) && error.response?.data?.message) {
-                message = error.response.data.message;
-            }
+            const url = await new Promise<string>((resolve, reject) => {
+                const poller = startJobPolling<{status: string; url?: string; error?: string | null}>({
+                    statusUrlFor: dialog.mode === 'track'
+                        ? (id) => route('tracks.exportAudio.status', [project.id, chapter.id, dialog.trackId as number, id])
+                        : (id) => route('chapters.mixdown.status', [project.id, chapter.id, id]),
+                    onStatus: (data, api) => {
+                        if (data.status === 'ready' && data.url) {
+                            api.stop();
+                            resolve(data.url);
+                        } else if (data.status === 'failed') {
+                            api.stop();
+                            reject(new Error(data.error ?? t('editor.export_audio.failed')));
+                        }
+                    },
+                    onGiveUp: () => reject(new Error(t('editor.export_audio.status_poll_failed'))),
+                });
+
+                const request = dialog.mode === 'track'
+                    ? axios.get(route('tracks.exportAudio', [project.id, chapter.id, dialog.trackId]), {params})
+                    : axios.post(route('chapters.mixdown', [project.id, chapter.id]), params);
+
+                request.then(({data}) => {
+                    if (data.status === 'ready' && data.url) {
+                        // exportação cacheada: download imediato
+                        resolve(data.url);
+                    } else {
+                        poller.begin(data.id);
+                    }
+                }).catch((error) => {
+                    let message = dialog.mode === 'track'
+                        ? t('editor.export_audio.start_failed')
+                        : t('editor.mixdown.start_failed');
+                    if (axios.isAxiosError(error) && error.response?.data?.message) {
+                        message = error.response.data.message;
+                    }
+                    reject(new Error(message));
+                });
+            });
+
+            await writeExportedFile(filename, fileHandle, url);
+            setExportingAudio(false);
             setMixingDown(false);
-            appAlert(message);
+            setAudioExportProgress({done: true});
+            setTimeout(() => setAudioExportProgress(null), 1600);
+        } catch (error) {
+            setExportingAudio(false);
+            setMixingDown(false);
+            setAudioExportProgress(null);
+            appAlert(error instanceof Error ? error.message : t('editor.export_audio.failed'), {danger: true});
         }
     };
 
@@ -1507,7 +1542,7 @@ export default function Editor({
                 transcribing={transcribing}
                 onOpenTranscribe={() => setShowTranscribeModal(true)}
                 mixingDown={mixingDown}
-                onMixdown={mixdownAudio}
+                onMixdown={openMixdownDialog}
                 videoExportActive={videoExport?.active ?? false}
                 onExportVideo={exportVideo}
                 hasVideo={hasVideo}
@@ -1571,7 +1606,7 @@ export default function Editor({
                     onConvertClipVoice={startConvertVoice}
                     onDeleteTrack={deleteTrack}
                     onExportSrt={exportSrt}
-                    onExportAudio={exportAudio}
+                    onExportAudio={openTrackExport}
                     onCreateClip={createClip}
                     selectedTrackId={selectedTrackId}
                     onSelectTrack={setSelectedTrackId}
@@ -1775,23 +1810,15 @@ export default function Editor({
                 onChange={handleAudioFileSelected}
             />
 
-            {/* Modal: Aguardando geração do áudio */}
-            <Modal
-                show={exportingAudio || mixingDown}
-                onClose={() => {}}
-                maxWidth="md"
-                dark
-            >
-                <div id="export-audio-wait" className="flex flex-col items-center gap-4 p-8 text-center">
-                    <Loader2 size={40} className="animate-spin text-sky-400" />
-                    <h2 className="text-lg font-semibold text-white">
-                        {t('editor.wait_modal.export_title')}
-                    </h2>
-                    <p className="text-sm text-gray-400">
-                        {t('editor.wait_modal.export_text')}
-                    </p>
-                </div>
-            </Modal>
+            {/* Diálogo: Salvar áudio (faixa ou mixdown) + tela de conversão */}
+            <ExportAudioDialog
+                show={audioExportDialog !== null}
+                mode={audioExportDialog?.mode ?? 'track'}
+                defaultName={audioExportDialog?.defaultName ?? chapter.name}
+                onCancel={() => setAudioExportDialog(null)}
+                onSave={runAudioExport}
+            />
+            <ExportAudioProgress stage={audioExportProgress !== null} done={audioExportProgress?.done ?? false} />
 
             {/* Modal: Progresso da conversão de vídeo (percentual + fps) */}
             <Modal

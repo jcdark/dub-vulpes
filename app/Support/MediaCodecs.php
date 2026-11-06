@@ -49,14 +49,76 @@ final class MediaCodecs
         'flac' => ['label' => 'FLAC', 'encoder' => 'flac'],
         'wav' => ['label' => 'WAV (PCM)', 'encoder' => 'pcm'],
         'aac' => ['label' => 'AAC', 'encoder' => 'aac', 'lossy' => true],
+        'opus' => ['label' => 'Opus', 'encoder' => 'libopus', 'lossy' => true],
     ];
 
-    public const AUDIO_BITRATES = ['128k', '192k', '256k', '320k'];
+    public const AUDIO_BITRATES = ['96k', '128k', '192k', '256k', '320k'];
 
-    public const AUDIO_SAMPLE_RATES = [44100, 48000];
+    public const AUDIO_SAMPLE_RATES = [32000, 44100, 48000, 96000];
 
     /** Profundidade (bits) dos codecs sem perda. */
     public const AUDIO_BIT_DEPTHS = [16, 24];
+
+    /**
+     * Formatos do diálogo "Salvar áudio" do editor (regra do dono,
+     * 06/11/2026): id → codec/container/extensão. MKA (Matroska) aceita
+     * vários codecs — o escolhido no diálogo.
+     */
+    public const AUDIO_EXPORT_FORMATS = [
+        'flac' => ['label' => 'FLAC', 'codec' => 'flac', 'container' => 'matroska', 'ext' => 'flac'],
+        'wav' => ['label' => 'WAV', 'codec' => 'wav', 'container' => 'matroska', 'ext' => 'wav'],
+        'mp3' => ['label' => 'MP3', 'codec' => 'mp3', 'container' => 'matroska', 'ext' => 'mp3'],
+        'm4a' => ['label' => 'MP4', 'codec' => 'aac', 'container' => 'mp4', 'ext' => 'm4a'],
+        'mka' => ['label' => 'MKA', 'codec' => null, 'container' => 'matroska', 'ext' => 'mka'],
+    ];
+
+    /** Codecs do contêiner MKA (escolha do usuário no diálogo). */
+    public const MKA_CODECS = ['aac', 'flac', 'mp3', 'opus'];
+
+    /**
+     * Normaliza as opções do diálogo "Salvar áudio" (formato, codec, kHz,
+     * kbps, bits) em parâmetros seguros de ffmpeg — qualquer valor fora da
+     * lista cai no padrão (FLAC 48 kHz).
+     *
+     * @return array{format: string, codec: string, container: string, ext: string, sample_rate: int, bitrate: string, bit_depth: int}
+     */
+    public static function audioExportOptions(array $input): array
+    {
+        $format = is_string($input['format'] ?? null) && isset(self::AUDIO_EXPORT_FORMATS[$input['format']])
+            ? $input['format']
+            : 'flac';
+        $spec = self::AUDIO_EXPORT_FORMATS[$format];
+
+        $codec = $spec['codec'];
+        if ($codec === null) {
+            // MKA: codec é escolha do usuário
+            $codec = is_string($input['codec'] ?? null) && in_array($input['codec'], self::MKA_CODECS, true)
+                ? $input['codec']
+                : 'aac';
+        }
+
+        $sampleRate = in_array((int) ($input['sample_rate'] ?? 0), self::AUDIO_SAMPLE_RATES, true)
+            ? (int) $input['sample_rate']
+            : 48000;
+        // libopus só suporta 16/24/48 kHz — clamp para 48k
+        if ($codec === 'opus' && ! in_array($sampleRate, [16000, 24000, 48000], true)) {
+            $sampleRate = 48000;
+        }
+
+        return [
+            'format' => $format,
+            'codec' => $codec,
+            'container' => $spec['container'],
+            'ext' => $spec['ext'],
+            'sample_rate' => $sampleRate,
+            'bitrate' => in_array($input['bitrate'] ?? null, self::AUDIO_BITRATES, true)
+                ? (string) $input['bitrate']
+                : '192k',
+            'bit_depth' => in_array((int) ($input['bit_depth'] ?? 0), self::AUDIO_BIT_DEPTHS, true)
+                ? (int) $input['bit_depth']
+                : 16,
+        ];
+    }
 
     public const DEFAULTS = [
         'video_codec' => 'x264',

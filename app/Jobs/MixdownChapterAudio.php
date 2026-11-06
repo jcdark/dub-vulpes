@@ -37,9 +37,25 @@ class MixdownChapterAudio implements ShouldQueue
     {
         $chapter = $this->export->chapter;
 
-        $settings = MediaCodecs::forUser($this->export->user);
-        $sampleRate = (int) $settings['audio_sample_rate'];
-        $ext = MediaCodecs::audioExtension($settings['audio_codec']);
+        // Opções do diálogo "Salvar áudio" da exportação; sem elas, as
+        // preferências de Configurações → Multimídia
+        $options = $this->export->meta['audio_export'] ?? null;
+        if (is_array($options) && isset($options['codec'], $options['container'])) {
+            $codec = (string) $options['codec'];
+            $container = (string) $options['container'];
+            $ext = (string) ($options['ext'] ?? MediaCodecs::audioExtension($codec));
+            $sampleRate = (int) $options['sample_rate'];
+            $bitrate = (string) $options['bitrate'];
+            $bitDepth = (string) $options['bit_depth'];
+        } else {
+            $settings = MediaCodecs::forUser($this->export->user);
+            $codec = $settings['audio_codec'];
+            $container = 'mkv';
+            $ext = MediaCodecs::audioExtension($codec);
+            $sampleRate = (int) $settings['audio_sample_rate'];
+            $bitrate = $settings['audio_bitrate'];
+            $bitDepth = $settings['audio_bit_depth'];
+        }
 
         // contêiner só restringe o vídeo: mixdown sai sempre no codec escolhido
         $mix = ChapterAudioMix::build($chapter, 0, $sampleRate);
@@ -77,11 +93,11 @@ class MixdownChapterAudio implements ShouldQueue
                     '-map', '[a]',
                 ],
                 MediaCodecs::audioEncoderArgs(
-                    $settings['audio_codec'],
-                    'mkv',
-                    $settings['audio_bitrate'],
-                    $settings['audio_sample_rate'],
-                    $settings['audio_bit_depth'],
+                    $codec,
+                    $container,
+                    $bitrate,
+                    (string) $sampleRate,
+                    $bitDepth,
                 ),
                 ['-ac', '2', $tmpOut],
             );

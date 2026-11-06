@@ -127,5 +127,29 @@
     "reference_voice": {
         "preparing": "Preparing reference voice…",
         "prepare_failed": "Could not prepare the reference voice from the clip."
+    },
+    "export_dialog": {
+        "title_track": "Save track audio",
+        "title_mixdown": "Save chapter audio (mix of all tracks)",
+        "format": "Format",
+        "codec": "Codec",
+        "sample_rate": "Sample rate",
+        "bitrate": "Bitrate",
+        "filename": "File name",
+        "filename_hint": "When saving, pick the folder and confirm the name.",
+        "desc_flac": "Lossless — identical to the original quality (larger file).",
+        "desc_wav": "Lossless (PCM) — editing standard, large file.",
+        "desc_mp3": "Plays anywhere — small size.",
+        "desc_m4a": "MP4/AAC — great for players and social media.",
+        "desc_mka": "Matroska Audio — accepts several codecs, flexible.",
+        "codec_fixed_flac": "FLAC",
+        "codec_fixed_mp3": "MP3 (LAME)",
+        "codec_fixed_m4a": "AAC (LC)",
+        "cancel": "Cancel",
+        "save": "Save",
+        "converting_title": "Converting audio...",
+        "converting_hint": "Please wait — the file is being generated in the chosen format.",
+        "done_title": "Done!",
+        "done_hint": "File saved to the chosen location."
     }
 }

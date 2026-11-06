@@ -23,6 +23,7 @@ use App\Services\SubtitleParser;
 use App\Services\Tts\Exceptions\VoiceNotBoundException;
 use App\Services\Tts\TtsManager;
 use App\Services\Tts\TtsProvider;
+use App\Support\MediaCodecs;
 use App\Support\SettingKeys;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -84,7 +85,7 @@ class TrackController extends Controller
      * Dispara a exportação dos clips de áudio em background (queue worker).
      * O frontend faz polling em exportAudioStatus e baixa via exportAudioDownload.
      */
-    public function exportAudio(Project $project, Chapter $chapter, Track $track)
+    public function exportAudio(Request $request, Project $project, Chapter $chapter, Track $track)
     {
         abort_unless($project->user_id === auth()->id(), 403);
         abort_unless($track->chapter_id === $chapter->id, 404);
@@ -92,10 +93,18 @@ class TrackController extends Controller
 
         abort_if($track->clips()->count() === 0, 422, 'Nenhum clip de áudio para exportar.');
 
-        // Reaproveita exportação concluída se a faixa não mudou desde então
+        // Opções do diálogo "Salvar áudio" (regra do dono, 06/11/2026):
+        // formato/codec/kHz/kbps/bits — normalizadas pelo catálogo multimídia
+        $options = MediaCodecs::audioExportOptions($request->only([
+            'format', 'codec', 'sample_rate', 'bitrate', 'bit_depth',
+        ]));
+
+        // Reaproveita exportação concluída se a faixa não mudou E as opções
+        // pedidas são as mesmas (formato diferente = exportação nova)
         $existing = TrackExport::where('track_id', $track->id)
             ->where('status', 'ready')
             ->where('created_at', '>', $track->updated_at)
+            ->where('options', json_encode($options))
             ->first();
         if ($existing) {
             return response()->json($this->exportPayload($existing));
@@ -105,6 +114,7 @@ class TrackController extends Controller
             'track_id' => $track->id,
             'user_id' => auth()->id(),
             'status' => 'processing',
+            'options' => $options,
         ]);
 
         ExportTrackAudio::dispatch($export);
@@ -136,7 +146,7 @@ class TrackController extends Controller
 
         return Storage::disk('public')->download(
             $export->file_path,
-            Str::slug($track->name).'.flac',
+            Str::slug($track->name).'.'.pathinfo((string) $export->file_path, PATHINFO_EXTENSION),
         );
     }
 

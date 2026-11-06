@@ -127,5 +127,29 @@
     "reference_voice": {
         "preparing": "Preparando voz de referência…",
         "prepare_failed": "Não foi possível preparar a voz de referência a partir do clip."
+    },
+    "export_dialog": {
+        "title_track": "Salvar áudio da faixa",
+        "title_mixdown": "Salvar áudio do capítulo (mix de todas as faixas)",
+        "format": "Formato",
+        "codec": "Codec",
+        "sample_rate": "Taxa de amostragem",
+        "bitrate": "Taxa de bits",
+        "filename": "Nome do arquivo",
+        "filename_hint": "Ao salvar, escolha a pasta e confirme o nome.",
+        "desc_flac": "Sem perdas — qualidade idêntica à original (maior arquivo).",
+        "desc_wav": "Sem perdas (PCM) — padrão de edição, arquivo grande.",
+        "desc_mp3": "Compatível com qualquer player — tamanho pequeno.",
+        "desc_m4a": "MP4/AAC — ideal para players e redes sociais.",
+        "desc_mka": "Matroska Audio — aceita vários codecs, flexível.",
+        "codec_fixed_flac": "FLAC",
+        "codec_fixed_mp3": "MP3 (LAME)",
+        "codec_fixed_m4a": "AAC (LC)",
+        "cancel": "Cancelar",
+        "save": "Salvar",
+        "converting_title": "Convertendo áudio...",
+        "converting_hint": "Aguarde — o arquivo está sendo gerado no formato escolhido.",
+        "done_title": "Concluído!",
+        "done_hint": "Arquivo salvo no local escolhido."
     }
 }

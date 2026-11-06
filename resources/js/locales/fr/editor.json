@@ -127,5 +127,29 @@
     "reference_voice": {
         "preparing": "Préparation de la voix de référence…",
         "prepare_failed": "Impossible de préparer la voix de référence à partir du clip."
+    },
+    "export_dialog": {
+        "title_track": "Enregistrer laudio de la piste",
+        "title_mixdown": "Enregistrer laudio du chapitre (mix de toutes les pistes)",
+        "format": "Format",
+        "codec": "Codec",
+        "sample_rate": "Fréquence déchantillonnage",
+        "bitrate": "Débit",
+        "filename": "Nom du fichier",
+        "filename_hint": "À lenregistrement, choisissez le dossier et confirmez le nom.",
+        "desc_flac": "Sans pertes — qualité identique à loriginal (fichier plus grand).",
+        "desc_wav": "Sans pertes (PCM) — standard dédition, fichier volumineux.",
+        "desc_mp3": "Compatible avec tous les lecteurs — taille réduite.",
+        "desc_m4a": "MP4/AAC — idéal pour les lecteurs et les réseaux sociaux.",
+        "desc_mka": "Matroska Audio — accepte plusieurs codecs, flexible.",
+        "codec_fixed_flac": "FLAC",
+        "codec_fixed_mp3": "MP3 (LAME)",
+        "codec_fixed_m4a": "AAC (LC)",
+        "cancel": "Annuler",
+        "save": "Enregistrer",
+        "converting_title": "Conversion audio...",
+        "converting_hint": "Patientez — le fichier est généré dans le format choisi.",
+        "done_title": "Terminé !",
+        "done_hint": "Fichier enregistré à lemplacement choisi."
     }
 }

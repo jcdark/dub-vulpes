@@ -127,5 +127,29 @@
     "reference_voice": {
         "preparing": "正在准备参考声音…",
         "prepare_failed": "无法从该剪辑准备参考声音。"
+    },
+    "export_dialog": {
+        "title_track": "保存轨道音频",
+        "title_mixdown": "保存章节音频（混音所有轨道）",
+        "format": "格式",
+        "codec": "编解码器",
+        "sample_rate": "采样率",
+        "bitrate": "比特率",
+        "filename": "文件名",
+        "filename_hint": "保存时选择文件夹并确认文件名。",
+        "desc_flac": "无损——与原始质量相同（文件较大）。",
+        "desc_wav": "无损（PCM）——编辑标准，文件较大。",
+        "desc_mp3": "兼容任何播放器——体积小。",
+        "desc_m4a": "MP4/AAC——适合播放器和社交媒体。",
+        "desc_mka": "Matroska 音频——支持多种编解码器，灵活。",
+        "codec_fixed_flac": "FLAC",
+        "codec_fixed_mp3": "MP3 (LAME)",
+        "codec_fixed_m4a": "AAC (LC)",
+        "cancel": "取消",
+        "save": "保存",
+        "converting_title": "正在转换音频...",
+        "converting_hint": "请稍候——正在按所选格式生成文件。",
+        "done_title": "完成！",
+        "done_hint": "文件已保存到所选位置。"
     }
 }
