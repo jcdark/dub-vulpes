@@ -8,5 +8,6 @@
     "none": "无",
     "view_project": "查看项目",
     "subtitle_lines": "字幕条数（对话块）",
-    "dubbings": "配音数量"
+    "dubbings": "配音数量",
+    "audio_clips": "已生成的音频块"
 }

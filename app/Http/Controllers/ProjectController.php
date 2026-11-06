@@ -147,14 +147,22 @@ class ProjectController extends Controller
             ->orderBy('id')
             ->get(['id', 'name', 'duration_seconds', 'created_at']);
 
-        // Total de itens da legenda (linhas/blocos de diálogo) de cada
-        // dublagem — badge do card de capítulo (06/11/2026)
+        // Badges do card de capítulo (06/11/2026): itens da legenda e blocos
+        // de áudio gerados (clips de faixas de áudio com arquivo pronto)
         $chapters->each(function (Chapter $chapter) {
             $subtitleTrackIds = $chapter->tracks
                 ->where('type', 'subtitle')
                 ->pluck('id');
             $chapter->subtitle_lines = $subtitleTrackIds->isNotEmpty()
                 ? TrackClip::whereIn('track_id', $subtitleTrackIds)->count()
+                : 0;
+
+            $audioTrackIds = $chapter->tracks
+                ->where('type', 'audio')
+                ->pluck('id');
+            $chapter->audio_clips = $audioTrackIds->isNotEmpty()
+                ? TrackClip::whereIn('track_id', $audioTrackIds)
+                    ->whereNotNull('media_path')->count()
                 : 0;
             $chapter->unsetRelation('tracks');
         });

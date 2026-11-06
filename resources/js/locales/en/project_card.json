@@ -8,5 +8,6 @@
     "none": "None",
     "view_project": "View project",
     "subtitle_lines": "Subtitle lines (dialogue blocks)",
-    "dubbings": "Dubbings"
+    "dubbings": "Dubbings",
+    "audio_clips": "Generated audio clips"
 }

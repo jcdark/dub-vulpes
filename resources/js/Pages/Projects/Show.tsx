@@ -22,7 +22,7 @@ import {
     useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Captions, CloudUpload, Film, Mic, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AudioLines, Captions, CloudUpload, Film, Mic, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import {
     FormEvent,
@@ -41,6 +41,8 @@ interface Chapter {
     created_at: string;
     /** Total de itens da legenda (linhas/blocos de diálogo) da dublagem. */
     subtitle_lines?: number;
+    /** Total de blocos de áudio gerados (clips com arquivo pronto). */
+    audio_clips?: number;
 }
 
 interface Props {
@@ -130,13 +132,23 @@ function SortableChapterCard({ chapter, projectId, onContextMenu }: SortableChap
             {...attributes}
             {...listeners}
         >
-            {/* Badge: total de itens da legenda (canto superior direito) */}
-            <div
-                className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full border border-white/10 bg-gray-950/85 px-2.5 py-1 text-[11px] font-semibold text-sky-300 backdrop-blur"
-                title={t('project_card.subtitle_lines')}
-            >
-                <Captions size={12} />
-                {chapter.subtitle_lines ?? 0}
+            {/* Badges (canto superior direito): itens da legenda e blocos
+                de áudio gerados, empilhados */}
+            <div className="absolute right-2 top-2 z-10 flex flex-col items-end gap-1">
+                <div
+                    className="flex items-center gap-1 rounded-full border border-white/10 bg-gray-950/85 px-2.5 py-1 text-[11px] font-semibold text-sky-300 backdrop-blur"
+                    title={t('project_card.subtitle_lines')}
+                >
+                    <Captions size={12} />
+                    {chapter.subtitle_lines ?? 0}
+                </div>
+                <div
+                    className="flex items-center gap-1 rounded-full border border-white/10 bg-gray-950/85 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur"
+                    title={t('project_card.audio_clips')}
+                >
+                    <AudioLines size={12} />
+                    {chapter.audio_clips ?? 0}
+                </div>
             </div>
 
             <div className="flex items-center gap-3">

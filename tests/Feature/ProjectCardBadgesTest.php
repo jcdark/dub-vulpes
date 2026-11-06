@@ -72,6 +72,45 @@ class ProjectCardBadgesTest extends TestCase
         $this->assertSame(2, collect($chapters)->first(fn ($c) => $c['id'] === $chapterB->id)['subtitle_lines']);
     }
 
+    public function test_show_devolve_blocos_de_audio_gerados_por_dublagem(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::create(['user_id' => $user->id, 'name' => 'Projeto']);
+        $chapter = Chapter::create([
+            'project_id' => $project->id, 'name' => 'Cap',
+            'original_video_path' => '', 'duration_seconds' => 60,
+        ]);
+
+        $audio = Track::create(['chapter_id' => $chapter->id, 'type' => 'audio', 'name' => 'Locução']);
+        $subtitle = Track::create(['chapter_id' => $chapter->id, 'type' => 'subtitle', 'name' => 'Legenda']);
+
+        // 2 blocos com áudio pronto + 1 pendente; clip de legenda não conta
+        TrackClip::create(['track_id' => $audio->id, 'start_time' => 1.0, 'end_time' => 3.0, 'media_path' => 'audio/a.mp3']);
+        TrackClip::create(['track_id' => $audio->id, 'start_time' => 5.0, 'end_time' => 7.0, 'media_path' => 'audio/b.mp3']);
+        TrackClip::create(['track_id' => $audio->id, 'start_time' => 9.0, 'end_time' => 11.0]);
+        TrackClip::create(['track_id' => $subtitle->id, 'start_time' => 1.0, 'end_time' => 3.0, 'content' => 'fala']);
+
+        $response = $this->actingAs($user)->get(route('projects.show', $project));
+
+        $chapters = $response->viewData('page')['props']['chapters'];
+        $this->assertSame(2, collect($chapters)->first(fn ($c) => $c['id'] === $chapter->id)['audio_clips']);
+    }
+
+    public function test_dublagem_sem_faixa_de_audio_tem_zero_blocos(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::create(['user_id' => $user->id, 'name' => 'Sem áudio']);
+        $chapter = Chapter::create([
+            'project_id' => $project->id, 'name' => 'Cap',
+            'original_video_path' => '', 'duration_seconds' => 30,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('projects.show', $project));
+
+        $chapters = $response->viewData('page')['props']['chapters'];
+        $this->assertSame(0, collect($chapters)->first(fn ($c) => $c['id'] === $chapter->id)['audio_clips']);
+    }
+
     public function test_dublagem_sem_legenda_tem_zero(): void
     {
         $user = User::factory()->create();
