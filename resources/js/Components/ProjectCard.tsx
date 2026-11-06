@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Captions, Film, Pencil, Trash2 } from 'lucide-react';
+import { Clapperboard, Film, Pencil, Trash2 } from 'lucide-react';
 import {
     MouseEvent as ReactMouseEvent,
     useEffect,
@@ -20,8 +20,8 @@ export interface ProjectCardProject {
     cover_path: string | null;
     cover_url?: string | null;
     duration: number; // em segundos
-    /** Total de itens da legenda (linhas/blocos de diálogo) do projeto. */
-    subtitle_lines?: number;
+    /** Total de dublagens (capítulos) do projeto. */
+    dubbings?: number;
     voices: ProjectCardVoice[];
 }
 
@@ -86,13 +86,13 @@ export default function ProjectCard({ project, onEdit, onDelete }: ProjectCardPr
                 style={{ height: 230, flex: '1 1 calc(25% - 12px)', maxWidth: 'calc(25% - 12px)' }}
                 className="project-card-item relative flex overflow-hidden rounded-lg border border-white/10 bg-gray-900 shadow-md transition hover:border-sky-500/50"
             >
-                {/* Badge: total de itens da legenda (canto superior direito) */}
+                {/* Badge: total de dublagens (canto superior direito) */}
                 <div
                     className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full border border-white/10 bg-gray-950/85 px-2.5 py-1 text-[11px] font-semibold text-sky-300 backdrop-blur"
-                    title={t('project_card.subtitle_lines')}
+                    title={t('project_card.dubbings')}
                 >
-                    <Captions size={12} />
-                    {project.subtitle_lines ?? 0}
+                    <Clapperboard size={12} />
+                    {project.dubbings ?? 0}
                 </div>
 
                 {/* Capa */}

@@ -11,14 +11,34 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Badge do card de projeto (regra do dono, 06/11/2026): total de itens da
- * legenda (clips das faixas de legenda, somando os capítulos).
+ * Badges dos cards (regra do dono, 06/11/2026):
+ * - Card de projeto: total de dublagens (capítulos).
+ * - Card de dublagem (capítulo): total de itens da legenda.
  */
-class ProjectCardSubtitleLinesTest extends TestCase
+class ProjectCardBadgesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_index_devolve_o_total_de_linhas_de_legenda(): void
+    public function test_index_devolve_o_total_de_dublagens(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::create(['user_id' => $user->id, 'name' => 'Projeto']);
+
+        // 2 dublagens
+        foreach (['Cap A', 'Cap B'] as $name) {
+            Chapter::create([
+                'project_id' => $project->id, 'name' => $name,
+                'original_video_path' => '', 'duration_seconds' => 60,
+            ]);
+        }
+
+        $response = $this->actingAs($user)->get(route('projects.index'));
+
+        $projects = $response->viewData('page')['props']['projects'];
+        $this->assertSame(2, collect($projects)->first(fn ($p) => $p['id'] === $project->id)['dubbings']);
+    }
+
+    public function test_show_devolve_itens_de_legenda_por_dublagem(): void
     {
         $user = User::factory()->create();
         $project = Project::create(['user_id' => $user->id, 'name' => 'Projeto']);
@@ -45,13 +65,14 @@ class ProjectCardSubtitleLinesTest extends TestCase
         }
         TrackClip::create(['track_id' => $audio->id, 'start_time' => 1.0, 'end_time' => 3.0]);
 
-        $response = $this->actingAs($user)->get(route('projects.index'));
+        $response = $this->actingAs($user)->get(route('projects.show', $project));
 
-        $projects = $response->viewData('page')['props']['projects'];
-        $this->assertSame(5, collect($projects)->first(fn ($p) => $p['id'] === $project->id)['subtitle_lines']);
+        $chapters = $response->viewData('page')['props']['chapters'];
+        $this->assertSame(3, collect($chapters)->first(fn ($c) => $c['id'] === $chapterA->id)['subtitle_lines']);
+        $this->assertSame(2, collect($chapters)->first(fn ($c) => $c['id'] === $chapterB->id)['subtitle_lines']);
     }
 
-    public function test_projeto_sem_legenda_tem_zero(): void
+    public function test_dublagem_sem_legenda_tem_zero(): void
     {
         $user = User::factory()->create();
         $project = Project::create(['user_id' => $user->id, 'name' => 'Sem legenda']);
@@ -62,9 +83,9 @@ class ProjectCardSubtitleLinesTest extends TestCase
         $audio = Track::create(['chapter_id' => $chapter->id, 'type' => 'audio', 'name' => 'Locução']);
         TrackClip::create(['track_id' => $audio->id, 'start_time' => 1.0, 'end_time' => 3.0]);
 
-        $response = $this->actingAs($user)->get(route('projects.index'));
+        $response = $this->actingAs($user)->get(route('projects.show', $project));
 
-        $projects = $response->viewData('page')['props']['projects'];
-        $this->assertSame(0, collect($projects)->first(fn ($p) => $p['id'] === $project->id)['subtitle_lines']);
+        $chapters = $response->viewData('page')['props']['chapters'];
+        $this->assertSame(0, collect($chapters)->first(fn ($c) => $c['id'] === $chapter->id)['subtitle_lines']);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Chapter;
 use App\Models\Project;
 use App\Models\TrackClip;
 use App\Models\TrackExport;
@@ -32,15 +33,8 @@ class ProjectController extends Controller
                     ->map->only(['id', 'avatar_url']),
             );
 
-            // Total de itens da legenda (linhas/blocos de diálogo) do projeto:
-            // soma dos clips das faixas de legenda — badge do card (06/11/2026)
-            $subtitleTrackIds = $project->chapters
-                ->flatMap->tracks
-                ->where('type', 'subtitle')
-                ->pluck('id');
-            $project->subtitle_lines = $subtitleTrackIds->isNotEmpty()
-                ? TrackClip::whereIn('track_id', $subtitleTrackIds)->count()
-                : 0;
+            // Total de dublagens (capítulos) do projeto — badge do card (06/11/2026)
+            $project->dubbings = $project->chapters->count();
 
             $project->unsetRelation('chapters');
         });
@@ -148,9 +142,22 @@ class ProjectController extends Controller
         $project->load('tags');
 
         $chapters = $project->chapters()
+            ->with(['tracks:id,chapter_id,type'])
             ->orderBy('position')
             ->orderBy('id')
             ->get(['id', 'name', 'duration_seconds', 'created_at']);
+
+        // Total de itens da legenda (linhas/blocos de diálogo) de cada
+        // dublagem — badge do card de capítulo (06/11/2026)
+        $chapters->each(function (Chapter $chapter) {
+            $subtitleTrackIds = $chapter->tracks
+                ->where('type', 'subtitle')
+                ->pluck('id');
+            $chapter->subtitle_lines = $subtitleTrackIds->isNotEmpty()
+                ? TrackClip::whereIn('track_id', $subtitleTrackIds)->count()
+                : 0;
+            $chapter->unsetRelation('tracks');
+        });
 
         $voices = Voice::whereHas('tracks', function ($query) use ($project) {
             $query->whereHas('chapter', fn ($q) => $q->where('project_id', $project->id));

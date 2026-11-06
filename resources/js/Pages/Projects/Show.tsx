@@ -22,7 +22,7 @@ import {
     useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CloudUpload, Film, Mic, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Captions, CloudUpload, Film, Mic, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import {
     FormEvent,
@@ -39,6 +39,8 @@ interface Chapter {
     name: string;
     duration_seconds: number;
     created_at: string;
+    /** Total de itens da legenda (linhas/blocos de diálogo) da dublagem. */
+    subtitle_lines?: number;
 }
 
 interface Props {
@@ -68,6 +70,7 @@ interface SortableChapterCardProps {
 }
 
 function SortableChapterCard({ chapter, projectId, onContextMenu }: SortableChapterCardProps) {
+    const { t } = useTranslation();
     const {
         attributes,
         listeners,
@@ -117,7 +120,7 @@ function SortableChapterCard({ chapter, projectId, onContextMenu }: SortableChap
                 zIndex: isDragging ? 40 : undefined,
                 opacity: isDragging ? 0.8 : undefined,
             }}
-            className={`capitulo-list group rounded-xl border border-white/10 bg-gray-900 p-4 transition hover:border-sky-500/50 ${
+            className={`capitulo-list group relative rounded-xl border border-white/10 bg-gray-900 p-4 transition hover:border-sky-500/50 ${
                 isDragging
                     ? 'cursor-grabbing shadow-2xl'
                     : pressing
@@ -127,6 +130,15 @@ function SortableChapterCard({ chapter, projectId, onContextMenu }: SortableChap
             {...attributes}
             {...listeners}
         >
+            {/* Badge: total de itens da legenda (canto superior direito) */}
+            <div
+                className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full border border-white/10 bg-gray-950/85 px-2.5 py-1 text-[11px] font-semibold text-sky-300 backdrop-blur"
+                title={t('project_card.subtitle_lines')}
+            >
+                <Captions size={12} />
+                {chapter.subtitle_lines ?? 0}
+            </div>
+
             <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400">
                     <Film size={20} />
