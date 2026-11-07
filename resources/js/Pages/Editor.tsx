@@ -236,6 +236,9 @@ export default function Editor({
 
     // ---- Modal Gerar Áudio (clip de legenda) ----
     const [generateAudioClip, setGenerateAudioClip] = useState<{ trackId: number; clipId: number } | null>(null);
+    // Modelo de geração Fish padrão do usuário (setting fish_model): o
+    // prop chega do servidor; escolha no modal vira o novo padrão
+    const [fishModelState, setFishModelState] = useState<string>(fishModel);
     // Progresso da geração (modal bloqueante): plano do job com as etapas
     // necessárias — ejeção/carga do motor, TTS e STS (mesma UX da tela TTS)
     const [genSteps, setGenSteps] = useState<{
@@ -450,6 +453,15 @@ export default function Editor({
     ) => {
         if (!generateAudioClip) return;
         setGeneratingAudio(true);
+
+        // Regra do dono (07/11/2026): o modelo Fish escolhido no modal vira
+        // o padrão (setting fish_model, a mesma das configurações) — persiste
+        // silenciosamente e as próximas aberturas do modal já trazem ele
+        if (engine === 'fish' && model && model !== fishModelState) {
+            setFishModelState(model);
+            void axios.post(route('settings.engines.fish-model.store'), {model})
+                .catch(() => {/* silencioso: a geração não depende do save */});
+        }
 
         // Modal bloqueante de progresso (todas as engines): o plano chega do
         // job — ejeção/carga do motor local, TTS e STS quando houver
@@ -1719,7 +1731,7 @@ export default function Editor({
                 voices={voices}
                 fallbackTrackId={fallbackTrackId}
                 fishModels={fishModels}
-                fishModel={fishModel}
+                fishModel={fishModelState}
                 // Locutor já marcado (regra do dono): edição de áudio → a
                 // faixa/voz do clip; criação → o modal casa a faixa de áudio
                 // alvo (fallbackTrackId) ou a primeira disponível
