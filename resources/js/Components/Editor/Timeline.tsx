@@ -761,7 +761,14 @@ export default function Timeline({
                 : e.deltaMode === 2
                     ? e.deltaY * el.clientWidth
                     : e.deltaY;
+            // O conteúdo largo vive no filho interno (overflow-y-auto): por
+            // spec seu overflow-x vira auto e é ELE quem efetivamente rola —
+            // o container externo nem transborda (scrollLeft fica em 0).
+            // Aplicar nos dois cobre os dois casos: o que não transborda
+            // simplesmente ignora a mudança.
             el.scrollLeft += dy;
+            const inner = el.querySelector<HTMLElement>('#timeline-tracks-scroll');
+            if (inner) inner.scrollLeft += dy;
         };
         el.addEventListener('wheel', onWheel, { passive: false });
         return () => el.removeEventListener('wheel', onWheel);
