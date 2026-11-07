@@ -721,6 +721,7 @@ export default function Timeline({
     );
 
     const [activeTrackId, setActiveTrackId] = useState<number | null>(null);
+    const scrollRef = useRef<HTMLDivElement | null>(null);
     const [contextMenu, setContextMenu] = useState<{
         x: number;
         y: number;
@@ -743,6 +744,28 @@ export default function Timeline({
     const visibleTracks = tracks.filter((t) => t.type !== 'video');
 
     const timelineWidth = Math.max(duration * pixelsPerSecond, 600);
+
+    // Scroll do mouse rola a timeline na horizontal (pedido do dono,
+    // 07/11/2026): pra baixo avança, pra cima retrocede. Listener nativo
+    // non-passive porque o onWheel do React é passive e o preventDefault
+    // nele não funciona — o scroll vertical do elemento interno vencia.
+    useEffect(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const onWheel = (e: WheelEvent) => {
+            if (e.deltaY === 0) return; // deltaX puro (trackpad/shift): nativo
+            e.preventDefault();
+            // Firefox reporta deltaMode em linhas/páginas, não pixels
+            const dy = e.deltaMode === 1
+                ? e.deltaY * 40
+                : e.deltaMode === 2
+                    ? e.deltaY * el.clientWidth
+                    : e.deltaY;
+            el.scrollLeft += dy;
+        };
+        el.addEventListener('wheel', onWheel, { passive: false });
+        return () => el.removeEventListener('wheel', onWheel);
+    }, []);
 
     const handleDragStart = (event: DragStartEvent) => {
         setActiveTrackId(event.active.id as number);
@@ -991,13 +1014,8 @@ export default function Timeline({
                 {/* Área rolável */}
                     <div
                         id="timeline-scroll"
+                        ref={scrollRef}
                         className="relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
-                        onWheel={(e) => {
-                            if (e.deltaY !== 0) {
-                                e.preventDefault();
-                                e.currentTarget.scrollLeft += e.deltaY;
-                            }
-                        }}
                         onClick={(e) => {
                             if (e.button !== 0) return;
                             // seek apenas ao clicar na régua
