@@ -1,8 +1,11 @@
 {
     "title": "Choisir le Narrateur",
     "my_voices": "Mes voix",
+    "local_only_voices": "Voix locales",
     "local_voices_count_one": "{{count}} voix",
     "local_voices_count_other": "{{count}} voix",
+    "local_only_count_one": "{{count}} voix locale",
+    "local_only_count_other": "{{count}} voix locales",
     "loading": "Chargement...",
     "voices_count_one": "{{count}} voix",
     "voices_count_other": "{{count}} voix",

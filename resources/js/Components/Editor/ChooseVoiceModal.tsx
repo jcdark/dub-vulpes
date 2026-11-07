@@ -55,7 +55,7 @@ export default function ChooseVoiceModal({
     localVoices = [],
 }: ChooseVoiceModalProps) {
     const { t } = useTranslation('translation', {keyPrefix: 'choose_voice'});
-    const [tab, setTab] = useState<'local' | 'catalog'>('catalog');
+    const [tab, setTab] = useState<'local' | 'catalog' | 'localOnly'>('catalog');
     const [chosenLocalId, setChosenLocalId] = useState<number | null>(null);
     const [localQuery, setLocalQuery] = useState('');
     const [search, setSearch] = useState('');
@@ -315,6 +315,15 @@ export default function ChooseVoiceModal({
         () => localCardData.filter(({entry}) => !entry.fish_audio_voice_id),
         [localCardData],
     );
+    // Aba "Vozes locais": só as canônicas COM referência de áudio local
+    // (reference_audio_path) — mesmo critério do filtro da tela Vozes
+    const localOnlyCards = useMemo(
+        () => localCardData.filter(({entry}) => entry.reference_audio_path !== null),
+        [localCardData],
+    );
+    // Cards locais exibidos conforme a aba: Minhas vozes (canônicas sem
+    // binding Fish + catálogo self) ou Vozes locais (referência local)
+    const shownLocalEntries = tab === 'localOnly' ? localOnlyCards : localWithoutFish;
     const [mineItems, setMineItems] = useState<FishVoice[]>([]);
     const [mineTotal, setMineTotal] = useState(0);
     const [mineHasMore, setMineHasMore] = useState(false);
@@ -390,33 +399,54 @@ export default function ChooseVoiceModal({
                     </h2>
                     <div className="flex items-center gap-2">
                         {onConfirmLocal && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setTab(tab === 'local' ? 'catalog' : 'local');
-                                    setChosenLocalId(null);
-                                    setChosenId(null);
-                                }}
-                                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                                    tab === 'local'
-                                        ? 'bg-emerald-500 text-gray-950'
-                                        : 'border border-gray-700 bg-gray-800 text-gray-400 hover:text-white'
-                                }`}
-                            >
-                                {t('my_voices')}
-                            </button>
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setTab(tab === 'local' ? 'catalog' : 'local');
+                                        setChosenLocalId(null);
+                                        setChosenId(null);
+                                    }}
+                                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                                        tab === 'local'
+                                            ? 'bg-emerald-500 text-gray-950'
+                                            : 'border border-gray-700 bg-gray-800 text-gray-400 hover:text-white'
+                                    }`}
+                                >
+                                    {t('my_voices')}
+                                </button>
+                                {/* Vozes locais: canônicas com referência de
+                                    áudio local (mesmo critério da tela Vozes) */}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setTab(tab === 'localOnly' ? 'catalog' : 'localOnly');
+                                        setChosenLocalId(null);
+                                        setChosenId(null);
+                                    }}
+                                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                                        tab === 'localOnly'
+                                            ? 'bg-sky-500 text-gray-950'
+                                            : 'border border-gray-700 bg-gray-800 text-gray-400 hover:text-white'
+                                    }`}
+                                >
+                                    {t('local_only_voices')}
+                                </button>
+                            </>
                         )}
                         <span className="text-xs text-gray-500">
                             {tab === 'local'
                                 ? t('local_voices_count', { count: localWithoutFish.length + mineTotal })
-                                : loading
-                                    ? t('loading')
-                                    : t('voices_count', { count: result.total })}
+                                : tab === 'localOnly'
+                                    ? t('local_only_count', { count: localOnlyCards.length })
+                                    : loading
+                                        ? t('loading')
+                                        : t('voices_count', { count: result.total })}
                         </span>
                     </div>
                 </div>
 
-                {tab === 'local' ? (
+                {tab !== 'catalog' ? (
                     <div className="mt-4 flex min-h-0 flex-1 flex-col">
                         {/* Regra: todo seletor de voz filtra pelo nome digitado */}
                         <div className="relative mb-3 max-w-md">
@@ -432,7 +462,9 @@ export default function ChooseVoiceModal({
                             />
                         </div>
                         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-                        {localWithoutFish.length === 0 && mineItems.length === 0 ? (
+                        {(tab === 'localOnly'
+                            ? localOnlyCards.length === 0
+                            : localWithoutFish.length === 0 && mineItems.length === 0) ? (
                             <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-gray-500">
                                 <Mic size={32} className="text-gray-700" />
                                 {mineLoading ? t('loading') : t('no_local_voices')}
@@ -444,10 +476,10 @@ export default function ChooseVoiceModal({
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                                {/* Vozes canônicas sem binding Fish: locais puras e
-                                    importadas do ElevenLabs — não existem no catálogo
-                                    self do Fish Audio */}
-                                {localWithoutFish.map(({ card, entry }) => {
+                                {/* Minhas vozes: canônicas sem binding Fish
+                                    (locais puras e importadas do ElevenLabs);
+                                    Vozes locais: só as com referência local */}
+                                {shownLocalEntries.map(({ card, entry }) => {
                                     // Usável = a voz gera em ALGUMA engine (fish,
                                     // elevenlabs, chatterbox, qwen3...). O critério
                                     // antigo (capabilities fish/local) apagava as
@@ -501,8 +533,9 @@ export default function ChooseVoiceModal({
 
                                 {/* Catálogo self do usuário (Fish Audio): scroll
                                     infinito — escolher aqui adota a voz e cria o
-                                    registro canônico no confirm */}
-                                {mineItems.map((voice) => (
+                                    registro canônico no confirm. Só na aba
+                                    "Minhas vozes" (vozes locais não tem catálogo) */}
+                                {tab === 'local' && mineItems.map((voice) => (
                                     <VoiceCard
                                         key={voice._id}
                                         voice={voice}
@@ -515,13 +548,13 @@ export default function ChooseVoiceModal({
                                     />
                                 ))}
 
-                                {mineLoading && (
+                                {tab === 'local' && mineLoading && (
                                     <p className="col-span-full py-4 text-center text-sm text-gray-500">
                                         {t('loading')}
                                     </p>
                                 )}
                                 {/* Sentinel do scroll infinito */}
-                                <div ref={mineSentinelRef} className="col-span-full h-1" />
+                                {tab === 'local' && <div ref={mineSentinelRef} className="col-span-full h-1" />}
                             </div>
                         )}
                         </div>
@@ -747,7 +780,7 @@ export default function ChooseVoiceModal({
 
                 {/* Ações */}
                 <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
-                    {tab === 'local' ? (
+                    {tab !== 'catalog' ? (
                         <span className="text-xs text-gray-500">
                             {chosenLocalId !== null
                                 ? t('selected_speaker', {
@@ -785,14 +818,15 @@ export default function ChooseVoiceModal({
                             type="button"
                             disabled={
                                 processing
-                                || (tab === 'local'
+                                || (tab !== 'catalog'
                                     ? chosenLocalId === null && chosenId === null
                                     : chosenId === null)
                             }
                             onClick={() => {
-                                if (tab === 'local') {
-                                    // Voz canônica (sem Fish) direto; voz do catálogo
-                                    // self passa pelo onConfirm, que adota/cria
+                                if (tab !== 'catalog') {
+                                    // Voz canônica (local ou de "Minhas vozes")
+                                    // direto; voz do catálogo self passa pelo
+                                    // onConfirm, que adota/cria
                                     if (chosenLocalId !== null && onConfirmLocal) onConfirmLocal(chosenLocalId);
                                     else if (chosenId !== null) onConfirm(chosenId);
                                 } else if (chosenId !== null) {

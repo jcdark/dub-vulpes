@@ -1,8 +1,11 @@
 {
     "title": "Elegir Locutor",
     "my_voices": "Mis voces",
+    "local_only_voices": "Voces locales",
     "local_voices_count_one": "{{count}} voz",
     "local_voices_count_other": "{{count}} voces",
+    "local_only_count_one": "{{count}} voz local",
+    "local_only_count_other": "{{count}} voces locales",
     "loading": "Cargando...",
     "voices_count_one": "{{count}} voz",
     "voices_count_other": "{{count}} voces",

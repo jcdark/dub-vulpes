@@ -1,8 +1,11 @@
 {
     "title": "Choose Speaker",
     "my_voices": "My voices",
+    "local_only_voices": "Local voices",
     "local_voices_count_one": "{{count}} voice",
     "local_voices_count_other": "{{count}} voices",
+    "local_only_count_one": "{{count}} local voice",
+    "local_only_count_other": "{{count}} local voices",
     "loading": "Loading...",
     "voices_count_one": "{{count}} voice",
     "voices_count_other": "{{count}} voices",

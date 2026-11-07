@@ -1,8 +1,11 @@
 {
     "title": "选择说话人",
     "my_voices": "我的语音",
+    "local_only_voices": "本地语音",
     "local_voices_count_one": "{{count}} 个语音",
     "local_voices_count_other": "{{count}} 个语音",
+    "local_only_count_one": "{{count}} 个本地语音",
+    "local_only_count_other": "{{count}} 个本地语音",
     "loading": "加载中...",
     "voices_count_one": "{{count}} 个语音",
     "voices_count_other": "{{count}} 个语音",
