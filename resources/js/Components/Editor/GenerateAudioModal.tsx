@@ -51,6 +51,8 @@ interface GenerateAudioModalProps {
     /** Modelos de geração Fish Audio (radios) e o modelo corrente do usuário. */
     fishModels?: {id: string; label: string}[];
     fishModel?: string;
+    /** Escolha de modelo Fish: persiste o padrão por baixo, sem recarregar. */
+    onModelChange?: (model: string) => void;
     /**
      * Locutor já marcado na abertura (regra do dono): edição de áudio → a
      * faixa/voz do próprio clip; criação → a voz da faixa de áudio alvo.
@@ -89,6 +91,7 @@ export default function GenerateAudioModal({
                                                fallbackTrackId = null,
                                                fishModels = [],
                                                fishModel = 's2.1-pro',
+                                               onModelChange,
                                                initialSpeakerTrackId = null,
                                                initialSpeakerVoiceId = null,
                                                onClose,
@@ -333,6 +336,13 @@ export default function GenerateAudioModal({
                         emotions={emotions}
                         rows={3}
                         autoFocus
+                        onKeyDown={(e) => {
+                            // Shift+Enter gera o áudio (mesmo efeito do botão)
+                            if (e.key === 'Enter' && e.shiftKey) {
+                                e.preventDefault();
+                                void submit();
+                            }
+                        }}
                     />
 
                     {engines.length > 0 && (
@@ -454,7 +464,12 @@ export default function GenerateAudioModal({
                                                     name="generate-audio-model"
                                                     value={option.id}
                                                     checked={model === option.id}
-                                                    onChange={() => setModel(option.id)}
+                                                    onChange={() => {
+                                                        setModel(option.id);
+                                                        // Escolha já persiste o padrão por
+                                                        // baixo (sem recarregar página)
+                                                        onModelChange?.(option.id);
+                                                    }}
                                                     className="h-4 w-4 accent-sky-500"
                                                 />
                                                 {option.label}

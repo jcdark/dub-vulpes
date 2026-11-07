@@ -13,6 +13,9 @@ interface EmotionTextareaProps {
     disabled?: boolean;
     autoFocus?: boolean;
     maxLength?: number;
+    /** Atalho do chamador (ex.: Shift+Enter = gerar). Roda ANTES da
+        navegação do dropdown; se prevenir o default, ele não continua. */
+    onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 }
 
 /**
@@ -32,6 +35,7 @@ export default function EmotionTextarea({
     disabled,
     autoFocus = false,
     maxLength,
+    onKeyDown,
 }: EmotionTextareaProps) {
     const { i18n } = useTranslation();
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -93,6 +97,13 @@ export default function EmotionTextarea({
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        // Atalho do chamador (ex.: Shift+Enter = gerar) tem prioridade:
+        // prevenindo o default, a navegação do dropdown nem continua
+        if (onKeyDown) {
+            onKeyDown(e);
+            if (e.defaultPrevented) return;
+        }
+
         if (!dropdown || filtered.length === 0) return;
 
         if (e.key === 'ArrowDown') {

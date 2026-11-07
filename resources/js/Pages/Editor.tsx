@@ -239,6 +239,15 @@ export default function Editor({
     // Modelo de geração Fish padrão do usuário (setting fish_model): o
     // prop chega do servidor; escolha no modal vira o novo padrão
     const [fishModelState, setFishModelState] = useState<string>(fishModel);
+
+    // Escolha do modelo no modal persiste POR BAIXO (setting fish_model, a
+    // mesma das configurações) sem recarregar nada — as próximas aberturas
+    // do modal já trazem ele pré-selecionado (regra do dono, 07/11/2026)
+    const changeFishModel = (model: string) => {
+        setFishModelState(model);
+        void axios.post(route('settings.engines.fish-model.store'), {model})
+            .catch(() => {/* silencioso: a geração não depende do save */});
+    };
     // Progresso da geração (modal bloqueante): plano do job com as etapas
     // necessárias — ejeção/carga do motor, TTS e STS (mesma UX da tela TTS)
     const [genSteps, setGenSteps] = useState<{
@@ -454,15 +463,6 @@ export default function Editor({
         if (!generateAudioClip) return;
         setGeneratingAudio(true);
 
-        // Regra do dono (07/11/2026): o modelo Fish escolhido no modal vira
-        // o padrão (setting fish_model, a mesma das configurações) — persiste
-        // silenciosamente e as próximas aberturas do modal já trazem ele
-        if (engine === 'fish' && model && model !== fishModelState) {
-            setFishModelState(model);
-            void axios.post(route('settings.engines.fish-model.store'), {model})
-                .catch(() => {/* silencioso: a geração não depende do save */});
-        }
-
         // Modal bloqueante de progresso (todas as engines): o plano chega do
         // job — ejeção/carga do motor local, TTS e STS quando houver
         const ttsEngineId = engine ?? engineDefault;
@@ -506,7 +506,9 @@ export default function Editor({
                     setGenSteps(null);
                     setGenerateAudioClip(null);
                     refreshEngineStatuses();
-                    router.reload();
+                    // Atualiza os dados SEM remontar a tela: sem reset de
+                    // scroll/zoom/tempo da timeline (regra do dono, 07/11/2026)
+                    router.reload({ preserveScroll: true, preserveState: true });
                 } else if (data.status === 'failed') {
                     api.stop();
                     setGeneratingAudio(false);
@@ -1732,6 +1734,7 @@ export default function Editor({
                 fallbackTrackId={fallbackTrackId}
                 fishModels={fishModels}
                 fishModel={fishModelState}
+                onModelChange={changeFishModel}
                 // Locutor já marcado (regra do dono): edição de áudio → a
                 // faixa/voz do clip; criação → o modal casa a faixa de áudio
                 // alvo (fallbackTrackId) ou a primeira disponível
