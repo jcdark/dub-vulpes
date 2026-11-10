@@ -1029,7 +1029,9 @@ class VoiceController extends Controller
             // Todos normalizam a resposta para candidates[].
             'engine' => ['nullable', 'string', Rule::in(['fish', 'elevenlabs', 'qwen3', 'omnivoice'])],
             'instruction' => ['required', 'string', 'min:1', 'max:2000'],
-            'reference_text' => ['nullable', 'string', 'max:150'],
+            // Texto da prévia: ~600 chars ≈ 30s+ de fala (pedido do dono,
+            // 09/11/2026) — a duração da candidata deriva do texto
+            'reference_text' => ['nullable', 'string', 'max:600'],
             'language' => ['nullable', 'string', 'max:10'], // aceita tags BCP-47 como pt-BR
             'n' => ['nullable', 'integer', 'min:1', 'max:4'],
             'speed' => ['nullable', 'numeric', 'gt:0', 'max:3'],

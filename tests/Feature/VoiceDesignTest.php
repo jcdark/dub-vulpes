@@ -121,6 +121,46 @@ class VoiceDesignTest extends TestCase
             ->assertJsonPath('candidates.0.audio_base64', base64_encode('PREVIEW-1'));
     }
 
+    public function test_design_aceita_previa_de_600_caracteres_e_rejeita_601(): void
+    {
+        // ~600 chars ≈ 30s+ de fala (pedido do dono, 09/11/2026)
+        Http::fake(function ($request) {
+            if (str_contains((string) $request->url(), '/voice-design')) {
+                $outPath = $request['out_path'];
+                file_put_contents($outPath, 'RIFF-wav-bytes');
+
+                return Http::response(['out_path' => $outPath, 'sample_rate' => 24000, 'duration' => 31.2]);
+            }
+
+            return Http::response([], 200);
+        });
+
+        $user = User::factory()->create();
+        // mb_* porque o limite do Laravel conta CARACTERES (str_pad conta bytes)
+        $long = mb_substr(str_repeat('Cena final de dublagem com emoção intensa. ', 30), 0, 600);
+
+        $this->actingAs($user)
+            ->postJson(route('voices.design'), [
+                'engine' => 'qwen3',
+                'instruction' => 'Voz feminina dramática de anime',
+                'reference_text' => $long,
+            ])
+            ->assertOk()
+            ->assertJsonPath('candidates.0.duration_ms', 31200);
+
+        Http::assertSent(fn ($request) => str_contains((string) $request->url(), '/voice-design')
+            && str_starts_with((string) $request['text'], 'Cena final')
+            && mb_strlen((string) $request['text']) === 600);
+
+        $this->actingAs($user)
+            ->postJson(route('voices.design'), [
+                'engine' => 'qwen3',
+                'instruction' => 'Voz feminina dramática de anime',
+                'reference_text' => $long.'x',
+            ])
+            ->assertStatus(422);
+    }
+
     public function test_design_elevenlabs_sem_chave_retorna_erro(): void
     {
         $user = User::factory()->create();

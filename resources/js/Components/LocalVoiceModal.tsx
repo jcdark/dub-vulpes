@@ -13,6 +13,10 @@ interface LocalVoiceModalProps {
     onClose: () => void;
     /** Engines TTS locais (config/engines.php) para o select de motor. */
     localEngines?: {id: string; label: string}[];
+    /** Áudio pré-anexado (candidata do voice design) — esconde o upload. */
+    initialAudio?: File | null;
+    /** Callback de sucesso (fluxo usado dentro do CreateVoiceModal). */
+    onCreated?: () => void;
 }
 
 /**
@@ -20,7 +24,7 @@ interface LocalVoiceModalProps {
  * + texto de exemplo + motor local preferido — com os mesmos campos do
  * modelo Fish Audio: idioma (bandeira PT-BR/PT-PT etc.), tags e avatar.
  */
-export default function LocalVoiceModal({open, onClose, localEngines = []}: LocalVoiceModalProps) {
+export default function LocalVoiceModal({open, onClose, localEngines = [], initialAudio = null, onCreated}: LocalVoiceModalProps) {
     const {t} = useTranslation();
     const {data, setData, post, processing, errors, reset} = useForm<{
         name: string;
@@ -54,6 +58,9 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
             reset();
             setFileError(null);
             setRightsConfirmed(false);
+            // Candidata do voice design: áudio já vem anexado (bloco de
+            // upload/gravar fica oculto — regra do dono, 09/11/2026)
+            if (initialAudio) setData('reference_audio', initialAudio);
         }
     }, [open, reset]);
 
@@ -77,7 +84,9 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                     .filter((tag) => tag !== '')
                     .slice(0, 20),
             }),
-            onSuccess: () => onClose(),
+            onSuccess: () => {
+                onCreated ? onCreated() : onClose();
+            },
         });
     };
 
@@ -110,6 +119,13 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                         <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
                             {t('local_voice.clip_label')}
                         </span>
+                        {initialAudio ? (
+                            // Clipe da candidata gerada por IA: sem upload
+                            <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 text-xs text-emerald-300">
+                                <Mic size={14}/>
+                                {initialAudio.name} · {(initialAudio.size / 1024).toFixed(0)} KB
+                            </div>
+                        ) : (
                         <div className="flex items-stretch gap-2">
                             <button
                                 type="button"
@@ -129,6 +145,7 @@ export default function LocalVoiceModal({open, onClose, localEngines = []}: Loca
                                 }}
                             />
                         </div>
+                        )}
                         <input
                             ref={fileInputRef}
                             type="file"

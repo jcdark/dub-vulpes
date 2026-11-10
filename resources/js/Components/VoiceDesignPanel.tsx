@@ -1,4 +1,4 @@
-import {AlertCircle, Download, Loader2, Pause, Play, UserPlus} from 'lucide-react';
+import {AlertCircle, Download, HardDriveUpload, Loader2, Pause, Play, UserPlus} from 'lucide-react';
 import {FormEvent, useEffect, useRef, useState} from 'react';
 import axios from 'axios';
 import {useTranslation} from 'react-i18next';
@@ -31,6 +31,8 @@ interface VoiceDescriptor {
 interface VoiceDesignPanelProps {
     /** Presente → mostra "Usar voz como referência" em cada candidata. */
     onUseAsReference?: (file: File) => void;
+    /** Presente → mostra "Criar voz local" em cada candidata (dublagem). */
+    onCreateLocalVoice?: (file: File) => void;
     /** Modo compacto para uso dentro de abas/modais menores. */
     compact?: boolean;
 }
@@ -69,7 +71,7 @@ const tokenBeforeCaret = (text: string, caret: number) =>
  * catálogo de voice_descriptors (lista em português, insere o nome em
  * inglês).
  */
-export default function VoiceDesignPanel({onUseAsReference, compact = false}: VoiceDesignPanelProps) {
+export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, compact = false}: VoiceDesignPanelProps) {
     const {t, i18n} = useTranslation();
     const [engines, setEngines] = useState<DesignEngines | null>(null);
     const [engine, setEngine] = useState<keyof DesignEngines>('qwen3');
@@ -261,6 +263,11 @@ export default function VoiceDesignPanel({onUseAsReference, compact = false}: Vo
         onUseAsReference?.(decodeWav(candidate));
     };
 
+    const createLocalVoice = (candidate: Candidate) => {
+        stopAudio();
+        onCreateLocalVoice?.(decodeWav(candidate));
+    };
+
     return (
         <form onSubmit={submit} className={compact ? 'flex flex-col gap-3' : 'flex flex-col gap-4'}>
             <label className="flex flex-col gap-1">
@@ -383,11 +390,14 @@ export default function VoiceDesignPanel({onUseAsReference, compact = false}: Vo
                 <textarea
                     value={referenceText}
                     onChange={(e) => setReferenceText(e.target.value)}
-                    rows={2}
-                    maxLength={150}
+                    rows={3}
+                    maxLength={600}
                     placeholder={t('voice_design.preview_text_placeholder')}
                     className="rounded-md border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
                 />
+                <span className="text-[11px] text-gray-500">
+                    {t('voice_design.preview_text_hint')}
+                </span>
             </label>
 
             {Object.keys(errors).length > 0 && (
@@ -435,6 +445,17 @@ export default function VoiceDesignPanel({onUseAsReference, compact = false}: Vo
                                     >
                                         <UserPlus size={12}/>
                                         {t('voice_design.use_as_reference')}
+                                    </button>
+                                )}
+                                {onCreateLocalVoice && (
+                                    <button
+                                        type="button"
+                                        onClick={() => createLocalVoice(candidate)}
+                                        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 px-2 py-1 text-xs text-emerald-300 transition hover:bg-emerald-500/10"
+                                        title={t('voice_design.create_local_title')}
+                                    >
+                                        <HardDriveUpload size={12}/>
+                                        {t('voice_design.create_local')}
                                     </button>
                                 )}
                                 <button

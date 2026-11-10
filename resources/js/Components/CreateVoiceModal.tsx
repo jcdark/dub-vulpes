@@ -2,11 +2,14 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import VoiceDesignPanel from '@/Components/VoiceDesignPanel';
+import LocalVoiceModal from '@/Components/LocalVoiceModal';
 import { AddReferenceVoiceModal, ReferenceVoiceOption } from '@/Components/Editor/ReferenceVoiceModal';
 
 interface Props {
     open: boolean;
     onClose: () => void;
+    /** Engines TTS locais (config/engines.php) para o modal de voz local. */
+    localEngines?: { id: string; label: string }[];
 }
 
 /**
@@ -14,15 +17,16 @@ interface Props {
  * ElevenLabs / Qwen3 TTS / OmniVoice, as duas últimas locais) via
  * VoiceDesignPanel. Cada candidata pode ser salva direto como voz de
  * referência — o botão abre o modal de cadastro de referência com o áudio já
- * anexado (só falta nome + avatar).
+ * anexado (só falta nome + avatar) — ou virar voz local de dublagem pelo
+ * "Criar voz local" (mesmo fluxo do "Nova voz local", clipe já anexado).
  */
-export default function CreateVoiceModal({ open, onClose }: Props) {
+export default function CreateVoiceModal({ open, onClose, localEngines = [] }: Props) {
     const { t } = useTranslation();
     const [referenceOpen, setReferenceOpen] = useState(false);
     const [referenceAudio, setReferenceAudio] = useState<File | null>(null);
+    const [localVoiceOpen, setLocalVoiceOpen] = useState(false);
+    const [localVoiceAudio, setLocalVoiceAudio] = useState<File | null>(null);
     const [createdMessage, setCreatedMessage] = useState<string | null>(null);
-
-    if (!open) return null;
 
     return (
         // Fechamento só pelos botões (X/Fechar): o clique fora não fecha
@@ -58,6 +62,11 @@ export default function CreateVoiceModal({ open, onClose }: Props) {
                             setReferenceAudio(file);
                             setReferenceOpen(true);
                         }}
+                        onCreateLocalVoice={(file) => {
+                            setCreatedMessage(null);
+                            setLocalVoiceAudio(file);
+                            setLocalVoiceOpen(true);
+                        }}
                     />
                 </div>
             </div>
@@ -70,6 +79,17 @@ export default function CreateVoiceModal({ open, onClose }: Props) {
                     setReferenceOpen(false);
                     setCreatedMessage(t('voice_design.reference_created', {name: voice.name}));
                 }}
+            />
+
+            <LocalVoiceModal
+                open={localVoiceOpen}
+                initialAudio={localVoiceAudio}
+                onClose={() => setLocalVoiceOpen(false)}
+                onCreated={() => {
+                    setLocalVoiceOpen(false);
+                    setCreatedMessage(t('voice_design.local_created'));
+                }}
+                localEngines={localEngines}
             />
         </div>
     );

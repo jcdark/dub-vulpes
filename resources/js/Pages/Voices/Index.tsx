@@ -709,7 +709,7 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
             </div>
 
             <CloneVoiceModal open={cloneOpen} onClose={() => setCloneOpen(false)} />
-            <CreateVoiceModal open={createOpen} onClose={() => setCreateOpen(false)} />
+            <CreateVoiceModal open={createOpen} onClose={() => setCreateOpen(false)} localEngines={localEngines} />
             <LocalVoiceModal open={localOpen} onClose={() => setLocalOpen(false)} localEngines={localEngines} />
 
             {/* Abas: vozes geradas × vozes de referência */}
