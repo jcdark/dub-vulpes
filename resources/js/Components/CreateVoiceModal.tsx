@@ -28,6 +28,11 @@ export default function CreateVoiceModal({ open, onClose, localEngines = [] }: P
     const [localVoiceAudio, setLocalVoiceAudio] = useState<File | null>(null);
     const [createdMessage, setCreatedMessage] = useState<string | null>(null);
 
+    // Fechado: renderiza NADA — o wrapper fixed inset-0 sem este return
+    // ficaria na tela bloqueando TODOS os cliques da página (bug visto
+    // pelo dono em 09/11/2026: modal "fechado" mas preso na tela)
+    if (!open) return null;
+
     return (
         // Fechamento só pelos botões (X/Fechar): o clique fora não fecha
         // mais — evita perder o preenchimento com um clique acidental
