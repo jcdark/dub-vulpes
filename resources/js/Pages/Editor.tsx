@@ -1224,9 +1224,32 @@ export default function Editor({
 
     // ---- Gerar Voz em lote (menu de contexto da faixa de áudio) ----
     const [batchVoiceTrackId, setBatchVoiceTrackId] = useState<number | null>(null);
+    // Faixa aguardando o locutor: o menu avisou e abriu o Escolher Locutor;
+    // ao vincular a voz, o lote abre automaticamente (regra do dono,
+    // 15/11/2026)
+    const [pendingBatchTrackId, setPendingBatchTrackId] = useState<number | null>(null);
 
     const startBatchVoice = (trackId: number) => {
+        const track = localTracks.find((t) => t.id === trackId);
+        if (track && track.voice_id === null) {
+            setPendingBatchTrackId(trackId);
+            void appAlert(t('batch_voice.please_choose_speaker')).then(() => {
+                setVoiceModalTrackId(trackId);
+            });
+            return;
+        }
         setBatchVoiceTrackId(trackId);
+    };
+
+    /** Depois de vincular o locutor: se o pedido veio do lote, abre-o. */
+    const afterVoiceLinked = (trackId: number) => {
+        setPendingBatchTrackId((pending) => {
+            if (pending === trackId) {
+                setBatchVoiceTrackId(trackId);
+                return null;
+            }
+            return pending;
+        });
     };
 
     const closeBatchVoice = (ran: boolean) => {
@@ -1266,6 +1289,7 @@ export default function Editor({
                 onFinish: () => {
                     setLinkingVoice(false);
                     setVoiceModalTrackId(null);
+                    afterVoiceLinked(voiceModalTrackId);
                 },
             },
         );
@@ -1383,6 +1407,7 @@ export default function Editor({
                     onFinish: () => {
                         setLinkingVoice(false);
                         setVoiceModalTrackId(null);
+                        afterVoiceLinked(voiceModalTrackId);
                     },
                 },
             );
@@ -1416,6 +1441,22 @@ export default function Editor({
         }
         return avatars;
     }, [localTracks, localVoices]);
+
+    // Blocos de legenda do capítulo: quando a faixa de áudio NÃO tem áudio
+    // gerado, o lote gera cada bloco da legenda como áudio nela (um a um,
+    // regra do dono 15/11/2026) — ordenados pelo tempo de início
+    const batchSubtitleItems = useMemo(() => {
+        const items: {clipId: number; trackId: number; text: string; startTime: number}[] = [];
+        for (const track of localTracks) {
+            if (track.type !== 'subtitle') continue;
+            for (const clip of track.clips) {
+                if (clip.content) {
+                    items.push({clipId: clip.id, trackId: track.id, text: clip.content, startTime: clip.start_time});
+                }
+            }
+        }
+        return items.sort((a, b) => a.startTime - b.startTime);
+    }, [localTracks]);
 
     const hasVideo = Boolean(chapter.video_url);
 
@@ -1670,6 +1711,7 @@ export default function Editor({
                 show={batchVoiceTrackId !== null}
                 track={localTracks.find((t) => t.id === batchVoiceTrackId) ?? null}
                 voiceNames={voiceNames}
+                subtitleItems={batchSubtitleItems}
                 engines={generateAudioEngines}
                 engineDefault={engineDefault}
                 projectId={project.id}

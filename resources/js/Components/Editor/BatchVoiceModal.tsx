@@ -8,12 +8,21 @@ import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+/** Bloco de legenda a gerar como áudio (faixa de áudio sem áudios gerados). */
+export interface BatchSubtitleItem {
+    clipId: number;
+    trackId: number;
+    text: string;
+}
+
 interface BatchVoiceModalProps {
     show: boolean;
     /** Faixa de áudio alvo: os clips gerados dela serão regerados. */
     track: TrackData | null;
     /** Nomes dos locutores por id de voz (para exibir o atribuído à faixa). */
     voiceNames: Record<number, string>;
+    /** Blocos de legenda do capítulo — usados quando a faixa não tem áudio gerado. */
+    subtitleItems: BatchSubtitleItem[];
     engines: EngineOption[];
     engineDefault: string;
     projectId: number;
@@ -37,6 +46,7 @@ export default function BatchVoiceModal({
     show,
     track,
     voiceNames,
+    subtitleItems,
     engines,
     engineDefault,
     projectId,
@@ -97,6 +107,10 @@ export default function BatchVoiceModal({
     const voiceName = track.voice_id !== null
         ? voiceNames[track.id] ?? null
         : null;
+    // Regra do dono (15/11/2026): com áudio gerado, regenera cada um com o
+    // texto atual; sem NENHUM áudio gerado, gera cada bloco da legenda como
+    // áudio nesta faixa, um a um
+    const hasGenerated = clips.length > 0;
 
     /**
      * Espera o job da geração terminar (ready → true / failed → false).
@@ -135,7 +149,12 @@ export default function BatchVoiceModal({
         });
 
     const runBatch = async () => {
-        const queue = clips;
+        // Fila fixada no início: cenário 1 = clips gerados da faixa;
+        // cenário 2 = blocos de legenda do capítulo (gera como áudio aqui)
+        const queue = hasGenerated
+            ? clips.map((c) => ({ clipId: c.id, trackId: track.id, text: c.content ?? '' }))
+            : subtitleItems;
+
         cancelledRef.current = false;
         ranRef.current = true;
         setTotal(queue.length);
@@ -144,17 +163,24 @@ export default function BatchVoiceModal({
         setWaitingCurrent(false);
         setPhase('running');
 
-        for (const clip of queue) {
+        for (const item of queue) {
             if (cancelledRef.current) break;
 
             try {
-                const { data } = await axios.post(
-                    route('clips.regenerateAudio', [projectId, chapterId, track.id, clip.id]),
-                    // O STS da voz de referência é automático (estratégia do
-                    // usuário, tts_sts) — o job cuida depois do TTS
-                    { text: clip.content, voice_id: track.voice_id, engine: engineId },
-                    { headers: { Accept: 'application/json' } },
-                );
+                const { data } = hasGenerated
+                    ? await axios.post(
+                        route('clips.regenerateAudio', [projectId, chapterId, track.id, item.clipId]),
+                        // O STS da voz de referência é automático (estratégia do
+                        // usuário, tts_sts) — o job cuida depois do TTS
+                        { text: item.text, voice_id: track.voice_id, engine: engineId },
+                        { headers: { Accept: 'application/json' } },
+                    )
+                    : await axios.post(
+                        route('clips.generateAudio', [projectId, chapterId, item.trackId, item.clipId]),
+                        // Cria o clip de áudio NOVO nesta faixa (alvo)
+                        { text: item.text, voice_id: track.voice_id, target_track_id: track.id, engine: engineId },
+                        { headers: { Accept: 'application/json' } },
+                    );
                 setWaitingCurrent(true);
                 const ok = await waitForGeneration(data.generation);
                 setWaitingCurrent(false);
@@ -203,9 +229,9 @@ export default function BatchVoiceModal({
                     <span className="font-medium text-white">{track.name}</span>
                 </p>
                 <p className="flex items-center justify-between gap-3">
-                    <span className="text-gray-400">{t('clips_label')}</span>
+                    <span className="text-gray-400">{hasGenerated ? t('clips_label') : t('blocks_label')}</span>
                     <span className="font-medium tabular-nums text-white">
-                        {t('clips_value', { count: clips.length })}
+                        {t('clips_value', { count: hasGenerated ? clips.length : subtitleItems.length })}
                     </span>
                 </p>
                 <p className="flex items-center justify-between gap-3">
@@ -256,7 +282,9 @@ export default function BatchVoiceModal({
                     )}
                 </div>
 
-                <p className="text-xs leading-relaxed text-gray-500">{t('hint')}</p>
+                <p className="text-xs leading-relaxed text-gray-500">
+                    {hasGenerated ? t('hint') : t('hint_blocks')}
+                </p>
             </div>
 
             <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-4">
@@ -269,11 +297,11 @@ export default function BatchVoiceModal({
                 </button>
                 <button
                     type="button"
-                    disabled={clips.length === 0 || !track.voice_id || !engineId}
+                    disabled={(hasGenerated ? clips.length : subtitleItems.length) === 0 || !track.voice_id || !engineId}
                     onClick={() => void runBatch()}
                     className="rounded-md bg-sky-500 px-5 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
                     title={
-                        clips.length === 0
+                        (hasGenerated ? clips.length : subtitleItems.length) === 0
                             ? t('no_clips_title')
                             : !track.voice_id
                                 ? t('no_speaker')
