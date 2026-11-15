@@ -93,8 +93,9 @@ export default function BatchVoiceModal({
 
     const clips = track.clips.filter((c) => c.content && c.media_path);
     const engine = engines.find((e) => e.id === engineId) ?? null;
-    const voiceName = track.voice_id
-        ? voiceNames[track.voice_id] ?? null
+    // voiceNames é trackId → nome (mapa do Editor), não voiceId → nome
+    const voiceName = track.voice_id !== null
+        ? voiceNames[track.id] ?? null
         : null;
 
     /**
