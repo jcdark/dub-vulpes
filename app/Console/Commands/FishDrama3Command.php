@@ -75,6 +75,12 @@ class FishDrama3Command extends Command
     {
         $gpus = $this->runnerGpus();
         if ($gpus === []) {
+            // Runner fora do ar: o torch direto dá a mesma ordem CUDA que o
+            // ggml usa — o índice do nvidia-smi (NVML) pode divergir e mandar
+            // o GGUF para a placa errada (OOM visto em 15/11/2026)
+            $gpus = $this->torchGpus();
+        }
+        if ($gpus === []) {
             $gpus = $this->nvidiaGpus();
         }
 
@@ -134,8 +140,66 @@ class FishDrama3Command extends Command
     }
 
     /**
-     * GPUs na ordem do nvidia-smi CLI — fallback quando o runner está fora
-     * do ar (essa ordem pode divergir da CUDA).
+     * GPUs na ordem do runtime CUDA via torch (resources/python/
+     * cuda_device_order.py) — fallback quando o runner está fora do ar.
+     * Esta é a ordem que o ggml/audio.cpp usa; o nvidia-smi (NVML) pode
+     * divergir dela.
+     *
+     * @return array<int, array{name: string, vram_total_mb: int}>
+     */
+    protected function torchGpus(): array
+    {
+        $python = (string) config('fishdub.python', 'python');
+        $script = resource_path('python').DIRECTORY_SEPARATOR.'cuda_device_order.py';
+
+        if (! is_file($script)) {
+            return [];
+        }
+
+        // Via cmd (shell_exec): sob o Apache-as-service o subprocesso direto
+        // falha — mesmo padrão do nvidiaGpus()
+        $output = shell_exec(
+            '"'.addcslashes($python, '"').'" -I '.escapeshellarg($script).' 2>&1',
+        );
+
+        if (! is_string($output) || trim($output) === '') {
+            return [];
+        }
+
+        // torch pode escrever warnings antes do JSON — pegar a última linha JSON
+        $json = null;
+        foreach (preg_split('/\r?\n/', trim($output)) ?: [] as $line) {
+            $candidate = trim($line);
+            if ($candidate !== '' && str_starts_with($candidate, '[')) {
+                $json = $candidate;
+            }
+        }
+
+        $decoded = $json !== null
+            ? json_decode($json, true)
+            : null;
+
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $gpus = [];
+        foreach ($decoded as $gpu) {
+            if (is_array($gpu) && isset($gpu['index'], $gpu['name'])) {
+                $gpus[(int) $gpu['index']] = [
+                    'name' => (string) $gpu['name'],
+                    'vram_total_mb' => (int) ($gpu['vram_total_mb'] ?? 0),
+                ];
+            }
+        }
+
+        return $gpus;
+    }
+
+    /**
+     * GPUs na ordem do nvidia-smi CLI — último recurso quando nem o runner
+     * nem o torch respondem (essa ordem PODE divergir da CUDA; usar só se
+     * não houver fonte melhor).
      *
      * @return array<int, array{name: string, vram_total_mb: int}> índice = ordem nvidia-smi
      */
