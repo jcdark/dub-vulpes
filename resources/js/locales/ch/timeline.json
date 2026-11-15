@@ -13,6 +13,7 @@
     "menu_import_audio": "导入音频",
     "menu_save_audio": "保存音频",
     "menu_choose_voice": "选择说话人",
+    "menu_batch_voice": "批量生成配音",
     "menu_split_stems": "分离人声/伴奏",
     "menu_delete_track": "删除轨道",
     "menu_generate_audio": "生成音频",

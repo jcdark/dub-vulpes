@@ -31,6 +31,7 @@ import {
     AudioLines,
     Piano,
     Layers,
+    ListMusic,
     Trash2,
     UserRoundPlus,
 } from 'lucide-react';
@@ -97,6 +98,8 @@ interface TimelineProps {
     onSplitStems: () => void;
     onSplitClipStems: (trackId: number, clipId: number, mode: 'vocal' | 'instrumental' | 'both') => void;
     onChooseVoice: (trackId: number) => void;
+    /** Regenerar em lote todos os áudios gerados da faixa (menu de contexto). */
+    onGenerateBatchVoice?: (trackId: number) => void;
     onOpenReferenceVoice?: (trackId: number) => void;
     onSeek: (time: number) => void;
     onMoveClipToTrack: (clipId: number, fromTrackId: number, toTrackId: number, newStart: number) => void;
@@ -691,6 +694,7 @@ export default function Timeline({
     onSplitStems,
     onSplitClipStems,
     onChooseVoice,
+    onGenerateBatchVoice,
     onOpenReferenceVoice,
     onSeek,
     onMoveClipToTrack,
@@ -858,6 +862,15 @@ export default function Timeline({
                 label: t('menu_choose_voice'),
                 icon: <Mic size={15} />,
                 onSelect: () => onChooseVoice(track.id),
+            });
+
+            // Regerar em lote: refaz todos os áudios já gerados da faixa com
+            // o locutor atribuído (e a voz de referência do STS, quando
+            // houver) usando um motor escolhido no modal
+            items.push({
+                label: t('menu_batch_voice'),
+                icon: <ListMusic size={15} />,
+                onSelect: () => onGenerateBatchVoice?.(track.id),
             });
 
             if (isEmpty) {

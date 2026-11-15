@@ -2,6 +2,7 @@ import { appAlert, appConfirm, DialogHost } from '@/Components/Dialog';
 import AppSidebar from '@/Components/AppSidebar';
 import Modal from '@/Components/Modal';
 import AudioClipPlayer from '@/Components/Editor/AudioClipPlayer';
+import BatchVoiceModal from '@/Components/Editor/BatchVoiceModal';
 import ChooseVoiceModal from '@/Components/Editor/ChooseVoiceModal';
 import ClipHistoryModal from '@/Components/Editor/ClipHistoryModal';
 import EditorHeader from '@/Components/Editor/EditorHeader';
@@ -1221,6 +1222,22 @@ export default function Editor({
         setVoiceModalTrackId(trackId);
     };
 
+    // ---- Gerar Voz em lote (menu de contexto da faixa de áudio) ----
+    const [batchVoiceTrackId, setBatchVoiceTrackId] = useState<number | null>(null);
+
+    const startBatchVoice = (trackId: number) => {
+        setBatchVoiceTrackId(trackId);
+    };
+
+    const closeBatchVoice = (ran: boolean) => {
+        setBatchVoiceTrackId(null);
+        if (ran) {
+            // Os áudios regenerados chegam pelo reload SEM remontar a tela
+            // (scroll/zoom/tempo da timeline preservados — regra do dono)
+            router.reload({ preserveScroll: true, preserveState: true });
+        }
+    };
+
     // ---- Vincular voz canônica local à faixa (sem adopt) ----
     const confirmLocalVoice = (voiceId: number) => {
         if (voiceModalTrackId === null) return;
@@ -1604,6 +1621,7 @@ export default function Editor({
                     onSplitStems={splitStems}
                     onSplitClipStems={splitClipStems}
                     onChooseVoice={chooseVoice}
+                    onGenerateBatchVoice={startBatchVoice}
                     onOpenReferenceVoice={
                         generationStrategy === 'tts_sts' ? openReferenceVoiceModal : undefined
                     }
@@ -1645,6 +1663,18 @@ export default function Editor({
                 }
                 onConfirm={confirmVoice}
                 processing={linkingVoice}
+            />
+
+            {/* Modal: Gerar Voz em lote (regenera todos os áudios da faixa) */}
+            <BatchVoiceModal
+                show={batchVoiceTrackId !== null}
+                track={localTracks.find((t) => t.id === batchVoiceTrackId) ?? null}
+                voiceNames={voiceNames}
+                engines={generateAudioEngines}
+                engineDefault={engineDefault}
+                projectId={project.id}
+                chapterId={chapter.id}
+                onClose={closeBatchVoice}
             />
 
             {/* Modal: voz de referência da track (timbre-alvo do STS) */}

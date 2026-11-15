@@ -13,6 +13,7 @@
     "menu_import_audio": "Import Audio",
     "menu_save_audio": "Save Audio",
     "menu_choose_voice": "Choose Speaker",
+    "menu_batch_voice": "Generate Voice in batch",
     "menu_split_stems": "Split Vocal/Instrumental",
     "menu_delete_track": "Delete Track",
     "menu_generate_audio": "Generate Audio",

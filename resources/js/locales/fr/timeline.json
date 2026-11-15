@@ -13,6 +13,7 @@
     "menu_import_audio": "Importer un Audio",
     "menu_save_audio": "Enregistrer l'Audio",
     "menu_choose_voice": "Choisir le Narrateur",
+    "menu_batch_voice": "Générer la voix en lot",
     "menu_split_stems": "Séparer Voix/Instrumental",
     "menu_delete_track": "Supprimer la Piste",
     "menu_generate_audio": "Générer l'Audio",
