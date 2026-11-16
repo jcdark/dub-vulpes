@@ -84,7 +84,15 @@ class Drama3Provider implements TtsProvider
     public function assertVoice(Voice $voice): void
     {
         if (! $voice->reference_audio_path || ! $voice->example_text) {
-            throw new VoiceNotBoundException($this->name());
+            // Mensagem específica: "vinculada" aqui significa clipe de
+            // referência + transcrição dele (referência in-context)
+            throw new VoiceNotBoundException(
+                $this->name(),
+                'A voz "'.$voice->name.'" não está vinculada ao '
+                .config('engines.tts.drama3.label', 'Fish Drama-3')
+                .' — este motor clona por referência e exige o clipe de referência com a transcrição dele.'
+                .(! $voice->reference_audio_path ? ' Falta o clipe de referência.' : ' Falta a transcrição do clipe de referência.'),
+            );
         }
     }
 

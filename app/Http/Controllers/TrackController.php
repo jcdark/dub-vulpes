@@ -23,6 +23,7 @@ use App\Services\SubtitleParser;
 use App\Services\Tts\Exceptions\VoiceNotBoundException;
 use App\Services\Tts\TtsManager;
 use App\Services\Tts\TtsProvider;
+use App\Services\VoiceReferenceTranscriber;
 use App\Support\MediaCodecs;
 use App\Support\SettingKeys;
 use Illuminate\Http\Request;
@@ -743,8 +744,14 @@ class TrackController extends Controller
         abort_unless($style === null || array_key_exists($style, $provider->styles()), 422, 'Estilo inválido para a engine selecionada.');
         abort_unless($provider->isConfigured($request->user()), 422, $engineLabel.' indisponível — verifique Configurações → Engines (chave de API para nuvem, servidor ativo para motores locais).');
         try {
+            // Drama-3/Fish Speech clonam por referência in-context: garante a
+            // transcrição do clipe ANTES de validar — sem ela a voz seria
+            // barrada aqui mesmo tendo clipe (o job transcreveria, mas só
+            // depois do despacho). A transcrição fica salva na voz: as
+            // gerações seguintes passam direto.
+            VoiceReferenceTranscriber::ensureForEngine($voice, $engineName);
             $provider->assertVoice($voice);
-        } catch (VoiceNotBoundException $e) {
+        } catch (VoiceNotBoundException|\RuntimeException $e) {
             abort(422, $e->getMessage());
         }
 
@@ -804,8 +811,11 @@ class TrackController extends Controller
         abort_unless($style === null || array_key_exists($style, $provider->styles()), 422, 'Estilo inválido para a engine selecionada.');
         abort_unless($provider->isConfigured($request->user()), 422, $engineLabel.' indisponível — verifique Configurações → Engines (chave de API para nuvem, servidor ativo para motores locais).');
         try {
+            // Mesma garantia do generateAudio: transcreve o clipe da voz
+            // antes de validar (Drama-3/Fish Speech exigem example_text)
+            VoiceReferenceTranscriber::ensureForEngine($voice, $engineName);
             $provider->assertVoice($voice);
-        } catch (VoiceNotBoundException $e) {
+        } catch (VoiceNotBoundException|\RuntimeException $e) {
             abort(422, $e->getMessage());
         }
 
