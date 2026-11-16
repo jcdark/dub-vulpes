@@ -537,6 +537,10 @@ class VoiceDesignRequest(BaseModel):
     instruct: str
     language: str = "Auto"
     out_path: str
+    # Lote de candidatas: n gerações com UMA carga do modelo — carregar o
+    # 1.7B por candidata dominava o tempo total do "Criar Voz"
+    n: int = 1
+    out_paths: list[str] | None = None
 
 
 @app.post("/voice-design")
@@ -544,7 +548,9 @@ def voice_design(request: VoiceDesignRequest):
     """Voice design (Qwen3-TTS VoiceDesign): descrição da voz em texto → wav.
 
     Carga sob demanda e liberação LOGO APÓS gerar: o modelo é grande (1.7B)
-    e só serve esta tela — não pode ficar residente na VRAM.
+    e só serve esta tela — não pode ficar residente na VRAM. Aceita um lote
+    (n + out_paths): o modelo carrega UMA vez e as candidatas geram em
+    sequência (a variação entre elas vem da semente de cada geração).
     """
     acquired = False
     try:
@@ -565,17 +571,35 @@ def voice_design(request: VoiceDesignRequest):
         import soundfile as sf
 
         language = QWEN_LANGUAGES.get((request.language or "auto").lower(), "Auto")
-        wavs, sample_rate = model.generate_voice_design(
-            text=request.text,
-            language=language,
-            instruct=request.instruct,
-        )
+        n = max(1, int(request.n or 1))
+        paths = list(request.out_paths) if request.out_paths else [request.out_path]
+        if len(paths) != n:
+            raise HTTPException(status_code=422, detail="out_paths deve ter exatamente n caminhos")
 
-        os.makedirs(os.path.dirname(request.out_path) or ".", exist_ok=True)
-        sf.write(request.out_path, wavs[0], sample_rate)
+        candidates = []
+        for index, path in enumerate(paths):
+            wavs, sample_rate = model.generate_voice_design(
+                text=request.text,
+                language=language,
+                instruct=request.instruct,
+            )
 
-        duration = round(len(wavs[0]) / int(sample_rate), 3)
-        return {"out_path": request.out_path, "sample_rate": int(sample_rate), "duration": duration}
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            sf.write(path, wavs[0], sample_rate)
+
+            duration = round(len(wavs[0]) / int(sample_rate), 3)
+            candidates.append({"out_path": path, "sample_rate": int(sample_rate), "duration": duration})
+
+        return {
+            "candidates": candidates,
+            # Compat com a chamada de candidata única (o PHP pode mandar só
+            # out_path e ler as chaves de topo)
+            "out_path": candidates[0]["out_path"],
+            "sample_rate": candidates[0]["sample_rate"],
+            "duration": candidates[0]["duration"],
+        }
+    except HTTPException:
+        raise
     except Exception as exc:  # noqa: BLE001
         if _cuda_context_corrupted(exc):
             _schedule_runner_restart()

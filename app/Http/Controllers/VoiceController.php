@@ -1125,7 +1125,8 @@ class VoiceController extends Controller
      * ai-runner (8765, modelo dedicado com carga sob demanda e release de
      * VRAM ao terminar) ou OmniVoice no sidecar próprio (8767, mesmo modelo
      * residente do /tts). n candidatas = n gerações (variação de semente
-     * entre elas).
+     * entre elas); no runner elas compartilham UMA carga do modelo (o lote
+     * veio do dono, 16/11/2026 — carregar por candidata dominava o tempo).
      */
     private function designWithLocalTts(array $validated, string $engine): array
     {
@@ -1147,21 +1148,48 @@ class VoiceController extends Controller
         }
 
         try {
-            $candidates = [];
             $count = (int) ($validated['n'] ?? 2);
+            $text = ($validated['reference_text'] ?? null) !== null && $validated['reference_text'] !== ''
+                ? $validated['reference_text']
+                : 'Olá! Esta é uma prévia da voz criada a partir da sua descrição.';
 
+            $paths = [];
             for ($index = 0; $index < $count; $index++) {
-                $wavPath = $tempDir.DIRECTORY_SEPARATOR."candidate-{$index}.wav";
+                $paths[] = $tempDir.DIRECTORY_SEPARATOR."candidate-{$index}.wav";
+            }
 
+            if ($engine === 'omnivoice') {
+                // Sidecar OmniVoice não tem lote: uma chamada por candidata
+                $results = [];
+                foreach ($paths as $wavPath) {
+                    $results[] = $manager->voiceDesign([
+                        'text' => $text,
+                        'instruct' => $validated['instruction'],
+                        'language' => $validated['language'] ?? 'Auto',
+                        'out_path' => $wavPath,
+                    ]);
+                }
+            } else {
+                // Runner (qwen3): UMA carga do modelo para todas as
+                // candidatas — carregar o 1.7B por candidata dominava o
+                // tempo do "Criar Voz". O out_path segue no payload para
+                // o runner ANTIGO sem lote (ele ignora n/out_paths e gera
+                // só a primeira — degrada para 1 candidata em vez de 422)
                 $result = $manager->voiceDesign([
-                    'text' => ($validated['reference_text'] ?? null) !== null && $validated['reference_text'] !== ''
-                        ? $validated['reference_text']
-                        : 'Olá! Esta é uma prévia da voz criada a partir da sua descrição.',
+                    'text' => $text,
                     'instruct' => $validated['instruction'],
                     'language' => $validated['language'] ?? 'Auto',
-                    'out_path' => $wavPath,
+                    'n' => $count,
+                    'out_paths' => $paths,
+                    'out_path' => $paths[0],
                 ]);
+                // Runner antigo sem lote: resposta de candidata única
+                $results = $result['candidates'] ?? [$result];
+            }
 
+            $candidates = [];
+            foreach ($results as $index => $entry) {
+                $wavPath = $entry['out_path'] ?? $paths[$index];
                 if (! is_file($wavPath)) {
                     throw new \RuntimeException('O runner não gerou o arquivo de áudio.');
                 }
@@ -1170,8 +1198,8 @@ class VoiceController extends Controller
                     'id' => $engine.'-'.uniqid(),
                     'index' => $index,
                     'audio_base64' => base64_encode((string) file_get_contents($wavPath)),
-                    'sample_rate' => (int) ($result['sample_rate'] ?? 24000),
-                    'duration_ms' => (int) round(($result['duration'] ?? 0) * 1000),
+                    'sample_rate' => (int) ($entry['sample_rate'] ?? 24000),
+                    'duration_ms' => (int) round(($entry['duration'] ?? 0) * 1000),
                 ];
             }
 
