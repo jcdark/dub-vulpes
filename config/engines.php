@@ -120,12 +120,27 @@ return [
             'kind' => 'local',
             'runtime' => 'ai_runner',
             'provider' => ChatterboxVcSts::class,
+            // O runner ainda não expõe knobs — bloco pronto para os dele
+            'params' => [],
         ],
         'seed_vc' => [
             'label' => 'Seed-VC V2',
             'kind' => 'local',
             'runtime' => 'seedvc',
             'provider' => SeedVcSts::class,
+            // Parâmetros PRÓPRIOS do Seed-VC V2 (distorção do original,
+            // pedido do dono, 16/11/2026): sem crossfade de chunks, mais
+            // passadas de difusão e amostragem nos defaults do upstream.
+            // similarity_cfg_rate ↑ = timbre mais perto da referência
+            'params' => [
+                'diffusion_steps' => 40,
+                'similarity_cfg_rate' => 0.7,
+                'intelligibility_cfg_rate' => 0.7,
+                'top_p' => 0.7,
+                'temperature' => 0.7,
+                'repetition_penalty' => 1.5,
+                'stream_output' => false,
+            ],
         ],
     ],
 

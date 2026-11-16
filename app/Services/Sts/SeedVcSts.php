@@ -19,12 +19,20 @@ use RuntimeException;
  */
 class SeedVcSts implements StsProvider
 {
-    /** Diffusion steps do Seed-VC V2 (default oficial 30; 10–25 já fica bom). */
-    protected const DIFFUSION_STEPS = 25;
-
     public function name(): string
     {
         return 'seed_vc';
+    }
+
+    /**
+     * Parâmetros de inferência DESTA engine (config/engines.php →
+     * sts.seed_vc.params) — cada engine de STS usa a sua própria.
+     *
+     * @return array<string, mixed>
+     */
+    protected function params(): array
+    {
+        return (array) config('engines.sts.seed_vc.params', []);
     }
 
     public function isReady(): bool
@@ -65,7 +73,7 @@ class SeedVcSts implements StsProvider
                     'audio_path' => $audioPath,
                     'reference_path' => $reference,
                     'out_path' => $wavPath,
-                    'diffusion_steps' => self::DIFFUSION_STEPS,
+                    ...$this->params(),
                 ]);
             } catch (ConnectionException $e) {
                 throw new RunnerUnavailableException(
