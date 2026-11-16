@@ -667,7 +667,14 @@ class ReferenceVoiceController extends Controller
             $end = (float) $segment['end'];
             $filters[] = "[0:a]atrim=start={$start}:end={$end},asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=s16:channel_layouts=mono[s{$index}]";
         }
-        $filters[] = '[s0][s1]concat=n='.count($segments).':v=0:a=1[out]';
+        // Rótulos dinâmicos: com UM segmento não há concat (o fix do
+        // "More input link labels specified for filter 'concat'")
+        if (count($segments) === 1) {
+            $filters[] = '[s0]anull[out]';
+        } else {
+            $labels = implode('', array_map(fn ($index) => "[s{$index}]", array_keys($segments)));
+            $filters[] = $labels.'concat=n='.count($segments).':v=0:a=1[out]';
+        }
 
         $command = array_merge(
             [(string) config('fishdub.ffmpeg', 'ffmpeg'), '-y', '-i', $source],
