@@ -288,7 +288,8 @@ def split_by_speakers(vocal_wav_path, base_name, out_dir, language, device_choic
     lang_for_whisper = None if language == 'auto' else language
 
     print(f"  Carregando modelo Whisper (Idioma: {language.upper()})...")
-    model = whisperx.load_model("medium", device, compute_type="int8" if device == "cpu" else "float16", language=lang_for_whisper)
+    ct_dev, ct_index = ct_device_split(device)
+    model = whisperx.load_model("medium", ct_dev, device_index=ct_index, compute_type="int8" if device == "cpu" else "float16", language=lang_for_whisper)
 
     audio = whisperx.load_audio(vocal_wav_path)
     result = model.transcribe(audio, batch_size=16, language=lang_for_whisper)
@@ -421,6 +422,15 @@ def resolve_device(choice, component=None):
     return choice
 
 
+def ct_device_split(device):
+    """Separa 'cuda:N' em (device, device_index) para o ctranslate2 — o
+    faster-whisper (WhisperX) não aceita o sufixo ':N' no device string
+    ('unsupported device cuda:1'): precisa de device='cuda' + device_index."""
+    if device.startswith("cuda:") and device[5:].isdigit():
+        return "cuda", int(device[5:])
+    return device, 0
+
+
 def onnx_providers(choice):
     """Execution providers do ONNX separator conforme o dispositivo."""
     device = resolve_device(choice, "onnx")
@@ -465,8 +475,10 @@ def transcribe_file(input_path, model_name, language, device_choice, out_path):
     audio = whisperx.load_audio(input_path)
 
     print(f"[whisperx] carregando modelo {model_name}...")
+    ct_dev, ct_index = ct_device_split(device)
     model = whisperx.load_model(
-        model_name, device,
+        model_name, ct_dev,
+        device_index=ct_index,
         compute_type="float16" if device.startswith("cuda") else "int8",
         language=lang,
     )

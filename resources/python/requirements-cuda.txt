@@ -1,10 +1,14 @@
 # Perfil NVIDIA CUDA — wheels do índice do PyTorch.
-# torch 2.6.0: versão para a qual o chatterbox-tts (build GitHub) resolve;
-# torchvision 0.21.0 é o par do torch 2.6 (mismatch quebra o import do
-# transformers). O setup_env.py troca o índice e os sufixos +cu124 pelo
-# wheel detectado (cu124/cu126) na hora de instalar.
+# torch 2.8.0+cu128: inclui os kernels Blackwell (sm_120 — RTX 50xx); o
+# torch 2.6/cu126 não tinha e a transcrição quebrava na GPU principal
+# ("CUDA capability sm_120 is not compatible"). O chatterbox-tts pina
+# torch==2.6.0 no metadata (python < 3.14) mas roda no 2.8 sem ajustes —
+# instalar com --no-deps se o pip recusar. O setup_env.py troca o índice e
+# os sufixos +cu124 pelo wheel detectado (cu124/cu126/cu128) na hora.
 --extra-index-url https://download.pytorch.org/whl/cu124
-torch==2.6.0+cu124
-torchaudio==2.6.0+cu124
-torchvision==0.21.0+cu124
+torch==2.8.0+cu128
+torchaudio==2.8.0+cu128
+torchvision==0.23.0+cu128
+# Par do torch 2.8 (o 0.7.x não carrega com o 2.8: erro de libtorchcodec)
+torchcodec==0.8.1
 onnxruntime-gpu==1.29.0
