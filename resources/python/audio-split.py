@@ -29,6 +29,13 @@ try:
 except ImportError:
     pass
 
+# O ffmpeg pode não estar no PATH herdado (o Apache/fcgid roda só com o PATH
+# do sistema): o app repassa a pasta dele por variável dedicada e injeta no
+# PATH antes de qualquer uso — whisperx (load_audio), ffprobe e ffmpeg CLI
+_ffmpeg_dir = os.environ.get("FISHDUB_FFMPEG_DIR", "")
+if _ffmpeg_dir and os.path.isdir(_ffmpeg_dir):
+    os.environ['PATH'] = _ffmpeg_dir + os.pathsep + os.environ['PATH']
+
 try:
     from audio_separator.separator import Separator
 except ImportError:

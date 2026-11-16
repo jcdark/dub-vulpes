@@ -95,6 +95,9 @@ class VoiceReferenceTranscriber
                     'FISHDUB_ENV_PROFILE' => storage_path('app/env-profile.json'),
                     'FISHDUB_GPU_POLICY' => GpuPolicy::path(),
                     'FISHDUB_MODELS_DIR' => (string) config('fishdub.models_dir'),
+                    // whisperx (load_audio) usa o binário ffmpeg, que não está
+                    // no PATH do sistema que o Apache (fcgid) repassa ao filho
+                    'FISHDUB_FFMPEG_DIR' => $this->ffmpegDir(),
                 ],
             );
             $process->setTimeout(900);
@@ -129,6 +132,18 @@ class VoiceReferenceTranscriber
         } finally {
             self::cleanup($workDir);
         }
+    }
+
+    /**
+     * Pasta do ffmpeg para o PATH do processo filho: o config traz o caminho
+     * completo do binário (no CLI o PATH do usuário resolve, mas o filho do
+     * HTTP herda só o PATH do sistema, sem a pasta do ffmpeg).
+     */
+    private static function ffmpegDir(): string
+    {
+        $dir = dirname((string) config('fishdub.ffmpeg', 'ffmpeg'));
+
+        return $dir !== '.' && is_dir($dir) ? $dir : '';
     }
 
     private static function cleanup(string $dir): void
