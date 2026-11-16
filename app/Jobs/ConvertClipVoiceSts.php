@@ -91,10 +91,10 @@ class ConvertClipVoiceSts implements ShouldQueue
             try {
                 $folder = dirname($clip->media_path);
                 $mp3Path = $folder.'/sts-'.$clip->id.'-'.uniqid().'.mp3';
-                $this->wavToMp3($convertedWav, Storage::disk('public')->path($mp3Path));
-
-                // Mesmo padrão de loudness do TTS puro (a conversão saía mais alta)
-                app(AudioLoudness::class)->normalize(Storage::disk('public')->path($mp3Path));
+                // Loudness + mp3 numa ÚNICA geração lossy
+                if (! app(AudioLoudness::class)->normalizeAndEncode($convertedWav, Storage::disk('public')->path($mp3Path))) {
+                    $this->wavToMp3($convertedWav, Storage::disk('public')->path($mp3Path));
+                }
 
                 $duration = app(AudioProbe::class)->duration(Storage::disk('public')->path($mp3Path));
 

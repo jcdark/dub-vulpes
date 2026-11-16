@@ -51,6 +51,29 @@ class AudioLoudness
     }
 
     /**
+     * Mede o loudness de um WAV e encoda o mp3 JÁ normalizado numa única
+     * geração (o fluxo de STS antes encodava mp3 e re-encodava no loudnorm
+     * — duas gerações lossy em sequência adicionavam artefato). false =
+     * falhou; o chamador encoda sem normalizar.
+     */
+    public function normalizeAndEncode(string $wavPath, string $mp3Path): bool
+    {
+        if (! is_file($wavPath)) {
+            return false;
+        }
+
+        try {
+            $this->encodeWithLoudness($wavPath, $mp3Path, $this->measure($wavPath));
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('AudioLoudness: encode com loudness falhou — '.$e->getMessage());
+
+            return false;
+        }
+    }
+
+    /**
      * Passada 1: mede input_i/input_tp/input_lra/input_thresh/offset
      * (bloco JSON no stderr do loudnorm).
      *
@@ -81,12 +104,12 @@ class AudioLoudness
     }
 
     /**
-     * Passada 2: aplica a normalização linear com os valores medidos e
-     * re-encoda no padrão do projeto (mp3 128k), substituindo o arquivo.
+     * Filtro loudnorm linear com os valores medidos (sem eles o loudnorm
+     * cai no modo dinâmico).
      *
      * @param  array<string, string>  $measured
      */
-    private function apply(string $path, array $measured): void
+    private function loudnormFilter(array $measured): string
     {
         $af = sprintf(
             'loudnorm=I=%s:TP=%s:LRA=%s:linear=true',
@@ -95,13 +118,55 @@ class AudioLoudness
             self::LOUDNESS_RANGE,
         );
 
-        // Medição completa = normalização linear (transparência); sem ela o
-        // loudnorm cai no modo dinâmico (arquivo silencioso/corrompido)
         foreach (['measured_I' => 'input_i', 'measured_TP' => 'input_tp', 'measured_LRA' => 'input_lra', 'measured_thresh' => 'input_thresh', 'offset' => 'target_offset'] as $arg => $key) {
             if (isset($measured[$key]) && $measured[$key] !== '') {
                 $af .= ':'.$arg.'='.$measured[$key];
             }
         }
+
+        return $af;
+    }
+
+    /**
+     * Passada 2 do fluxo de WAV: normaliza e encoda mp3 128k na MESMA
+     * execução do ffmpeg (uma única geração lossy).
+     */
+    private function encodeWithLoudness(string $wavPath, string $mp3Path, array $measured): void
+    {
+        @mkdir(storage_path('app/tmp'), 0777, true);
+        $tmp = storage_path('app/tmp/loudnorm-'.uniqid('', true).'.mp3');
+
+        $process = new Process([
+            (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y', '-i', $wavPath,
+            '-af', $this->loudnormFilter($measured),
+            '-codec:a', 'libmp3lame', '-b:a', '128k',
+            $tmp,
+        ]);
+        $process->setTimeout(300);
+        $process->run();
+
+        if (! $process->isSuccessful() || ! is_file($tmp)) {
+            throw new RuntimeException('ffmpeg loudnorm falhou: '.mb_substr($process->getErrorOutput(), -300));
+        }
+
+        if (! rename($tmp, $mp3Path)) {
+            // Windows pode segurar o destino por um instante
+            @unlink($mp3Path);
+            if (! rename($tmp, $mp3Path)) {
+                throw new RuntimeException('Não consegui gravar o mp3 normalizado.');
+            }
+        }
+    }
+
+    /**
+     * Passada 2: aplica a normalização linear com os valores medidos e
+     * re-encoda no padrão do projeto (mp3 128k), substituindo o arquivo.
+     *
+     * @param  array<string, string>  $measured
+     */
+    private function apply(string $path, array $measured): void
+    {
+        $af = $this->loudnormFilter($measured);
 
         @mkdir(storage_path('app/tmp'), 0777, true);
         $tmp = storage_path('app/tmp/loudnorm-'.uniqid('', true).'.mp3');

@@ -135,7 +135,7 @@ return [
             // true — o wrapper do upstream só entrega áudio via yield nesse
             // modo (o docstring dele diz o contrário, mas é falso)
             'params' => [
-                'diffusion_steps' => 40,
+                'diffusion_steps' => 60,
                 'similarity_cfg_rate' => 0.7,
                 'intelligibility_cfg_rate' => 0.7,
                 'top_p' => 0.7,

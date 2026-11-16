@@ -234,10 +234,11 @@ class GenerateClipAudio implements ShouldQueue
                             try {
                                 $folder = dirname($mediaPath);
                                 $stsMp3 = $folder.'/'.AudioFilename::make($engineName, $voice->name, true);
-                                $this->wavToMp3($convertedWav, Storage::disk('public')->path($stsMp3));
-
-                                // Mesmo padrão de loudness do TTS puro
-                                app(AudioLoudness::class)->normalize(Storage::disk('public')->path($stsMp3));
+                                // Loudness + mp3 numa ÚNICA geração lossy (wav
+                                // → mp3 → re-encode do loudnorm adicionava artefato)
+                                if (! app(AudioLoudness::class)->normalizeAndEncode($convertedWav, Storage::disk('public')->path($stsMp3))) {
+                                    $this->wavToMp3($convertedWav, Storage::disk('public')->path($stsMp3));
+                                }
 
                                 $stsDuration = app(AudioProbe::class)->duration(Storage::disk('public')->path($stsMp3));
 

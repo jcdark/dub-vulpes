@@ -198,7 +198,10 @@ class GenerateTtsAudio implements ShouldQueue
                 ->convert($input, $voice, $reference->absoluteAudioPath());
 
             $outputMp3 = $tempDir.DIRECTORY_SEPARATOR.'converted.mp3';
-            $this->wavToMp3($convertedWav, $outputMp3);
+            // Loudness + mp3 numa ÚNICA geração lossy
+            if (! app(AudioLoudness::class)->normalizeAndEncode($convertedWav, $outputMp3)) {
+                $this->wavToMp3($convertedWav, $outputMp3);
+            }
 
             $bytes = file_get_contents($outputMp3);
             if ($bytes === false || $bytes === '') {
@@ -206,8 +209,6 @@ class GenerateTtsAudio implements ShouldQueue
             }
 
             file_put_contents((string) $generation->absoluteAudioPath(), $bytes);
-            // Mesmo padrão de loudness do TTS puro (a conversão saía mais alta)
-            app(AudioLoudness::class)->normalize((string) $generation->absoluteAudioPath());
             $generation->update(['reference_name' => $reference->name]);
         } finally {
             @unlink($convertedWav ?? '');
