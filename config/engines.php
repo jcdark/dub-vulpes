@@ -136,7 +136,7 @@ return [
             // modo (o docstring dele diz o contrário, mas é falso)
             'params' => [
                 'diffusion_steps' => 60,
-                'similarity_cfg_rate' => 0.7,
+                'similarity_cfg_rate' => 0.5,
                 'intelligibility_cfg_rate' => 0.7,
                 'top_p' => 0.7,
                 'temperature' => 0.7,
