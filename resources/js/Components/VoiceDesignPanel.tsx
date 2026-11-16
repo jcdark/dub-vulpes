@@ -79,6 +79,7 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
     const [language, setLanguage] = useState('');
     const [speed, setSpeed] = useState(1);
     const [referenceText, setReferenceText] = useState('');
+    const [count, setCount] = useState(4);
     const [candidates, setCandidates] = useState<Candidate[]>([]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
@@ -121,6 +122,11 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
         window.addEventListener('click', close);
         return () => window.removeEventListener('click', close);
     }, [dropdownOpen]);
+
+    // Troca para engine com teto menor: corta o texto que passou do novo limite
+    useEffect(() => {
+        setReferenceText((text) => text.slice(0, previewMax));
+    }, [previewMax]);
 
     const filteredDescriptors = descriptors.filter((descriptor) => {
         const token = normalizeText(dropdownToken);
@@ -191,6 +197,10 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
         ? ENGINE_OPTIONS.filter((option) => engines[option.value])
         : ENGINE_OPTIONS;
 
+    // Teto do texto da prévia por engine: o Fish (Dub Vulpes) aceita menos
+    // texto que os locais (pedido do dono, 16/11/2026)
+    const previewMax = engine === 'fish' ? 150 : 600;
+
     const submit = async (e: FormEvent) => {
         e.preventDefault();
         setErrors({});
@@ -203,7 +213,7 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
                 instruction,
                 reference_text: referenceText || null,
                 language: engine === 'elevenlabs' ? null : (language || null),
-                n: 4,
+                n: count,
                 speed: engine === 'fish' ? speed : null,
             });
 
@@ -295,6 +305,21 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
                 )}
             </label>
 
+            <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-gray-300">{t('voice_design.count_label')}</span>
+                <select
+                    value={count}
+                    onChange={(e) => setCount(Number(e.target.value))}
+                    className="rounded-md border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
+                >
+                    {[1, 2, 3, 4].map((value) => (
+                        <option key={value} value={value}>
+                            {t('voice_design.count_option', {count: value})}
+                        </option>
+                    ))}
+                </select>
+            </label>
+
             <div className="relative flex flex-col gap-1">
                 <label htmlFor="voice-instruction" className="text-xs font-medium text-gray-300">
                     {t('voice_design.instruction_label')}
@@ -384,14 +409,17 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
             )}
 
             <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-gray-300">
-                    {t('voice_design.preview_text_label')}
+                <span className="flex items-center justify-between text-xs font-medium text-gray-300">
+                    <span>{t('voice_design.preview_text_label')}</span>
+                    <span className={`font-normal ${referenceText.length >= previewMax ? 'text-amber-400' : 'text-gray-500'}`}>
+                        {referenceText.length}/{previewMax}
+                    </span>
                 </span>
                 <textarea
                     value={referenceText}
                     onChange={(e) => setReferenceText(e.target.value)}
                     rows={3}
-                    maxLength={600}
+                    maxLength={previewMax}
                     placeholder={t('voice_design.preview_text_placeholder')}
                     className="rounded-md border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-sky-500"
                 />

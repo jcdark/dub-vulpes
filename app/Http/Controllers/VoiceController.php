@@ -1023,6 +1023,10 @@ class VoiceController extends Controller
 
     public function design(Request $request)
     {
+        // Teto do texto da prévia por engine: o Fish (Dub Vulpes) aceita
+        // menos texto que os locais (pedido do dono, 16/11/2026)
+        $previewMax = $request->input('engine', 'fish') === 'fish' ? 150 : 600;
+
         $validated = $request->validate([
             // Motor do voice design: fish (padrão histórico), elevenlabs ou
             // um local (qwen3 no ai-runner, omnivoice no sidecar próprio).
@@ -1031,7 +1035,7 @@ class VoiceController extends Controller
             'instruction' => ['required', 'string', 'min:1', 'max:2000'],
             // Texto da prévia: ~600 chars ≈ 30s+ de fala (pedido do dono,
             // 09/11/2026) — a duração da candidata deriva do texto
-            'reference_text' => ['nullable', 'string', 'max:600'],
+            'reference_text' => ['nullable', 'string', 'max:'.$previewMax],
             'language' => ['nullable', 'string', 'max:10'], // aceita tags BCP-47 como pt-BR
             'n' => ['nullable', 'integer', 'min:1', 'max:4'],
             'speed' => ['nullable', 'numeric', 'gt:0', 'max:3'],
@@ -1102,13 +1106,18 @@ class VoiceController extends Controller
                 : 'Olá! Esta é uma prévia da voz que acabamos de criar para você.',
         );
 
-        return collect($previews)->values()->map(fn (array $preview, int $index) => [
-            'id' => $preview['generated_voice_id'] !== '' ? $preview['generated_voice_id'] : 'preview-'.$index,
-            'index' => $index,
-            'audio_base64' => $preview['audio_base64'],
-            'sample_rate' => 44100,
-            'duration_ms' => (int) round(($preview['duration_secs'] ?? 0) * 1000),
-        ])->all();
+        // A API devolve um conjunto fixo de previews — respeita a
+        // quantidade escolhida no modal cortando o excedente
+        return collect($previews)
+            ->take((int) ($validated['n'] ?? 4))
+            ->values()
+            ->map(fn (array $preview, int $index) => [
+                'id' => $preview['generated_voice_id'] !== '' ? $preview['generated_voice_id'] : 'preview-'.$index,
+                'index' => $index,
+                'audio_base64' => $preview['audio_base64'],
+                'sample_rate' => 44100,
+                'duration_ms' => (int) round(($preview['duration_secs'] ?? 0) * 1000),
+            ])->all();
     }
 
     /**

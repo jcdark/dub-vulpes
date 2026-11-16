@@ -1,6 +1,9 @@
 {
     "title": "Crear Voz",
     "engine_label": "Generar voz con",
+    "count_label": "Cantidad de voces a generar",
+    "count_option_one": "{{count}} voz",
+    "count_option_other": "{{count}} voces",
     "engine_fish": "Fishdub (Fish Audio)",
     "engine_elevenlabs": "ElevenLabs",
     "engine_qwen3": "Qwen3 TTS (local)",
@@ -17,7 +20,7 @@
     "language_ja": "Japonés",
     "language_zh": "Chino",
     "speed_label": "Velocidad: {{speed}}x",
-    "preview_text_label": "Texto de vista previa (hasta 600 caracteres)",
+    "preview_text_label": "Texto de vista previa",
     "preview_text_placeholder": "Texto hablado en las candidatas generadas (usa frases largas para vistas previas más ricas)",
     "create_error": "Error al crear la voz.",
     "server_error": "Fallo de comunicación con el servidor.",

@@ -1,6 +1,8 @@
 {
     "title": "创建语音",
     "engine_label": "使用以下引擎生成语音",
+    "count_label": "生成语音数量",
+    "count_option_other": "{{count}} 个语音",
     "engine_fish": "Fishdub（Fish Audio）",
     "engine_elevenlabs": "ElevenLabs",
     "engine_qwen3": "Qwen3 TTS（本地）",
@@ -17,7 +19,7 @@
     "language_ja": "日语",
     "language_zh": "中文",
     "speed_label": "语速：{{speed}}x",
-    "preview_text_label": "预览文本（最多 600 个字符）",
+    "preview_text_label": "预览文本",
     "preview_text_placeholder": "生成的候选语音朗读的文本（使用较长的句子可获得更丰富的预览）",
     "create_error": "创建语音时出错。",
     "server_error": "与服务器通信失败。",
