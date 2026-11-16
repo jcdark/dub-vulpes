@@ -30,7 +30,10 @@ class ClipHistory
             'content' => $clip->content,
             'media_path' => $clip->media_path,
             'voice_id' => $clip->voice_id,
-            'generated_at' => $clip->updated_at ?? $clip->created_at,
+            // Clips IMPORTADOS (dados migrados) não têm timestamps — o
+            // generated_at é obrigatório no histórico: entra com a data
+            // corrente, que é a data em que o material está na base local
+            'generated_at' => $clip->updated_at ?? $clip->created_at ?? now(),
         ]);
     }
 }
