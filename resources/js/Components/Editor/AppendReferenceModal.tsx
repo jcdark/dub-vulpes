@@ -5,6 +5,11 @@ import {useTranslation} from 'react-i18next';
 import {ReferenceVoiceOption} from '@/Components/Editor/ReferenceVoiceModal';
 import {appAlert} from '@/Components/Dialog';
 
+interface VoiceOption extends ReferenceVoiceOption {
+    /** Duração atual do clipe da voz (s) — null sem clipe no disco. */
+    duration: number | null;
+}
+
 interface Props {
     show: boolean;
     /** Clip cujo áudio será acrescentado à referência (janela do menu). */
@@ -19,10 +24,11 @@ interface Props {
  * uma voz de referência existente (a da faixa vem pré-marcada) e acrescenta
  * o áudio do clip ao clipe dela até completar 60 s — estourou? o trecho
  * novo é cortado no backend. Mais material de fala = clonagem melhor.
+ * Vozes que já atingiram os 60 s ficam desabilitadas com o selo do limite.
  */
 export default function AppendReferenceModal({show, clipId, currentReferenceId, onClose}: Props) {
     const {t} = useTranslation();
-    const [voices, setVoices] = useState<ReferenceVoiceOption[]>([]);
+    const [voices, setVoices] = useState<VoiceOption[]>([]);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -31,11 +37,17 @@ export default function AppendReferenceModal({show, clipId, currentReferenceId, 
     useEffect(() => {
         if (!show) return;
         setSearch('');
-        setSelectedId(currentReferenceId);
         setLoading(true);
         axios
             .get(route('referenceVoices.all'))
-            .then(({data}) => setVoices((data?.voices ?? []) as ReferenceVoiceOption[]))
+            .then(({data}) => {
+                const list = (data?.voices ?? []) as VoiceOption[];
+                setVoices(list);
+                // Pré-seleção: a voz da faixa, mas NÃO se ela já completou
+                // os 60 s (não aceita mais material)
+                const current = list.find((voice) => voice.id === currentReferenceId);
+                setSelectedId(current && (current.duration ?? 0) < 60 ? current.id : null);
+            })
             .catch(() => setVoices([]))
             .finally(() => setLoading(false));
     }, [show, currentReferenceId]);
@@ -49,7 +61,7 @@ export default function AppendReferenceModal({show, clipId, currentReferenceId, 
         if (!clipId || selectedId === null || submitting) return;
         setSubmitting(true);
         try {
-            const {data} = await axios.post(route('voices.appendReference', selectedId), {clip_id: clipId});
+            const {data} = await axios.post(route('referenceVoices.appendReference', selectedId), {clip_id: clipId});
             await appAlert(data?.message ?? t('append_reference.done'), {success: true});
             onClose();
         } catch (error) {
@@ -105,33 +117,47 @@ export default function AppendReferenceModal({show, clipId, currentReferenceId, 
                                 {t('append_reference.none_available')}
                             </p>
                         )}
-                        {filtered.map((voice) => (
-                            <button
-                                key={voice.id}
-                                type="button"
-                                onClick={() => setSelectedId(voice.id)}
-                                className={`flex items-center gap-3 rounded-md border px-3 py-2 text-left transition ${
-                                    selectedId === voice.id
-                                        ? 'border-sky-400/60 bg-sky-500/10'
-                                        : 'border-white/10 bg-gray-900/50 hover:border-sky-400/30'
-                                }`}
-                            >
-                                {voice.avatar_url ? (
-                                    <img src={voice.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover"/>
-                                ) : (
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-800 text-xs text-gray-400">
-                                        {voice.name.slice(0, 1).toUpperCase()}
-                                    </span>
-                                )}
-                                <span className="flex-1 truncate text-sm text-white">{voice.name}</span>
-                                {voice.id === currentReferenceId && (
-                                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
-                                        {t('append_reference.current_badge')}
-                                    </span>
-                                )}
-                                {selectedId === voice.id && <Check size={14} className="text-sky-400"/>}
-                            </button>
-                        ))}
+                        {filtered.map((voice) => {
+                            const complete = (voice.duration ?? 0) >= 60;
+                            return (
+                                <button
+                                    key={voice.id}
+                                    type="button"
+                                    onClick={() => !complete && setSelectedId(voice.id)}
+                                    disabled={complete}
+                                    className={`flex items-center gap-3 rounded-md border px-3 py-2 text-left transition ${
+                                        selectedId === voice.id
+                                            ? 'border-sky-400/60 bg-sky-500/10'
+                                            : 'border-white/10 bg-gray-900/50'
+                                    } ${complete ? 'cursor-not-allowed opacity-45' : 'hover:border-sky-400/30'}`}
+                                >
+                                    {voice.avatar_url ? (
+                                        <img src={voice.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover"/>
+                                    ) : (
+                                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-800 text-xs text-gray-400">
+                                            {voice.name.slice(0, 1).toUpperCase()}
+                                        </span>
+                                    )}
+                                    <span className="flex-1 truncate text-sm text-white">{voice.name}</span>
+                                    {voice.duration !== null && !complete && (
+                                        <span className="rounded-full bg-gray-800 px-2 py-0.5 text-[10px] text-gray-400">
+                                            {Math.round(voice.duration)}s
+                                        </span>
+                                    )}
+                                    {complete && (
+                                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300">
+                                            {t('append_reference.limit_reached')}
+                                        </span>
+                                    )}
+                                    {voice.id === currentReferenceId && (
+                                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                                            {t('append_reference.current_badge')}
+                                        </span>
+                                    )}
+                                    {selectedId === voice.id && <Check size={14} className="text-sky-400"/>}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 

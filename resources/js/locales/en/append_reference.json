@@ -9,5 +9,6 @@
     "confirm": "Append to reference",
     "cancel": "Cancel",
     "done": "Reference updated.",
-    "error": "Could not append the audio to the reference."
+    "error": "Could not append the audio to the reference.",
+    "limit_reached": "60 s limit reached"
 }

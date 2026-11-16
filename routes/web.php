@@ -93,7 +93,6 @@ Route::middleware('auth')->group(function () {
     Route::match(['put', 'patch'], '/voices/local/{voice}/update', [VoiceController::class, 'updateLocal'])->name('voices.updateLocal');
     Route::delete('/voices/local/{voice}', [VoiceController::class, 'destroyLocal'])->name('voices.destroyLocal');
     Route::post('/voices/{voice}/transcribe-reference', [VoiceController::class, 'transcribeReference'])->name('voices.transcribeReference');
-    Route::post('/voices/{voice}/append-reference', [VoiceController::class, 'appendReference'])->name('voices.appendReference');
     Route::get('/voices/{voice}/transcribe-reference/status', [VoiceController::class, 'transcribeReferenceStatus'])->name('voices.transcribeReference.status');
     Route::get('/voices/{voice}/reference-audio', [VoiceController::class, 'referenceAudio'])->name('voices.reference-audio');
     Route::post('/voices/{voice}/enable-fish', [VoiceController::class, 'enableFish'])->name('voices.enableFish');
@@ -102,6 +101,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/reference-voices', [ReferenceVoiceController::class, 'index'])->name('referenceVoices.index');
     Route::get('/reference-voices/all', [ReferenceVoiceController::class, 'all'])->name('referenceVoices.all');
     Route::get('/reference-voices/recent', [ReferenceVoiceController::class, 'recent'])->name('referenceVoices.recent');
+    Route::post('/reference-voices/{reference_voice}/append-reference', [ReferenceVoiceController::class, 'appendClip'])->name('referenceVoices.appendReference');
     Route::post('/reference-voices', [ReferenceVoiceController::class, 'store'])->name('referenceVoices.store');
     Route::post('/reference-voices/from-fish', [ReferenceVoiceController::class, 'fromFish'])->name('referenceVoices.fromFish');
     Route::post('/reference-voices/from-elevenlabs', [ReferenceVoiceController::class, 'fromElevenLabs'])->name('referenceVoices.fromElevenLabs');

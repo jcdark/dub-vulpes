@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ReferenceVoice;
 use App\Models\Track;
+use App\Models\TrackClip;
 use App\Models\Voice;
 use App\Services\AudioProbe;
 use App\Services\FishAudioApi;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
@@ -58,13 +60,23 @@ class ReferenceVoiceController extends Controller
         $voices = $request->user()->referenceVoices()
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn (ReferenceVoice $voice) => [
-                'id' => $voice->id,
-                'name' => $voice->name,
-                'language' => $voice->language,
-                'avatar_url' => $voice->avatar_url,
-                'audio_url' => $voice->audio_url,
-            ])
+            ->map(function (ReferenceVoice $voice) {
+                // Duração do clipe atual — o modal de acréscimo usa para
+                // bloquear vozes que já completaram os 60 s
+                $duration = null;
+                if ($voice->audio_path && is_file($voice->absoluteAudioPath())) {
+                    $duration = round((float) app(AudioProbe::class)->duration($voice->absoluteAudioPath()), 1);
+                }
+
+                return [
+                    'id' => $voice->id,
+                    'name' => $voice->name,
+                    'language' => $voice->language,
+                    'avatar_url' => $voice->avatar_url,
+                    'audio_url' => $voice->audio_url,
+                    'duration' => $duration,
+                ];
+            })
             ->values();
 
         return response()->json(['voices' => $voices]);
@@ -430,5 +442,152 @@ class ReferenceVoiceController extends Controller
         return preg_match('#^https?://#i', $coverImage)
             ? $coverImage
             : 'https://public-platform.r2.fish.audio/'.$coverImage;
+    }
+
+    /**
+     * Acréscimo de material a uma voz de referência EXISTENTE (pedido do
+     * dono, 16/11/2026): o áudio do clip é CONCATENADO ao clipe atual da
+     * voz até a referência completar 60 s — mais material de fala para a
+     * conversão ter bom resultado. Estourou os 60 s? O trecho novo é
+     * cortado para a referência ficar com no máximo 60 s.
+     */
+    public function appendClip(Request $request, ReferenceVoice $referenceVoice)
+    {
+        abort_unless($referenceVoice->user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'clip_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $clip = TrackClip::find($validated['clip_id']);
+        if ($clip === null || $clip->media_path === null) {
+            abort(404, 'Clip não encontrado ou sem áudio.');
+        }
+        // Propriedade do clip: track → chapter → project → user
+        if ($clip->track?->chapter?->project?->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $clipPath = Storage::disk('public')->path($clip->media_path);
+        if (! is_file($clipPath)) {
+            abort(422, 'O arquivo de áudio do clip não foi encontrado no disco.');
+        }
+
+        $clipDuration = (float) app(AudioProbe::class)->duration($clipPath);
+        if ($clipDuration <= 0) {
+            abort(422, 'Não consegui ler a duração do áudio do clip.');
+        }
+
+        $target = 60.0;
+        $hasCurrent = $referenceVoice->audio_path
+            && is_file($referenceVoice->absoluteAudioPath());
+
+        try {
+            if ($hasCurrent) {
+                $currentDuration = (float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath());
+                $effective = min($currentDuration, $target);
+                $remaining = $target - $effective;
+
+                if ($remaining < 1.0) {
+                    return response()->json([
+                        'complete' => true,
+                        'message' => 'A voz de referência já está completa (60 s) — nada a acrescentar.',
+                    ]);
+                }
+
+                $tmpFile = $this->concatReference($referenceVoice->absoluteAudioPath(), $clipPath, $effective, min($clipDuration, $remaining));
+            } else {
+                // Voz sem clipe: o áudio do clip vira a referência (até 60 s)
+                $tmpFile = $this->concatReference(null, $clipPath, 0.0, min($clipDuration, $target));
+            }
+
+            // Move para o disco público substituindo a referência anterior
+            $extension = strtolower(pathinfo($tmpFile, PATHINFO_EXTENSION));
+            $relative = 'referencias/ref-'.uniqid().'.'.$extension;
+            if (! Storage::disk('public')->put($relative, (string) file_get_contents($tmpFile))) {
+                abort(500, 'Não consegui salvar a nova referência.');
+            }
+            @unlink($tmpFile);
+
+            $old = $referenceVoice->getOriginal('audio_path');
+            $referenceVoice->update(['audio_path' => $relative]);
+            if ($old && $old !== $relative && Storage::disk('public')->exists($old)) {
+                Storage::disk('public')->delete($old);
+            }
+        } finally {
+            if (isset($tmpFile) && is_file($tmpFile)) {
+                @unlink($tmpFile);
+            }
+        }
+
+        $total = (float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Referência atualizada: agora com '.round($total, 1).'s de áudio.',
+            'duration' => round($total, 2),
+        ]);
+    }
+
+    /**
+     * Concatena o clipe atual da voz (limitado a $currentTake s) com o
+     * áudio do clip (limitado a $clipTake s) via ffmpeg — sem clipe atual,
+     * só o trecho do clip. AMBAS as cadeias normalizam 44,1 kHz mono s16
+     * antes do concat (taxas diferentes entre os arquivos travariam o
+     * filtro) e a saída mantém o formato do material (wav → pcm s16;
+     * demais → mp3 128k). Vai para storage/app/tmp.
+     *
+     * @return string caminho do arquivo gerado
+     */
+    private function concatReference(?string $currentFile, string $clipFile, float $currentTake, float $clipTake): string
+    {
+        $extension = $currentFile !== null
+            ? strtolower(pathinfo($currentFile, PATHINFO_EXTENSION) ?: 'mp3')
+            : strtolower(pathinfo($clipFile, PATHINFO_EXTENSION) ?: 'mp3');
+        $isWav = $extension === 'wav';
+        $output = storage_path('app/tmp/append-reference-'.uniqid('', true).'.'.($isWav ? 'wav' : 'mp3'));
+        @mkdir(storage_path('app/tmp'), 0777, true);
+
+        $ffmpeg = (string) config('fishdub.ffmpeg', 'ffmpeg');
+        $inputs = [];
+        $filters = [];
+
+        // Índices REAIS dos inputs: o clipe atual só entra se tiver trecho
+        // a aproveitar (sem isso, o clip virava input 0 e o filtro pedia
+        // [1:a] — ffmpeg fatal "matches no streams")
+        if ($currentFile !== null && $currentTake > 0) {
+            $inputs[] = $currentFile;
+            $filters[] = "[0:a]atrim=0:{$currentTake},asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=s16:channel_layouts=mono[a0]";
+        }
+
+        $inputs[] = $clipFile;
+        $filters[] = ($currentFile !== null && $currentTake > 0 ? '[1:a]' : '[0:a]')
+            .'atrim=0:'.max(0.1, $clipTake).',asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=s16:channel_layouts=mono[a1]';
+
+        $filters[] = ($currentFile !== null && $currentTake > 0)
+            ? '[a0][a1]concat=n=2:v=0:a=1[out]'
+            : '[a1]anull[out]';
+
+        $command = array_merge(
+            [$ffmpeg, '-y'],
+            array_reduce($inputs, fn (array $carry, string $file) => array_merge($carry, ['-i', $file]), []),
+            ['-filter_complex', implode(';', $filters), '-map', '[out]'],
+            $isWav
+                ? ['-c:a', 'pcm_s16le', $output]
+                : ['-c:a', 'libmp3lame', '-b:a', '128k', $output],
+        );
+
+        $process = new Process($command);
+        $process->setTimeout(120);
+        $process->run();
+
+        if (! $process->isSuccessful() || ! is_file($output)) {
+            // Cauda do stderr: o erro real do ffmpeg (o banner do topo só
+            // ocupa a mensagem do usuário)
+            throw new \RuntimeException('Falha ao montar a referência estendida: '
+                .mb_substr($process->getErrorOutput(), -400));
+        }
+
+        return $output;
     }
 }

@@ -9,5 +9,6 @@
     "confirm": "Ajouter à la référence",
     "cancel": "Annuler",
     "done": "Référence mise à jour.",
-    "error": "Impossible d'ajouter l'audio à la référence."
+    "error": "Impossible d'ajouter l'audio à la référence.",
+    "limit_reached": "Limite de 60 s atteinte"
 }

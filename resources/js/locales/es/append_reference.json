@@ -9,5 +9,6 @@
     "confirm": "Añadir a la referencia",
     "cancel": "Cancelar",
     "done": "Referencia actualizada.",
-    "error": "No pude añadir el audio a la referencia."
+    "error": "No pude añadir el audio a la referencia.",
+    "limit_reached": "Límite de 60 s alcanzado"
 }
