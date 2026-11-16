@@ -98,6 +98,9 @@ class VoiceReferenceTranscriber
                     // whisperx (load_audio) usa o binário ffmpeg, que não está
                     // no PATH do sistema que o Apache (fcgid) repassa ao filho
                     'FISHDUB_FFMPEG_DIR' => self::ffmpegDir(),
+                    // Sem HOME visível (Apache) o matplotlib cria cache em
+                    // C:\WINDOWS\Temp e enche o stderr de warnings
+                    'MPLCONFIGDIR' => storage_path('app/tmp/matplotlib'),
                 ],
             );
             $process->setTimeout(900);
@@ -105,7 +108,7 @@ class VoiceReferenceTranscriber
 
             if (! $process->isSuccessful()) {
                 throw new RuntimeException('Falha na transcrição do clipe: '
-                    .mb_substr($process->getErrorOutput() ?: $process->getOutput(), 0, 500));
+                    .mb_substr($process->getErrorOutput() ?: $process->getOutput(), 0, 2000));
             }
 
             $jsonFile = $workDir.DIRECTORY_SEPARATOR.'transcription.json';
