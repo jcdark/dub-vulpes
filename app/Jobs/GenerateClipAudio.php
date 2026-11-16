@@ -6,6 +6,7 @@ use App\Models\ClipGeneration;
 use App\Models\Track;
 use App\Models\TrackClip;
 use App\Models\Voice;
+use App\Services\AudioLoudness;
 use App\Services\AudioProbe;
 use App\Services\ClipHistory;
 use App\Services\EngineResidency;
@@ -122,6 +123,10 @@ class GenerateClipAudio implements ShouldQueue
                         $mediaPath = "{$folder}/{$filename}";
                         Storage::disk('public')->put($mediaPath, $audio);
 
+                        // Loudness padronizado (EBU R128): TTS saía em volumes
+                        // diferentes entre motores — alvo -16 LUFS em tudo
+                        app(AudioLoudness::class)->normalize(Storage::disk('public')->path($mediaPath));
+
                         // 3. Duração real via ffprobe
                         $duration = app(AudioProbe::class)->duration(Storage::disk('public')->path($mediaPath));
 
@@ -230,6 +235,9 @@ class GenerateClipAudio implements ShouldQueue
                                 $folder = dirname($mediaPath);
                                 $stsMp3 = $folder.'/'.AudioFilename::make($engineName, $voice->name, true);
                                 $this->wavToMp3($convertedWav, Storage::disk('public')->path($stsMp3));
+
+                                // Mesmo padrão de loudness do TTS puro
+                                app(AudioLoudness::class)->normalize(Storage::disk('public')->path($stsMp3));
 
                                 $stsDuration = app(AudioProbe::class)->duration(Storage::disk('public')->path($stsMp3));
 

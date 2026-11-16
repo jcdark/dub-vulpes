@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ClipGeneration;
 use App\Models\TrackClip;
+use App\Services\AudioLoudness;
 use App\Services\AudioProbe;
 use App\Services\ClipHistory;
 use App\Services\LocalModelManager;
@@ -91,6 +92,9 @@ class ConvertClipVoiceSts implements ShouldQueue
                 $folder = dirname($clip->media_path);
                 $mp3Path = $folder.'/sts-'.$clip->id.'-'.uniqid().'.mp3';
                 $this->wavToMp3($convertedWav, Storage::disk('public')->path($mp3Path));
+
+                // Mesmo padrão de loudness do TTS puro (a conversão saía mais alta)
+                app(AudioLoudness::class)->normalize(Storage::disk('public')->path($mp3Path));
 
                 $duration = app(AudioProbe::class)->duration(Storage::disk('public')->path($mp3Path));
 

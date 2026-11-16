@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\TtsGeneration;
 use App\Models\Voice;
+use App\Services\AudioLoudness;
 use App\Services\EngineResidency;
 use App\Services\GenerationStepPlanner;
 use App\Services\LocalModelManager;
@@ -120,6 +121,8 @@ class GenerateTtsAudio implements ShouldQueue
 
         @mkdir(storage_path('app/tmp'), 0777, true);
         file_put_contents(storage_path("app/tmp/tts-gen-{$generation->id}.mp3"), $mp3);
+        // Loudness padronizado (mesmo alvo dos clipes do editor)
+        app(AudioLoudness::class)->normalize(storage_path("app/tmp/tts-gen-{$generation->id}.mp3"));
 
         $generation->update([
             'audio_path' => "tmp/tts-gen-{$generation->id}.mp3",
@@ -203,6 +206,8 @@ class GenerateTtsAudio implements ShouldQueue
             }
 
             file_put_contents((string) $generation->absoluteAudioPath(), $bytes);
+            // Mesmo padrão de loudness do TTS puro (a conversão saía mais alta)
+            app(AudioLoudness::class)->normalize((string) $generation->absoluteAudioPath());
             $generation->update(['reference_name' => $reference->name]);
         } finally {
             @unlink($convertedWav ?? '');
