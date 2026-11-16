@@ -15,6 +15,8 @@ interface LocalVoiceModalProps {
     localEngines?: {id: string; label: string}[];
     /** Áudio pré-anexado (candidata do voice design) — esconde o upload. */
     initialAudio?: File | null;
+    /** Texto da prévia que gerou a candidata — entra como "Texto do clipe". */
+    initialExampleText?: string | null;
     /** Callback de sucesso (fluxo usado dentro do CreateVoiceModal). */
     onCreated?: () => void;
 }
@@ -24,7 +26,7 @@ interface LocalVoiceModalProps {
  * + texto de exemplo + motor local preferido — com os mesmos campos do
  * modelo Fish Audio: idioma (bandeira PT-BR/PT-PT etc.), tags e avatar.
  */
-export default function LocalVoiceModal({open, onClose, localEngines = [], initialAudio = null, onCreated}: LocalVoiceModalProps) {
+export default function LocalVoiceModal({open, onClose, localEngines = [], initialAudio = null, initialExampleText = null, onCreated}: LocalVoiceModalProps) {
     const {t} = useTranslation();
     const {data, setData, post, processing, errors, reset} = useForm<{
         name: string;
@@ -59,10 +61,12 @@ export default function LocalVoiceModal({open, onClose, localEngines = [], initi
             setFileError(null);
             setRightsConfirmed(false);
             // Candidata do voice design: áudio já vem anexado (bloco de
-            // upload/gravar fica oculto — regra do dono, 09/11/2026)
+            // upload/gravar fica oculto — regra do dono, 09/11/2026) e o
+            // texto que gerou a candidata entra como "Texto do clipe"
             if (initialAudio) setData('reference_audio', initialAudio);
+            if (initialAudio && initialExampleText) setData('example_text', initialExampleText);
         }
-    }, [open, reset]);
+    }, [open, reset, initialAudio, initialExampleText]);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

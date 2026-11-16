@@ -30,9 +30,9 @@ interface VoiceDescriptor {
 
 interface VoiceDesignPanelProps {
     /** Presente → mostra "Usar voz como referência" em cada candidata. */
-    onUseAsReference?: (file: File) => void;
+    onUseAsReference?: (file: File, previewText: string) => void;
     /** Presente → mostra "Criar voz local" em cada candidata (dublagem). */
-    onCreateLocalVoice?: (file: File) => void;
+    onCreateLocalVoice?: (file: File, previewText: string) => void;
     /** Modo compacto para uso dentro de abas/modais menores. */
     compact?: boolean;
 }
@@ -114,6 +114,11 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
             .then(({data}) => setDescriptors((data.descriptors ?? []) as VoiceDescriptor[]))
             .catch(() => setDescriptors([]));
     }, []);
+
+    // Teto do texto da prévia por engine: o Fish (Dub Vulpes) aceita menos
+    // texto que os locais (pedido do dono, 16/11/2026) — declarado ANTES dos
+    // efeitos que o usam (TDZ derrubava o painel e apagava a tela)
+    const previewMax = engine === 'fish' ? 150 : 600;
 
     // Fecha o dropdown ao clicar fora do campo
     useEffect(() => {
@@ -197,10 +202,6 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
         ? ENGINE_OPTIONS.filter((option) => engines[option.value])
         : ENGINE_OPTIONS;
 
-    // Teto do texto da prévia por engine: o Fish (Dub Vulpes) aceita menos
-    // texto que os locais (pedido do dono, 16/11/2026)
-    const previewMax = engine === 'fish' ? 150 : 600;
-
     const submit = async (e: FormEvent) => {
         e.preventDefault();
         setErrors({});
@@ -270,12 +271,14 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
 
     const useAsReference = (candidate: Candidate) => {
         stopAudio();
-        onUseAsReference?.(decodeWav(candidate));
+        // Texto da prévia junto: a candidata FOI gerada falando esse texto
+        onUseAsReference?.(decodeWav(candidate), referenceText);
     };
 
     const createLocalVoice = (candidate: Candidate) => {
         stopAudio();
-        onCreateLocalVoice?.(decodeWav(candidate));
+        // Texto da prévia junto: entra como "Texto do clipe" na criação
+        onCreateLocalVoice?.(decodeWav(candidate), referenceText);
     };
 
     return (

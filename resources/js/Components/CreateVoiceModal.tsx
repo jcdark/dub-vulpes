@@ -26,6 +26,7 @@ export default function CreateVoiceModal({ open, onClose, localEngines = [] }: P
     const [referenceAudio, setReferenceAudio] = useState<File | null>(null);
     const [localVoiceOpen, setLocalVoiceOpen] = useState(false);
     const [localVoiceAudio, setLocalVoiceAudio] = useState<File | null>(null);
+    const [localVoiceText, setLocalVoiceText] = useState<string | null>(null);
     const [createdMessage, setCreatedMessage] = useState<string | null>(null);
 
     // Fechado: renderiza NADA — o wrapper fixed inset-0 sem este return
@@ -67,9 +68,10 @@ export default function CreateVoiceModal({ open, onClose, localEngines = [] }: P
                             setReferenceAudio(file);
                             setReferenceOpen(true);
                         }}
-                        onCreateLocalVoice={(file) => {
+                        onCreateLocalVoice={(file, previewText) => {
                             setCreatedMessage(null);
                             setLocalVoiceAudio(file);
+                            setLocalVoiceText(previewText);
                             setLocalVoiceOpen(true);
                         }}
                     />
@@ -89,6 +91,7 @@ export default function CreateVoiceModal({ open, onClose, localEngines = [] }: P
             <LocalVoiceModal
                 open={localVoiceOpen}
                 initialAudio={localVoiceAudio}
+                initialExampleText={localVoiceText}
                 onClose={() => setLocalVoiceOpen(false)}
                 onCreated={() => {
                     setLocalVoiceOpen(false);
