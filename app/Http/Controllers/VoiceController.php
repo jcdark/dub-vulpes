@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\TranscribeVoiceReference;
+use App\Models\TrackClip;
 use App\Models\Voice;
 use App\Services\AudioProbe;
 use App\Services\ElevenLabs\ElevenLabsClient;
@@ -582,6 +583,160 @@ class VoiceController extends Controller
         $voice->update(['fish_audio_voice_id' => $fishId]);
 
         return ['ok' => true, 'message' => 'Voz habilitada no Fish Audio!', 'fish_voice_id' => $fishId];
+    }
+
+    /**
+     * Acréscimo de material a uma voz de referência EXISTENTE (pedido do
+     * dono, 16/11/2026): o áudio do clip é CONCATENADO ao clipe atual da
+     * voz até a referência completar 60 s — mais material de fala para a
+     * clonagem ter bom resultado. Estourou os 60 s? O trecho novo é cortado
+     * para a referência ficar com no máximo 60 s. Ao final dispara a
+     * retranscrição async (Drama-3/Fish Speech exigem o texto do clipe
+     * completo, e o texto antigo ficou obsoleto com o novo material).
+     */
+    public function appendReference(Request $request, Voice $voice)
+    {
+        abort_unless($voice->user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'clip_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $clip = TrackClip::find($validated['clip_id']);
+        if ($clip === null || $clip->media_path === null) {
+            abort(404, 'Clip não encontrado ou sem áudio.');
+        }
+        // Propriedade do clip: track → chapter → project → user
+        if ($clip->track?->chapter?->project?->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $clipPath = Storage::disk('public')->path($clip->media_path);
+        if (! is_file($clipPath)) {
+            abort(422, 'O arquivo de áudio do clip não foi encontrado no disco.');
+        }
+
+        $clipDuration = (float) app(AudioProbe::class)->duration($clipPath);
+        if ($clipDuration <= 0) {
+            abort(422, 'Não consegui ler a duração do áudio do clip.');
+        }
+
+        $target = 60.0;
+        $currentPath = $voice->reference_audio_path;
+        $currentFile = $currentPath ? Storage::disk('public')->path($currentPath) : null;
+        $hasCurrent = $currentFile !== null && is_file($currentFile);
+
+        try {
+            if ($hasCurrent) {
+                $currentDuration = (float) app(AudioProbe::class)->duration($currentFile);
+                $effective = min($currentDuration, $target);
+                $remaining = $target - $effective;
+
+                if ($remaining < 1.0) {
+                    return response()->json([
+                        'complete' => true,
+                        'message' => 'A voz de referência já está completa (60 s) — nada a acrescentar.',
+                    ]);
+                }
+
+                $tmpFile = $this->concatReference($currentFile, $clipPath, $effective, min($clipDuration, $remaining));
+            } else {
+                // Voz sem clipe: o áudio do clip vira a referência (até 60 s)
+                $tmpFile = $this->concatReference(null, $clipPath, 0.0, min($clipDuration, $target));
+            }
+
+            // Move para o disco público substituindo a referência anterior
+            $extension = strtolower(pathinfo($tmpFile, PATHINFO_EXTENSION));
+            $relative = "voices/{$voice->id}/reference-".uniqid().'.'.$extension;
+            if (! Storage::disk('public')->put($relative, (string) file_get_contents($tmpFile))) {
+                abort(500, 'Não consegui salvar a nova referência.');
+            }
+            @unlink($tmpFile);
+
+            $old = $voice->getOriginal('reference_audio_path');
+            $voice->update(['reference_audio_path' => $relative]);
+            if ($old && $old !== $relative && Storage::disk('public')->exists($old)) {
+                Storage::disk('public')->delete($old);
+            }
+        } finally {
+            if (isset($tmpFile) && is_file($tmpFile)) {
+                @unlink($tmpFile);
+            }
+        }
+
+        // Re-transcrição async: o example_text precisa cobrir o material novo
+        TranscribeVoiceReference::dispatch($voice);
+
+        $total = (float) app(AudioProbe::class)->duration(Storage::disk('public')->path($relative));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Referência atualizada: agora com '.round($total, 1).'s de áudio.',
+            'duration' => round($total, 2),
+            'reference_audio_path' => $relative,
+        ]);
+    }
+
+    /**
+     * Concatena o clipe atual da voz (limitado a $currentTake s) com o
+     * áudio do clip (limitado a $clipTake s) via ffmpeg — sem clipe atual,
+     * só o trecho do clip. A saída mantém o formato do material (wav → pcm
+     * s16; demais → mp3 128k) e vai para storage/app/tmp.
+     *
+     * @return string caminho do arquivo gerado
+     */
+    private function concatReference(?string $currentFile, string $clipFile, float $currentTake, float $clipTake): string
+    {
+        $extension = $currentFile !== null
+            ? strtolower(pathinfo($currentFile, PATHINFO_EXTENSION) ?: 'mp3')
+            : strtolower(pathinfo($clipFile, PATHINFO_EXTENSION) ?: 'mp3');
+        $isWav = $extension === 'wav';
+        $output = storage_path('app/tmp/append-reference-'.uniqid('', true).'.'.($isWav ? 'wav' : 'mp3'));
+        @mkdir(storage_path('app/tmp'), 0777, true);
+
+        $ffmpeg = (string) config('fishdub.ffmpeg', 'ffmpeg');
+        $command = [$ffmpeg, '-y'];
+        $filters = [];
+
+        if ($currentFile !== null && $currentTake > 0) {
+            $command[] = '-i';
+            $command[] = $currentFile;
+            $filters[] = "[0:a]atrim=0:{$currentTake},asetpts=PTS-STARTPTS[a0]";
+        }
+
+        $command[] = '-i';
+        $command[] = $clipFile;
+        $filters[] = '[1:a]atrim=0:'.max(0.1, $clipTake).',asetpts=PTS-STARTPTS[a1]';
+
+        $filters[] = ($currentFile !== null && $currentTake > 0)
+            ? '[a0][a1]concat=n=2:v=0:a=1[out]'
+            : '[a1]anull[out]';
+
+        $command[] = '-filter_complex';
+        $command[] = implode(';', $filters);
+        $command[] = '-map';
+        $command[] = '[out]';
+        if ($isWav) {
+            $command[] = '-c:a';
+            $command[] = 'pcm_s16le';
+        } else {
+            $command[] = '-c:a';
+            $command[] = 'libmp3lame';
+            $command[] = '-b:a';
+            $command[] = '128k';
+        }
+        $command[] = $output;
+
+        $process = new Process($command);
+        $process->setTimeout(120);
+        $process->run();
+
+        if (! $process->isSuccessful() || ! is_file($output)) {
+            throw new \RuntimeException('Falha ao montar a referência estendida: '
+                .mb_substr($process->getErrorOutput(), 0, 500));
+        }
+
+        return $output;
     }
 
     /**

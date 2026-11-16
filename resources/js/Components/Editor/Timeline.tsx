@@ -34,6 +34,7 @@ import {
     ListMusic,
     Trash2,
     UserRoundPlus,
+    ListPlus,
 } from 'lucide-react';
 import {
     MouseEvent as ReactMouseEvent,
@@ -111,6 +112,8 @@ interface TimelineProps {
     onConvertClipVoice: (trackId: number, clipId: number) => void;
     /** Cria voz de referência a partir do áudio do clip (menu de contexto). */
     onGenerateReferenceVoice?: (trackId: number, clipId: number) => void;
+    /** "+ voz de referência (Existente)": acrescenta o clip a uma voz de referência. */
+    onAppendReferenceVoice?: (trackId: number, clipId: number) => void;
     onDeleteTrack: (trackId: number) => void;
     onExportSrt: (trackId: number) => void;
     onExportAudio: (trackId: number) => void;
@@ -705,6 +708,7 @@ export default function Timeline({
     onClipAudioHistory,
     onConvertClipVoice,
     onGenerateReferenceVoice,
+    onAppendReferenceVoice,
     onDeleteTrack,
     onExportSrt,
     onExportAudio,
@@ -948,6 +952,20 @@ export default function Timeline({
                     closeClipContextMenu();
                 },
             });
+
+            // "+ voz de referência (Existente)": acrescenta o áudio deste
+            // clip ao clipe de uma voz de referência escolhida no modal
+            // (até completar 60 s — o excesso é cortado no backend)
+            if (onAppendReferenceVoice) {
+                items.push({
+                    label: t('menu_append_reference'),
+                    icon: <ListPlus size={15} />,
+                    onSelect: () => {
+                        onAppendReferenceVoice(track.id, clip.id);
+                        closeClipContextMenu();
+                    },
+                });
+            }
         }
 
         items.push(

@@ -12,6 +12,7 @@ import GenerateAudioModal from '@/Components/Editor/GenerateAudioModal';
 import GenerationStepsModal from '@/Components/Editor/GenerationStepsModal';
 import {buildModalSteps, type PlanStep} from '@/Components/Editor/generationSteps';
 import ReferenceVoiceModal, {AddReferenceVoiceModal, ReferenceVoiceOption} from '@/Components/Editor/ReferenceVoiceModal';
+import AppendReferenceModal from '@/Components/Editor/AppendReferenceModal';
 import Timeline, { TrackData } from '@/Components/Editor/Timeline';
 import TranscribeModal, {ApplyTranscriptionModal} from '@/Components/Editor/TranscribeModal';
 import {useAutosave} from '@/Components/Editor/useAutosave';
@@ -230,6 +231,9 @@ export default function Editor({
 
     // ---- Modal Voz de Referência (timbre-alvo do STS por track) ----
     const [referenceVoiceTrackId, setReferenceVoiceTrackId] = useState<number | null>(null);
+    // "+ voz de referência (Existente)": clip cujo áudio será acrescentado
+    // à voz de referência escolhida no modal (até completar 60 s)
+    const [appendReferenceClip, setAppendReferenceClip] = useState<{trackId: number; clipId: number} | null>(null);
     // Cadastro de referência a partir de um clip da timeline: áudio do clip +
     // frame do vídeo no playhead já preparados (abre o modal pré-preenchido)
     const [preparedReferenceVoice, setPreparedReferenceVoice] = useState<{ audio: File; avatar: File } | null>(null);
@@ -1688,6 +1692,7 @@ export default function Editor({
                     onDeleteClip={deleteClip}
                     hasVideo={Boolean(chapter.video_url)}
                     onGenerateReferenceVoice={generateReferenceVoiceFromClip}
+                    onAppendReferenceVoice={(trackId, clipId) => setAppendReferenceClip({trackId, clipId})}
                 />
             </div>
 
@@ -1735,6 +1740,16 @@ export default function Editor({
             {/* Modal: cadastro de voz de referência a partir de um clip da
                 timeline (áudio do clip + frame do vídeo como avatar). Ao criar,
                 a voz entra na biblioteca e aparece no modal de vínculo. */}
+            <AppendReferenceModal
+                show={appendReferenceClip !== null}
+                clipId={appendReferenceClip?.clipId ?? null}
+                currentReferenceId={
+                    appendReferenceClip === null
+                        ? null
+                        : localTracks.find((t) => t.id === appendReferenceClip.trackId)?.reference_voice_id ?? null
+                }
+                onClose={() => setAppendReferenceClip(null)}
+            />
             <AddReferenceVoiceModal
                 show={preparedReferenceVoice !== null}
                 initialAudio={preparedReferenceVoice?.audio ?? null}

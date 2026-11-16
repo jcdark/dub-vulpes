@@ -34,5 +34,6 @@
     "confirm": "确认",
     "menu_reference_voice": "生成参考声音",
     "menu_reference_voice_bad_size": "剪辑音频长度需在 3 到 60 秒之间",
-    "menu_reference_voice_need_video": "章节需要视频才能截取头像"
+    "menu_reference_voice_need_video": "章节需要视频才能截取头像",
+    "menu_append_reference": "+ 参考语音（已有）"
 }

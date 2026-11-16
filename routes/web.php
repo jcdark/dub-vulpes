@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function () {
     Route::match(['put', 'patch'], '/voices/local/{voice}/update', [VoiceController::class, 'updateLocal'])->name('voices.updateLocal');
     Route::delete('/voices/local/{voice}', [VoiceController::class, 'destroyLocal'])->name('voices.destroyLocal');
     Route::post('/voices/{voice}/transcribe-reference', [VoiceController::class, 'transcribeReference'])->name('voices.transcribeReference');
+    Route::post('/voices/{voice}/append-reference', [VoiceController::class, 'appendReference'])->name('voices.appendReference');
     Route::get('/voices/{voice}/transcribe-reference/status', [VoiceController::class, 'transcribeReferenceStatus'])->name('voices.transcribeReference.status');
     Route::get('/voices/{voice}/reference-audio', [VoiceController::class, 'referenceAudio'])->name('voices.reference-audio');
     Route::post('/voices/{voice}/enable-fish', [VoiceController::class, 'enableFish'])->name('voices.enableFish');

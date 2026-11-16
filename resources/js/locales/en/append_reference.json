@@ -1,0 +1,13 @@
+{
+    "title": "Append to reference voice",
+    "subtitle": "Choose the reference voice that will receive this clip's audio as extra material — the reference is built up to 60 s (excess is trimmed automatically).",
+    "current_marked": "The voice already linked to this track comes pre-selected.",
+    "current_badge": "Track's voice",
+    "search": "Search reference voice...",
+    "loading": "Loading voices...",
+    "none_available": "No reference voice found.",
+    "confirm": "Append to reference",
+    "cancel": "Cancel",
+    "done": "Reference updated.",
+    "error": "Could not append the audio to the reference."
+}

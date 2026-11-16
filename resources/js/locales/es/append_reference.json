@@ -1,0 +1,13 @@
+{
+    "title": "Añadir a la voz de referencia",
+    "subtitle": "Elige la voz de referencia que recibirá el audio de este clip como material extra — la referencia se arma hasta completar 60 s (el exceso se recorta automáticamente).",
+    "current_marked": "La voz ya vinculada a esta pista viene preseleccionada.",
+    "current_badge": "Pista actual",
+    "search": "Buscar voz de referencia...",
+    "loading": "Cargando voces...",
+    "none_available": "Ninguna voz de referencia encontrada.",
+    "confirm": "Añadir a la referencia",
+    "cancel": "Cancelar",
+    "done": "Referencia actualizada.",
+    "error": "No pude añadir el audio a la referencia."
+}
