@@ -129,9 +129,11 @@ return [
             'runtime' => 'seedvc',
             'provider' => SeedVcSts::class,
             // Parâmetros PRÓPRIOS do Seed-VC V2 (distorção do original,
-            // pedido do dono, 16/11/2026): sem crossfade de chunks, mais
-            // passadas de difusão e amostragem nos defaults do upstream.
-            // similarity_cfg_rate ↑ = timbre mais perto da referência
+            // pedido do dono, 16/11/2026): mais passadas de difusão e
+            // amostragem nos defaults do upstream. similarity_cfg_rate ↑ =
+            // timbre mais perto da referência. stream_output TEM de ser
+            // true — o wrapper do upstream só entrega áudio via yield nesse
+            // modo (o docstring dele diz o contrário, mas é falso)
             'params' => [
                 'diffusion_steps' => 40,
                 'similarity_cfg_rate' => 0.7,
@@ -139,7 +141,7 @@ return [
                 'top_p' => 0.7,
                 'temperature' => 0.7,
                 'repetition_penalty' => 1.5,
-                'stream_output' => false,
+                'stream_output' => true,
             ],
         ],
     ],

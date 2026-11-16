@@ -156,11 +156,12 @@ class StsRequest(BaseModel):
     # Qualidade (distorção do original — pedido do dono, 16/11/2026):
     # - mais passadas de difusão (25 → 40) reconstrói o mel com menos
     #   artefato "aquoso";
-    # - stream_output=False gera de uma vez — o crossfade entre CHUNKS do
-    #   modo streaming era a principal fonte de distorção (não usamos
-    #   streaming de verdade no app, só o áudio completo no final);
     # - amostragem do AR nos defaults do upstream (top_p 0.9/temp 1.0 do
-    #   app antigo eram mais aleatórios que o oficial 0.7/0.7/1.5)
+    #   app antigo eram mais aleatórios que o oficial 0.7/0.7/1.5);
+    # - stream_output DEVE ficar True: o wrapper do upstream SÓ entrega
+    #   áudio via yield quando True (o docstring dele diz que False
+    #   "retorna o array completo", mas é falso — sem yield o generator
+    #   termina vazio e o /sts devolve 'não devolveu áudio')
     diffusion_steps: int = 40
     length_adjust: float = 1.0
     similarity_cfg_rate: float = 0.7
@@ -168,7 +169,7 @@ class StsRequest(BaseModel):
     top_p: float = 0.7
     temperature: float = 0.7
     repetition_penalty: float = 1.5
-    stream_output: bool = False
+    stream_output: bool = True
 
 
 @app.get("/healthz")
