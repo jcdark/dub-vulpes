@@ -5,8 +5,9 @@ import LanguageSelect from '@/Components/LanguageSelect';
 import VoiceRecorderButton from '@/Components/VoiceRecorderButton';
 import {Image as ImageIcon, Mic, Upload} from 'lucide-react';
 import {FormEvent, useEffect, useRef, useState} from 'react';
-import {router, useForm} from '@inertiajs/react';
+import {router, useForm, usePage} from '@inertiajs/react';
 import {useTranslation} from 'react-i18next';
+import {appAlert} from '@/Components/Dialog';
 
 interface LocalVoiceModalProps {
     open: boolean;
@@ -28,6 +29,7 @@ interface LocalVoiceModalProps {
  */
 export default function LocalVoiceModal({open, onClose, localEngines = [], initialAudio = null, initialExampleText = null, onCreated}: LocalVoiceModalProps) {
     const {t} = useTranslation();
+    const {props} = usePage();
     const {data, setData, post, processing, errors, reset} = useForm<{
         name: string;
         example_text: string;
@@ -37,6 +39,7 @@ export default function LocalVoiceModal({open, onClose, localEngines = [], initi
         reference_audio: File | null;
         avatar: File | null;
         local_engine: string;
+        replicate_fish: boolean;
     }>({
         name: '',
         example_text: '',
@@ -46,6 +49,7 @@ export default function LocalVoiceModal({open, onClose, localEngines = [], initi
         reference_audio: null,
         avatar: null,
         local_engine: '',
+        replicate_fish: false,
     });
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -88,7 +92,12 @@ export default function LocalVoiceModal({open, onClose, localEngines = [], initi
                     .filter((tag) => tag !== '')
                     .slice(0, 20),
             }),
-            onSuccess: () => {
+            onSuccess: async () => {
+                // Replicação no Fish Audio: o resultado (ok ou falha) vai no
+                // flash 'status' — mostrar antes de fechar
+                if (data.replicate_fish && props.status) {
+                    await appAlert(props.status);
+                }
                 onCreated ? onCreated() : onClose();
             },
         });
@@ -209,6 +218,19 @@ export default function LocalVoiceModal({open, onClose, localEngines = [], initi
                             className="w-full rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-sky-400 focus:outline-none"
                         />
                     </div>
+
+                    <label className="flex cursor-pointer items-start gap-2 rounded-md border border-white/10 bg-gray-900/50 px-3 py-2.5 transition hover:border-sky-400/40">
+                        <input
+                            type="checkbox"
+                            checked={data.replicate_fish}
+                            onChange={(e) => setData('replicate_fish', e.target.checked)}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-sky-500"
+                        />
+                        <span className="flex flex-col gap-0.5">
+                            <span className="text-sm text-white">{t('local_voice.replicate_fish_label')}</span>
+                            <span className="text-xs text-gray-500">{t('local_voice.replicate_fish_hint')}</span>
+                        </span>
+                    </label>
 
                     <div>
                         <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">

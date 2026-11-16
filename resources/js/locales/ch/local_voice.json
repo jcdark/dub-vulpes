@@ -29,5 +29,7 @@
     "transcribe_audio": "转录音频",
     "transcribing": "转录中…",
     "transcribe_error": "转录剪辑失败。",
-    "reference_clip": "参考剪辑"
+    "reference_clip": "参考剪辑",
+    "replicate_fish_label": "复制到 Fish Audio（私有）",
+    "replicate_fish_hint": "将参考片段上传到您的 Fish Audio 账户并绑定 id — 该语音也能在 Fish 在线端生成，无需离开此窗口。"
 }

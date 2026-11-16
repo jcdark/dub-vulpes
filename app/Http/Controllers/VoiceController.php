@@ -303,6 +303,8 @@ class VoiceController extends Controller
             'tags' => ['nullable', 'array', 'max:20'],
             'tags.*' => ['string', 'max:50'],
             'avatar' => ['nullable', 'image', 'max:5120'],
+            // Replicação opcional no Fish Audio (pedido do dono, 16/11/2026)
+            'replicate_fish' => ['nullable', 'boolean'],
         ]);
 
         $file = $request->file('reference_audio');
@@ -338,7 +340,18 @@ class VoiceController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Voz local "'.$voice->name.'" criada.');
+        // Replicação opcional no Fish Audio: modelo PRIVADO na conta do
+        // usuário. Erro da nuvem NÃO derruba a criação da voz — o resultado
+        // vai no flash para o modal exibir
+        $fishStatus = '';
+        if (! empty($validated['replicate_fish'])) {
+            $fishResult = $this->enableFishForVoice($voice);
+            $fishStatus = $fishResult['ok']
+                ? ' — Replicada no Fish Audio como privada.'
+                : ' — A replicação no Fish Audio falhou: '.$fishResult['message'];
+        }
+
+        return back()->with('status', 'Voz local "'.$voice->name.'" criada.'.$fishStatus);
     }
 
     /**
@@ -495,10 +508,40 @@ class VoiceController extends Controller
     public function enableFish(Request $request, Voice $voice)
     {
         abort_unless($voice->user_id === $request->user()->id, 403);
-        abort_unless($voice->reference_audio_path, 422, 'A voz precisa de um clipe de referência local.');
+
+        $result = $this->enableFishForVoice($voice);
+        if ($result['ok']) {
+            return response()->json([
+                'success' => true,
+                'message' => $result['message'],
+                'fish_voice_id' => $result['fish_voice_id'],
+                'capabilities' => $voice->fresh()->capabilities,
+            ]);
+        }
+
+        abort(422, $result['message']);
+    }
+
+    /**
+     * Envia o clipe de referência da voz para o Fish Audio (modelo PRIVADO
+     * na conta do usuário) e vincula o id de volta — a ponte que habilita a
+     * voz na nuvem Fish. Compartilhado pelo endpoint enableFish e pela
+     * replicação opcional do storeLocal (checkbox "Replicar no Fish Audio").
+     * Retorna o resultado estruturado para que a criação da voz NUNCA
+     * falhe por erro da nuvem.
+     *
+     * @return array{ok: bool, message: string, fish_voice_id?: string}
+     */
+    private function enableFishForVoice(Voice $voice): array
+    {
+        if (! $voice->reference_audio_path) {
+            return ['ok' => false, 'message' => 'A voz precisa de um clipe de referência local.'];
+        }
 
         $reference = Storage::disk('public')->path($voice->reference_audio_path);
-        abort_unless(is_file($reference), 422, 'Arquivo de referência não encontrado.');
+        if (! is_file($reference)) {
+            return ['ok' => false, 'message' => 'Arquivo de referência não encontrado.'];
+        }
 
         $fields = [
             'title' => $voice->name,
@@ -523,12 +566,12 @@ class VoiceController extends Controller
                 ['status' => 'error', 'metadata' => ['message' => mb_substr($e->getMessage(), 0, 500)]],
             );
 
-            return response()->json(['message' => 'Erro ao habilitar a voz no Fish Audio: '.$e->getMessage()], 502);
+            return ['ok' => false, 'message' => 'Erro ao habilitar a voz no Fish Audio: '.$e->getMessage()];
         }
 
         $fishId = (string) ($model['_id'] ?? $model['id'] ?? '');
         if ($fishId === '') {
-            return response()->json(['message' => 'O Fish Audio não retornou o id da voz criada.'], 502);
+            return ['ok' => false, 'message' => 'O Fish Audio não retornou o id da voz criada.'];
         }
 
         $voice->bindings()->updateOrCreate(
@@ -538,11 +581,7 @@ class VoiceController extends Controller
         // Retroalimenta a coluna legada até a T4 consolidar a leitura por binding
         $voice->update(['fish_audio_voice_id' => $fishId]);
 
-        return response()->json([
-            'success' => true,
-            'fish_voice_id' => $fishId,
-            'capabilities' => $voice->fresh()->capabilities,
-        ]);
+        return ['ok' => true, 'message' => 'Voz habilitada no Fish Audio!', 'fish_voice_id' => $fishId];
     }
 
     /**

@@ -29,5 +29,7 @@
     "transcribe_audio": "Transcribe audio",
     "transcribing": "Transcribing…",
     "transcribe_error": "Failed to transcribe the clip.",
-    "reference_clip": "Reference clip"
+    "reference_clip": "Reference clip",
+    "replicate_fish_label": "Replicate to Fish Audio (private)",
+    "replicate_fish_hint": "Uploads the reference clip to your Fish Audio account and binds the id — the voice also generates on Fish online, without leaving this modal."
 }
