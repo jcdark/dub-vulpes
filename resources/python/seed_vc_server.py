@@ -153,10 +153,22 @@ class StsRequest(BaseModel):
     audio_path: str
     reference_path: str
     out_path: str
-    diffusion_steps: int = 25
+    # Qualidade (distorção do original — pedido do dono, 16/11/2026):
+    # - mais passadas de difusão (25 → 40) reconstrói o mel com menos
+    #   artefato "aquoso";
+    # - stream_output=False gera de uma vez — o crossfade entre CHUNKS do
+    #   modo streaming era a principal fonte de distorção (não usamos
+    #   streaming de verdade no app, só o áudio completo no final);
+    # - amostragem do AR nos defaults do upstream (top_p 0.9/temp 1.0 do
+    #   app antigo eram mais aleatórios que o oficial 0.7/0.7/1.5)
+    diffusion_steps: int = 40
     length_adjust: float = 1.0
     similarity_cfg_rate: float = 0.7
     intelligibility_cfg_rate: float = 0.7  # upstream assina com typo; enviado por clareza
+    top_p: float = 0.7
+    temperature: float = 0.7
+    repetition_penalty: float = 1.5
+    stream_output: bool = False
 
 
 @app.get("/healthz")
@@ -244,14 +256,14 @@ def sts(request: StsRequest):
             # kwarg com o typo do upstream — assinatura oficial do V2
             intelligebility_cfg_rate=request.intelligibility_cfg_rate,
             similarity_cfg_rate=request.similarity_cfg_rate,
-            top_p=0.9,
-            temperature=1.0,
-            repetition_penalty=1.0,
+            top_p=request.top_p,
+            temperature=request.temperature,
+            repetition_penalty=request.repetition_penalty,
             convert_style=False,
             anonymization_only=False,
             device=device,
             dtype=resolve_dtype(),
-            stream_output=True,
+            stream_output=request.stream_output,
         )
 
         full_audio = None
