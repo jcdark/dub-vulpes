@@ -86,6 +86,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/voices/adopt', [VoiceController::class, 'adopt'])->name('voices.adopt');
     Route::post('/voices/clone', [VoiceController::class, 'store'])->name('voices.clone');
     Route::post('/voices/design', [VoiceController::class, 'design'])->name('voices.design');
+    Route::post('/voices/analyze', [VoiceController::class, 'analyzeVoice'])->name('voices.analyzeVoice');
     Route::post('/voices/local', [VoiceController::class, 'storeLocal'])->name('voices.storeLocal');
     Route::get('/voices/local/backup', [VoiceController::class, 'backupLocal'])->name('voices.backupLocal');
     Route::post('/voices/local/restore', [VoiceController::class, 'restoreLocal'])->name('voices.restoreLocal');

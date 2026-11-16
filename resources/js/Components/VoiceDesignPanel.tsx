@@ -1,4 +1,4 @@
-import {AlertCircle, Download, HardDriveUpload, Loader2, Pause, Play, UserPlus} from 'lucide-react';
+import {AlertCircle, Download, HardDriveUpload, Loader2, Pause, Play, ScanSearch, UserPlus} from 'lucide-react';
 import {FormEvent, useEffect, useRef, useState} from 'react';
 import axios from 'axios';
 import {useTranslation} from 'react-i18next';
@@ -93,6 +93,9 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
     const [highlightIndex, setHighlightIndex] = useState(0);
     const instructionRef = useRef<HTMLTextAreaElement | null>(null);
     const dropdownCloseTimer = useRef<number | null>(null);
+    // Análise local de voz real: o áudio enviado vira a descrição do campo
+    const [analyzing, setAnalyzing] = useState(false);
+    const analyzeInputRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
         axios
@@ -196,6 +199,27 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
         // atraso mínimo para o clique em uma opção vencer o blur
         if (dropdownCloseTimer.current !== null) window.clearTimeout(dropdownCloseTimer.current);
         dropdownCloseTimer.current = window.setTimeout(closeDropdown, 120);
+    };
+
+    const handleAnalyzeFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (analyzeInputRef.current) analyzeInputRef.current.value = '';
+        if (!file) return;
+
+        setAnalyzing(true);
+        setErrors({});
+        try {
+            const form = new FormData();
+            form.append('audio', file);
+            const {data} = await axios.post(route('voices.analyzeVoice'), form);
+            setInstruction(String(data?.description ?? ''));
+            setDropdownOpen(false);
+        } catch (requestError) {
+            const response = (requestError as {response?: {data?: {errors?: Record<string, string[]>; message?: string}}})?.response?.data;
+            setErrors(response?.errors ?? {api: response?.message ?? t('voice_design.analyze_error')});
+        } finally {
+            setAnalyzing(false);
+        }
     };
 
     const availableEngines = engines
@@ -324,9 +348,28 @@ export default function VoiceDesignPanel({onUseAsReference, onCreateLocalVoice, 
             </label>
 
             <div className="relative flex flex-col gap-1">
-                <label htmlFor="voice-instruction" className="text-xs font-medium text-gray-300">
-                    {t('voice_design.instruction_label')}
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="voice-instruction" className="text-xs font-medium text-gray-300">
+                        {t('voice_design.instruction_label')}
+                    </label>
+                    <button
+                        type="button"
+                        onClick={() => analyzeInputRef.current?.click()}
+                        disabled={analyzing}
+                        title={t('voice_design.analyze_title')}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-violet-500/40 px-2 py-1 text-xs text-violet-300 transition hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {analyzing ? <Loader2 size={12} className="animate-spin"/> : <ScanSearch size={12}/>}
+                        {analyzing ? t('voice_design.analyze_loading') : t('voice_design.analyze_button')}
+                    </button>
+                    <input
+                        ref={analyzeInputRef}
+                        type="file"
+                        accept="audio/*"
+                        className="hidden"
+                        onChange={handleAnalyzeFile}
+                    />
+                </div>
                 <textarea
                     ref={instructionRef}
                     id="voice-instruction"

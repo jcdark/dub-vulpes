@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Symfony\Component\Process\Process;
 
 class VoiceController extends Controller
 {
@@ -1072,6 +1073,72 @@ class VoiceController extends Controller
             'engine' => $engine,
             'candidates' => $candidates,
         ]);
+    }
+
+    /**
+     * Análise LOCAL de uma voz real (DSP no venv, sem IA de nuvem): o áudio
+     * enviado (5–60 s de fala) vira uma descrição em português para o campo
+     * "Descreva como você quer a voz" do Criar Voz. Pedido do dono,
+     * 16/11/2026 — mesmíssimo padrão do transcriber: processo Python
+     * próprio, código novo carregado a cada chamada.
+     */
+    public function analyzeVoice(Request $request)
+    {
+        $validated = $request->validate([
+            'audio' => [
+                'required',
+                'file',
+                'mimetypes:audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/flac,audio/x-flac,audio/ogg,audio/mp4,audio/x-m4a,audio/webm',
+                'max:30720',
+            ],
+        ]);
+
+        $tempDir = storage_path('app/tmp/voice-analyze-'.uniqid('', true));
+        if (! mkdir($tempDir, 0777, true) && ! is_dir($tempDir)) {
+            throw new \RuntimeException('Falha ao criar diretório temporário.');
+        }
+
+        try {
+            $input = $tempDir.DIRECTORY_SEPARATOR.'input.'.$validated['audio']->getClientOriginalExtension();
+            $validated['audio']->move($tempDir, basename($input));
+
+            $process = new Process(
+                [
+                    (string) config('fishdub.python', 'python'),
+                    realpath(resource_path('python')).DIRECTORY_SEPARATOR.'voice_analyzer.py',
+                    '--input', basename($input),
+                    '--out', 'analysis.json',
+                ],
+                $tempDir,
+                [
+                    // Sem HOME visível o matplotlib reclama (se alguma lib o
+                    // importar) e o console Windows usa cp1252 — o script
+                    // força UTF-8 nele mesmo
+                    'PYTHONIOENCODING' => 'utf-8',
+                    'MPLCONFIGDIR' => storage_path('app/tmp/matplotlib'),
+                ],
+            );
+            $process->setTimeout(180);
+            $process->run();
+
+            $analysisFile = $tempDir.DIRECTORY_SEPARATOR.'analysis.json';
+            if (! $process->isSuccessful() || ! is_file($analysisFile)) {
+                throw new \RuntimeException('Falha na análise da voz: '
+                    .mb_substr($process->getErrorOutput() ?: $process->getOutput(), 0, 1000));
+            }
+
+            $payload = json_decode((string) file_get_contents($analysisFile), true) ?: [];
+            if (empty($payload['description'])) {
+                throw new \RuntimeException('A análise não retornou descrição.');
+            }
+
+            return response()->json([
+                'description' => $payload['description'],
+                'features' => $payload['features'] ?? [],
+            ]);
+        } finally {
+            $this->deleteDirectory($tempDir);
+        }
     }
 
     /** Fish Audio (voice-design-1 em nuvem): formato já é o canônico. */
