@@ -97,7 +97,7 @@ class VoiceReferenceTranscriber
                     'FISHDUB_MODELS_DIR' => (string) config('fishdub.models_dir'),
                     // whisperx (load_audio) usa o binário ffmpeg, que não está
                     // no PATH do sistema que o Apache (fcgid) repassa ao filho
-                    'FISHDUB_FFMPEG_DIR' => $this->ffmpegDir(),
+                    'FISHDUB_FFMPEG_DIR' => self::ffmpegDir(),
                 ],
             );
             $process->setTimeout(900);
