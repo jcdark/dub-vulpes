@@ -57,5 +57,12 @@
     "restore_hint": "导入本地语音的 ZIP 备份",
     "restoring": "恢复中...",
     "restore_done": "语音已恢复！",
-    "restore_failed": "恢复备份失败。"
+    "restore_failed": "恢复备份失败。",
+    "reference_change_image": "更换图片",
+    "reference_image_picked": "已选择新图片",
+    "reference_audio_label": "参考音频",
+    "reference_no_audio": "该语音还没有参考音频。",
+    "reference_add_audio": "添加音频",
+    "reference_remove_confirm": "从参考语音中移除音频“{{name}}”？",
+    "reference_remove_button": "移除"
 }

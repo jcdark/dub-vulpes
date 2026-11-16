@@ -57,5 +57,12 @@
     "restore_hint": "Importar un backup ZIP de voces locales",
     "restoring": "Restaurando...",
     "restore_done": "¡Voces restauradas!",
-    "restore_failed": "Fallo al restaurar el backup."
+    "restore_failed": "Fallo al restaurar el backup.",
+    "reference_change_image": "Cambiar imagen",
+    "reference_image_picked": "Nueva imagen seleccionada",
+    "reference_audio_label": "Audios de la referencia",
+    "reference_no_audio": "La voz aún no tiene audio de referencia.",
+    "reference_add_audio": "Añadir audio",
+    "reference_remove_confirm": "¿Quitar el audio “{{name}}” de la referencia?",
+    "reference_remove_button": "Quitar"
 }

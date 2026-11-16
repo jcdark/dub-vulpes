@@ -102,6 +102,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/reference-voices/all', [ReferenceVoiceController::class, 'all'])->name('referenceVoices.all');
     Route::get('/reference-voices/recent', [ReferenceVoiceController::class, 'recent'])->name('referenceVoices.recent');
     Route::post('/reference-voices/{reference_voice}/append-reference', [ReferenceVoiceController::class, 'appendClip'])->name('referenceVoices.appendReference');
+    Route::post('/reference-voices/{reference_voice}/add-audio', [ReferenceVoiceController::class, 'addAudio'])->name('referenceVoices.addAudio');
+    Route::delete('/reference-voices/{reference_voice}/segments/{index}', [ReferenceVoiceController::class, 'removeSegment'])->name('referenceVoices.removeSegment');
     Route::post('/reference-voices', [ReferenceVoiceController::class, 'store'])->name('referenceVoices.store');
     Route::post('/reference-voices/from-fish', [ReferenceVoiceController::class, 'fromFish'])->name('referenceVoices.fromFish');
     Route::post('/reference-voices/from-elevenlabs', [ReferenceVoiceController::class, 'fromElevenLabs'])->name('referenceVoices.fromElevenLabs');

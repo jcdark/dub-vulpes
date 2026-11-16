@@ -3,6 +3,7 @@ import VoiceCard from '@/Components/VoiceCard';
 import CloneVoiceModal from '@/Components/CloneVoiceModal';
 import CreateVoiceModal from '@/Components/CreateVoiceModal';
 import LocalVoiceModal from '@/Components/LocalVoiceModal';
+import EditReferenceVoiceModal from '@/Components/Editor/EditReferenceVoiceModal';
 import { flagCountry, default as LanguageSelect } from '@/Components/LanguageSelect';
 import { appAlert, appConfirm } from '@/Components/Dialog';
 import { Head, router } from '@inertiajs/react';
@@ -109,9 +110,6 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
     // Menu de contexto (Editar/Excluir) das vozes de referência
     const [refMenu, setRefMenu] = useState<{ x: number; y: number; voice: ReferenceVoiceEntry } | null>(null);
     const [editingRef, setEditingRef] = useState<ReferenceVoiceEntry | null>(null);
-    const [refForm, setRefForm] = useState({ name: '', language: '' });
-    const [refSaving, setRefSaving] = useState(false);
-    const [refError, setRefError] = useState<string | null>(null);
 
     // Motores do sistema para o filtro (mesma fonte da tela TTS)
     useEffect(() => {
@@ -149,29 +147,11 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
         };
     }, [refMenu]);
 
-    /** Salva a edição da voz de referência (nome + idioma/bandeira). */
-    const submitRefEdit = async () => {
-        if (refSaving || !editingRef || refForm.name.trim() === '') return;
-        setRefSaving(true);
-        setRefError(null);
-        try {
-            const { data } = await axios.patch(route('referenceVoices.update', editingRef.id), {
-                name: refForm.name.trim(),
-                language: refForm.language,
-            });
-            setReferenceVoices((prev) => (prev ?? []).map((voice) =>
-                voice.id === editingRef.id
-                    ? { ...voice, name: data.voice.name, language: data.voice.language }
-                    : voice,
-            ));
-            setEditingRef(null);
-        } catch (requestError) {
-            const response = (requestError as {response?: {data?: {errors?: Record<string, string[]>; message?: string}}})?.response?.data;
-            const firstError = response?.errors ? Object.values(response.errors)[0]?.[0] : undefined;
-            setRefError(firstError ?? response?.message ?? t('voices.reference_update_error'));
-        } finally {
-            setRefSaving(false);
-        }
+    /** Atualiza a voz na lista após salvar no modal de edição. */
+    const applyRefEdit = (updated: Partial<ReferenceVoiceEntry> & { id: number }) => {
+        setReferenceVoices((prev) => (prev ?? []).map((voice) =>
+            voice.id === updated.id ? { ...voice, ...updated } : voice,
+        ));
     };
 
     /** Exclui a voz de referência (áudio + registro). */
@@ -936,8 +916,6 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                         type="button"
                         onClick={() => {
                             setEditingRef(refMenu.voice);
-                            setRefForm({ name: refMenu.voice.name, language: refMenu.voice.language ?? '' });
-                            setRefError(null);
                             setRefMenu(null);
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-300 transition hover:bg-white/10 hover:text-white"
@@ -960,73 +938,16 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
                 </div>
             )}
 
-            {/* Modal: editar voz de referência (nome + idioma/bandeira) */}
-            {editingRef && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setEditingRef(null)}>
-                    <div
-                        id="reference-edit-modal"
-                        className="w-full max-w-md rounded-xl border border-white/10 bg-gray-900 p-6"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <h3 className="text-base font-semibold text-white">
-                            {t('voices.reference_edit_title')}
-                        </h3>
-
-                        <label className="mt-4 block">
-                            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                                {t('voices.reference_name_label')}
-                            </span>
-                            <input
-                                id="reference-edit-name"
-                                type="text"
-                                value={refForm.name}
-                                onChange={(e) => setRefForm((form) => ({ ...form, name: e.target.value }))}
-                                onKeyDown={(e) => e.key === 'Enter' && void submitRefEdit()}
-                                maxLength={120}
-                                autoFocus
-                                className="w-full rounded-md border border-white/10 bg-gray-900 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none"
-                            />
-                        </label>
-
-                        <div className="mt-4">
-                            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                                {t('local_voice.language_label')}
-                            </span>
-                            <LanguageSelect
-                                id="reference-edit-language"
-                                value={refForm.language}
-                                onChange={(value) => setRefForm((form) => ({ ...form, language: value }))}
-                                emptyLabel={t('local_voice.language_none')}
-                            />
-                        </div>
-
-                        {refError && (
-                            <p className="mt-3 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                                {refError}
-                            </p>
-                        )}
-
-                        <div className="mt-5 flex justify-end gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setEditingRef(null)}
-                                disabled={refSaving}
-                                className="rounded-md px-4 py-2 text-sm text-gray-400 transition hover:text-white disabled:opacity-40"
-                            >
-                                {t('local_voice.cancel')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => void submitRefEdit()}
-                                disabled={refSaving || refForm.name.trim() === ''}
-                                className="rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:opacity-50"
-                            >
-                                {refSaving ? t('voices.reference_saving') : t('voices.reference_save')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* Modal: editar voz de referência (dados + imagem + áudios) */}
+            <EditReferenceVoiceModal
+                show={editingRef !== null}
+                voice={editingRef}
+                onClose={() => setEditingRef(null)}
+                onSaved={(updated) => {
+                    applyRefEdit(updated as Partial<ReferenceVoiceEntry> & { id: number });
+                    setEditingRef(null);
+                }}
+            />
         </AppLayout>
     );
 }

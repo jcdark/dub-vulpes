@@ -75,6 +75,8 @@ class ReferenceVoiceController extends Controller
                     'avatar_url' => $voice->avatar_url,
                     'audio_url' => $voice->audio_url,
                     'duration' => $duration,
+                    // Faixas do material (o modal de edição remove/add)
+                    'segments' => $duration !== null ? $this->segmentsOf($voice) : [],
                 ];
             })
             ->values();
@@ -361,12 +363,23 @@ class ReferenceVoiceController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'language' => ['nullable', 'string', 'max:10'],
+            // Edição de imagem (modal de edição da voz de referência)
+            'avatar' => ['nullable', 'image', 'max:5120'],
         ]);
 
         $referenceVoice->update([
             'name' => $validated['name'],
             'language' => $validated['language'] ?? null,
         ]);
+
+        if ($avatar = $request->file('avatar')) {
+            // Remove o avatar local antigo (URLs do Fish CDN ficam)
+            $previous = $referenceVoice->getOriginal('avatar_path');
+            if ($previous && ! str_starts_with($previous, 'http')) {
+                Storage::disk('public')->delete($previous);
+            }
+            $referenceVoice->update(['avatar_path' => $this->storeAvatar($avatar)]);
+        }
 
         return response()->json([
             'ok' => true,
@@ -449,7 +462,8 @@ class ReferenceVoiceController extends Controller
      * dono, 16/11/2026): o áudio do clip é CONCATENADO ao clipe atual da
      * voz até a referência completar 60 s — mais material de fala para a
      * conversão ter bom resultado. Estourou os 60 s? O trecho novo é
-     * cortado para a referência ficar com no máximo 60 s.
+     * cortado para a referência ficar com no máximo 60 s. O material entra
+     * como SEGMENTO no JSON da voz (o modal de edição remove um a um).
      */
     public function appendClip(Request $request, ReferenceVoice $referenceVoice)
     {
@@ -473,60 +487,210 @@ class ReferenceVoiceController extends Controller
             abort(422, 'O arquivo de áudio do clip não foi encontrado no disco.');
         }
 
-        $clipDuration = (float) app(AudioProbe::class)->duration($clipPath);
-        if ($clipDuration <= 0) {
-            abort(422, 'Não consegui ler a duração do áudio do clip.');
+        try {
+            $result = $this->appendMaterial($referenceVoice, $clipPath, basename($clip->media_path));
+        } catch (\RuntimeException $e) {
+            abort(422, $e->getMessage());
         }
 
-        $target = 60.0;
-        $hasCurrent = $referenceVoice->audio_path
-            && is_file($referenceVoice->absoluteAudioPath());
+        return response()->json($result + ['success' => true]);
+    }
+
+    /**
+     * Adiciona um áudio ENVIADO (modal de edição): mesmo fluxo do
+     * appendClip — concatena até os 60 s e registra como segmento.
+     */
+    public function addAudio(Request $request, ReferenceVoice $referenceVoice)
+    {
+        abort_unless($referenceVoice->user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'audio' => ['required', 'file', 'mimes:mp3,wav,flac,ogg,m4a,webm', 'max:30720'],
+        ]);
+
+        @mkdir(storage_path('app/tmp'), 0777, true);
+        $stored = storage_path('app/tmp/add-ref-'.uniqid('', true).'.'.strtolower($validated['audio']->getClientOriginalExtension() ?: 'mp3'));
+        $validated['audio']->move(dirname($stored), basename($stored));
 
         try {
-            if ($hasCurrent) {
-                $currentDuration = (float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath());
-                $effective = min($currentDuration, $target);
-                $remaining = $target - $effective;
-
-                if ($remaining < 1.0) {
-                    return response()->json([
-                        'complete' => true,
-                        'message' => 'A voz de referência já está completa (60 s) — nada a acrescentar.',
-                    ]);
-                }
-
-                $tmpFile = $this->concatReference($referenceVoice->absoluteAudioPath(), $clipPath, $effective, min($clipDuration, $remaining));
-            } else {
-                // Voz sem clipe: o áudio do clip vira a referência (até 60 s)
-                $tmpFile = $this->concatReference(null, $clipPath, 0.0, min($clipDuration, $target));
-            }
-
-            // Move para o disco público substituindo a referência anterior
-            $extension = strtolower(pathinfo($tmpFile, PATHINFO_EXTENSION));
-            $relative = 'referencias/ref-'.uniqid().'.'.$extension;
-            if (! Storage::disk('public')->put($relative, (string) file_get_contents($tmpFile))) {
-                abort(500, 'Não consegui salvar a nova referência.');
-            }
-            @unlink($tmpFile);
-
-            $old = $referenceVoice->getOriginal('audio_path');
-            $referenceVoice->update(['audio_path' => $relative]);
-            if ($old && $old !== $relative && Storage::disk('public')->exists($old)) {
-                Storage::disk('public')->delete($old);
-            }
+            $result = $this->appendMaterial($referenceVoice, $stored, $validated['audio']->getClientOriginalName());
+        } catch (\RuntimeException $e) {
+            abort(422, $e->getMessage());
         } finally {
-            if (isset($tmpFile) && is_file($tmpFile)) {
-                @unlink($tmpFile);
-            }
+            @unlink($stored);
+        }
+
+        return response()->json($result + ['success' => true]);
+    }
+
+    /**
+     * Remove um segmento da referência (modal de edição): re-monta o
+     * arquivo a partir das faixas restantes. Sem segmentos restantes, a
+     * voz fica sem clipe.
+     */
+    public function removeSegment(Request $request, ReferenceVoice $referenceVoice, int $index)
+    {
+        abort_unless($referenceVoice->user_id === $request->user()->id, 403);
+
+        $segments = $this->segmentsOf($referenceVoice);
+        if (! isset($segments[$index])) {
+            abort(404, 'Segmento não encontrado.');
+        }
+
+        array_splice($segments, $index, 1);
+        $this->renderReference($referenceVoice, $segments);
+        $referenceVoice->update(['segments' => $segments]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Áudio removido da referência.',
+            'segments' => $segments,
+            'audio_url' => $referenceVoice->audio_url,
+            'duration' => $referenceVoice->audio_path ? round((float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath()), 1) : 0,
+        ]);
+    }
+
+    /**
+     * Núcleo do acréscimo: recorta o material ao restante dos 60 s,
+     * concatena ao arquivo atual e registra a faixa como segmento.
+     *
+     * @return array{message: string, duration: float, segments: array}
+     */
+    private function appendMaterial(ReferenceVoice $referenceVoice, string $materialPath, string $label): array
+    {
+        $target = 60.0;
+        $materialDuration = (float) app(AudioProbe::class)->duration($materialPath);
+        if ($materialDuration <= 0) {
+            throw new \RuntimeException('Não consegui ler a duração do áudio.');
+        }
+
+        $currentDuration = ($referenceVoice->audio_path && is_file($referenceVoice->absoluteAudioPath()))
+            ? (float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath())
+            : 0.0;
+        $remaining = $target - min($currentDuration, $target);
+
+        if ($remaining < 1.0) {
+            throw new \RuntimeException('A voz de referência já está completa (60 s) — nada a acrescentar.');
+        }
+
+        $takeClip = min($materialDuration, $remaining);
+        $tmpFile = $this->concatReference(
+            $currentDuration > 0 ? $referenceVoice->absoluteAudioPath() : null,
+            $materialPath,
+            $currentDuration > 0 ? min($currentDuration, $target) : 0.0,
+            $takeClip,
+        );
+
+        // Move para o disco público substituindo a referência anterior
+        $extension = strtolower(pathinfo($tmpFile, PATHINFO_EXTENSION));
+        $relative = 'referencias/ref-'.uniqid().'.'.$extension;
+        if (! Storage::disk('public')->put($relative, (string) file_get_contents($tmpFile))) {
+            abort(500, 'Não consegui salvar a nova referência.');
+        }
+        @unlink($tmpFile);
+
+        $old = $referenceVoice->getOriginal('audio_path');
+        // Segmentos: null = legado — o arquivo inteiro era o segmento 0
+        $segments = $referenceVoice->segments;
+        if ($segments === null) {
+            $segments = $currentDuration > 0
+                ? [['name' => 'Clipe atual', 'start' => 0.0, 'end' => round(min($currentDuration, $target), 2)]]
+                : [];
+        }
+        $start = $segments !== [] ? (float) end($segments)['end'] : 0.0;
+        $segments[] = ['name' => $label, 'start' => $start, 'end' => round($start + $takeClip, 2)];
+
+        $referenceVoice->update(['audio_path' => $relative, 'segments' => $segments]);
+        if ($old && $old !== $relative && Storage::disk('public')->exists($old)) {
+            Storage::disk('public')->delete($old);
         }
 
         $total = (float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath());
 
-        return response()->json([
-            'success' => true,
+        return [
             'message' => 'Referência atualizada: agora com '.round($total, 1).'s de áudio.',
             'duration' => round($total, 2),
-        ]);
+            'segments' => $segments,
+        ];
+    }
+
+    /**
+     * Segmentos efetivos da voz: o JSON ou o legado (arquivo inteiro como
+     * um único segmento implícito).
+     *
+     * @return array<int, array{name: string, start: float, end: float}>
+     */
+    private function segmentsOf(ReferenceVoice $referenceVoice): array
+    {
+        if ($referenceVoice->segments !== null && is_array($referenceVoice->segments)) {
+            return $referenceVoice->segments;
+        }
+
+        $duration = ($referenceVoice->audio_path && is_file($referenceVoice->absoluteAudioPath()))
+            ? (float) app(AudioProbe::class)->duration($referenceVoice->absoluteAudioPath())
+            : 0.0;
+
+        return $duration > 0
+            ? [['name' => 'Clipe atual', 'start' => 0.0, 'end' => round($duration, 2)]]
+            : [];
+    }
+
+    /**
+     * Re-monta o arquivo da referência concatenando as faixas restantes
+     * (um único input do arquivo atual, N cadeias atrim + concat).
+     * Sem segmentos restantes: apaga o arquivo e a voz fica sem clipe.
+     *
+     * @param  array<int, array{name: string, start: float, end: float}>  $segments
+     */
+    private function renderReference(ReferenceVoice $referenceVoice, array $segments): void
+    {
+        $old = $referenceVoice->audio_path;
+
+        if ($segments === []) {
+            if ($old && Storage::disk('public')->exists($old)) {
+                Storage::disk('public')->delete($old);
+            }
+            $referenceVoice->update(['audio_path' => null]);
+
+            return;
+        }
+
+        $source = $referenceVoice->absoluteAudioPath();
+        $extension = strtolower(pathinfo($source, PATHINFO_EXTENSION) ?: 'mp3');
+        $isWav = $extension === 'wav';
+        $output = storage_path('app/tmp/render-ref-'.uniqid('', true).'.'.($isWav ? 'wav' : 'mp3'));
+        @mkdir(storage_path('app/tmp'), 0777, true);
+
+        $filters = [];
+        foreach ($segments as $index => $segment) {
+            $start = max(0.0, (float) $segment['start']);
+            $end = (float) $segment['end'];
+            $filters[] = "[0:a]atrim=start={$start}:end={$end},asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=s16:channel_layouts=mono[s{$index}]";
+        }
+        $filters[] = '[s0][s1]concat=n='.count($segments).':v=0:a=1[out]';
+
+        $command = array_merge(
+            [(string) config('fishdub.ffmpeg', 'ffmpeg'), '-y', '-i', $source],
+            ['-filter_complex', implode(';', $filters), '-map', '[out]'],
+            $isWav ? ['-c:a', 'pcm_s16le', $output] : ['-c:a', 'libmp3lame', '-b:a', '128k', $output],
+        );
+
+        $process = new Process($command);
+        $process->setTimeout(120);
+        $process->run();
+
+        if (! $process->isSuccessful() || ! is_file($output)) {
+            throw new \RuntimeException('Falha ao re-montar a referência: '
+                .mb_substr($process->getErrorOutput(), -400));
+        }
+
+        $relative = 'referencias/ref-'.uniqid().'.'.$extension;
+        Storage::disk('public')->put($relative, (string) file_get_contents($output));
+        @unlink($output);
+        $referenceVoice->update(['audio_path' => $relative]);
+        if ($old && $old !== $relative && Storage::disk('public')->exists($old)) {
+            Storage::disk('public')->delete($old);
+        }
     }
 
     /**

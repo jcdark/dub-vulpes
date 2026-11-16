@@ -18,6 +18,13 @@ class ReferenceVoice extends Model
         'language',
         'avatar_path',
         'audio_path',
+        'segments',
+    ];
+
+    protected $casts = [
+        // Faixas [{name, start, end}] de cada material dentro do clipe
+        // concatenado — o que permite remover um áudio específico
+        'segments' => 'array',
     ];
 
     protected $appends = ['avatar_url', 'audio_url'];

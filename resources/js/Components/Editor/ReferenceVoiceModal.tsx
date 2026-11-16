@@ -3,11 +3,13 @@ import AvatarCropper from '@/Components/AvatarCropper';
 import VoiceCard from '@/Components/VoiceCard';
 import VoiceDesignPanel from '@/Components/VoiceDesignPanel';
 import VoiceRecorderButton from '@/Components/VoiceRecorderButton';
+import EditReferenceVoiceModal, {EditableReferenceVoice} from '@/Components/Editor/EditReferenceVoiceModal';
 import type {FishVoice} from '@/Pages/Voices/Index';
-import {AudioLines, CheckCircle2, Clock3, CloudDownload, Image as ImageIcon, Loader2, Music, Play, Plus, Search, Trash2, UserRound, X} from 'lucide-react';
+import {AudioLines, CheckCircle2, Clock3, CloudDownload, Image as ImageIcon, Loader2, Music, Pencil, Play, Plus, Search, Trash2, UserRound, X} from 'lucide-react';
 import {KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState} from 'react';
 import axios from 'axios';
 import {useTranslation} from 'react-i18next';
+import {appAlert, appConfirm} from '@/Components/Dialog';
 
 export interface ReferenceVoiceOption {
     id: number;
@@ -43,18 +45,25 @@ function VoiceRow({
     onHover,
     onChoose,
     listenTitle,
+    onMenu,
 }: {
     voice: ReferenceVoiceOption;
     highlighted: boolean;
     onHover: () => void;
     onChoose: () => void;
     listenTitle: string;
+    onMenu?: (voice: ReferenceVoiceOption, x: number, y: number) => void;
 }) {
     return (
         <button
             type="button"
             onClick={onChoose}
             onMouseEnter={onHover}
+            onContextMenu={onMenu ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onMenu(voice, e.clientX, e.clientY);
+            } : undefined}
             className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm transition ${
                 highlighted
                     ? 'border-sky-400/60 bg-sky-500/10 text-white'
@@ -95,12 +104,17 @@ export default function ReferenceVoiceModal({
     onSelect,
 }: ReferenceVoiceModalProps) {
     const {t} = useTranslation('translation', {keyPrefix: 'reference_voice'});
+    // Tradutor sem keyPrefix para chaves fora do bloco reference_voice.*
+    const {t: tRoot} = useTranslation('translation');
     const [query, setQuery] = useState('');
     const [allVoices, setAllVoices] = useState<ReferenceVoiceOption[] | null>(null);
     const [recentVoices, setRecentVoices] = useState<ReferenceVoiceOption[]>([]);
     const [searchFocused, setSearchFocused] = useState(false);
     const [highlight, setHighlight] = useState(-1);
     const [addOpen, setAddOpen] = useState(false);
+    // Menu de contexto das linhas: Editar/Excluir a voz de referência
+    const [rowMenu, setRowMenu] = useState<{x: number; y: number; voice: ReferenceVoiceOption} | null>(null);
+    const [editingVoice, setEditingVoice] = useState<ReferenceVoiceOption | null>(null);
 
     const inputRef = useRef<HTMLInputElement>(null);
     const blurTimer = useRef<number | null>(null);
@@ -127,7 +141,36 @@ export default function ReferenceVoiceModal({
     // Dropdown aberto = campo em foco OU texto digitado
     const dropdownOpen = searchFocused || query.trim() !== '';
 
-    // Filtro client-side: sem acento e sem caixa alta (mesma regra dos outros seletores)
+    // Fecha o menu de contexto da linha em clique/scroll fora dele
+    useEffect(() => {
+        if (!rowMenu) return;
+        const close = () => setRowMenu(null);
+        window.addEventListener('click', close);
+        window.addEventListener('scroll', close, true);
+        return () => {
+            window.removeEventListener('click', close);
+            window.removeEventListener('scroll', close, true);
+        };
+    }, [rowMenu]);
+
+    /** Exclui a voz de referência direto do menu da linha. */
+    const deleteRowVoice = async (voice: ReferenceVoiceOption) => {
+        const confirmed = await appConfirm(
+            tRoot('voices.reference_delete_confirm', {name: voice.name}),
+            {danger: true, confirmLabel: tRoot('voices.reference_delete_button')},
+        );
+        if (!confirmed) return;
+        try {
+            await axios.delete(route('referenceVoices.destroy', voice.id));
+            setAllVoices((prev) => (prev ?? []).filter((item) => item.id !== voice.id));
+            setRecentVoices((prev) => prev.filter((item) => item.id !== voice.id));
+        } catch (requestError) {
+            const data = (requestError as {response?: {data?: {message?: string}}})?.response?.data;
+            await appAlert(data?.message ?? tRoot('voices.reference_update_error'), {danger: true});
+        }
+    };
+
+    // Filtro client-side: sem acentos e sem caixa alta (mesma regra dos outros seletores)
     const needle = normalizeText(query).trim();
     const visible = (allVoices ?? []).filter((voice) =>
         needle === '' || normalizeText(voice.name).includes(needle));
@@ -284,6 +327,7 @@ export default function ReferenceVoiceModal({
                                         onHover={() => setHighlight(index)}
                                         onChoose={() => choose(voice)}
                                         listenTitle={t('listen_sample')}
+                                        onMenu={(item, x, y) => setRowMenu({x, y, voice: item})}
                                     />
                                 ))}
                             </div>
@@ -303,6 +347,7 @@ export default function ReferenceVoiceModal({
                                         onHover={() => undefined}
                                         onChoose={() => choose(voice)}
                                         listenTitle={t('listen_sample')}
+                                        onMenu={(item, x, y) => setRowMenu({x, y, voice: item})}
                                     />
                                 ))}
                             </div>
@@ -328,6 +373,55 @@ export default function ReferenceVoiceModal({
                     </button>
                 </div>
             </div>
+
+            {/* Menu de contexto da linha (Editar/Excluir) */}
+            {rowMenu && (
+                <div
+                    className="fixed z-[70] w-44 overflow-hidden rounded-md border border-white/10 bg-gray-900 py-1 shadow-lg"
+                    style={{
+                        left: Math.min(rowMenu.x, window.innerWidth - 190),
+                        top: Math.min(rowMenu.y, window.innerHeight - 120),
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingVoice(rowMenu.voice);
+                            setRowMenu(null);
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-300 transition hover:bg-white/10 hover:text-white"
+                    >
+                        <Pencil size={14} />
+                        Editar
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const voice = rowMenu.voice;
+                            setRowMenu(null);
+                            void deleteRowVoice(voice);
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-400 transition hover:bg-red-500/10"
+                    >
+                        <Trash2 size={14} />
+                        Excluir
+                    </button>
+                </div>
+            )}
+
+            {/* Edição completa da voz de referência */}
+            <EditReferenceVoiceModal
+                show={editingVoice !== null}
+                voice={editingVoice}
+                onClose={() => setEditingVoice(null)}
+                onSaved={(updated) => {
+                    setAllVoices((prev) => (prev ?? []).map((item) =>
+                        item.id === updated.id ? {...item, ...updated} : item,
+                    ));
+                    setEditingVoice(null);
+                }}
+            />
 
             {/* Cadastro de nova voz de referência */}
             <AddReferenceVoiceModal
@@ -814,6 +908,15 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
                             <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">
                                 {t('avatar_label')}
                             </span>
+                            {/* Input SEMPRE montado: o "Trocar" do avatar definido
+                                só funciona se o ref existir em qualquer ramo */}
+                            <input
+                                ref={avatarInputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => avatarPicked(e.target.files?.[0] ?? null)}
+                            />
                             {cropFile ? (
                                 <AvatarCropper
                                     file={cropFile}
@@ -849,13 +952,6 @@ export function AddReferenceVoiceModal({show, onClose, onCreated, initialAudio =
                                 </div>
                             ) : (
                                 <>
-                                    <input
-                                        ref={avatarInputRef}
-                                        type="file"
-                                        accept="image/*"
-                                        className="hidden"
-                                        onChange={(e) => avatarPicked(e.target.files?.[0] ?? null)}
-                                    />
                                     <button
                                         type="button"
                                         onClick={() => avatarInputRef.current?.click()}
