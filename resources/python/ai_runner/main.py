@@ -411,11 +411,15 @@ class StsRequest(BaseModel):
     audio_path: str
     reference_path: str
     out_path: str
-    # Único knob do ChatterboxVC: passadas do CFM no S3Gen.inference
-    # (o generate() do upstream não expõe nada; default dele = 10 — mais
-    # passadas = qualidade maior, conversão mais lenta). None = upstream
-    # decide. O app PHP envia quando o usuário calibra no modal de voz
+    # Knobs do ChatterboxVC (o generate() do upstream não expõe nada; ambos
+    # vivem no CFM do S3Gen). None = upstream decide. O app PHP envia quando
+    # o usuário calibra no modal de voz:
+    # - n_cfm_timesteps: passadas do fluxo (default upstream = 10 — mais
+    #   passadas = qualidade maior, conversão mais lenta)
+    # - inference_cfg_rate: quanto a reconstrução é PUXADA para o timbre da
+    #   referência (CFG; default upstream = 0.7 — o "similarity" do Chatterbox)
     n_cfm_timesteps: int | None = None
+    inference_cfg_rate: float | None = None
 
 
 @app.get("/healthz")
@@ -620,10 +624,10 @@ def voice_design(request: VoiceDesignRequest):
                 pass
 
 
-def _vc_generate(model, audio_path: str, reference_path: str | None, n_cfm_timesteps: int | None):
-    """Espelho do ChatterboxVC.generate com o knob n_cfm_timesteps do CFM
-    (o generate do upstream não expõe nenhum parâmetro de inferência — a
-    lógica aqui é idêntica, inclusive a marca d'água do perth)."""
+def _vc_generate(model, audio_path: str, reference_path: str | None, n_cfm_timesteps: int | None, inference_cfg_rate: float | None):
+    """Espelho do ChatterboxVC.generate com os knobs reais do CFM do S3Gen
+    (o generate do upstream não expõe nenhum parâmetro — a lógica aqui é
+    idêntica, inclusive a marca d'água do perth)."""
     import librosa
     import torch
     from chatterbox.models.s3tokenizer import S3_SR
@@ -633,20 +637,32 @@ def _vc_generate(model, audio_path: str, reference_path: str | None, n_cfm_times
     else:
         assert model.ref_dict is not None, "prepare_conditionals ou target_voice_path exigido"
 
-    with torch.inference_mode():
-        audio_16, _ = librosa.load(audio_path, sr=S3_SR)
-        audio_16 = torch.from_numpy(audio_16).float().to(model.device)[None, ]
+    # inference_cfg_rate é atributo do CFM (CausalConditionalCFM): aplica o
+    # override do usuário e RESTAURA o default em seguida (o modelo é um
+    # singleton — o /sts segura o LOAD_LOCK durante a conversão, então não
+    # há corrida com outra conversão simultânea)
+    cfm = model.s3gen.flow.decoder
+    default_cfg_rate = cfm.inference_cfg_rate
+    try:
+        if inference_cfg_rate is not None:
+            cfm.inference_cfg_rate = float(inference_cfg_rate)
 
-        s3_tokens, _ = model.s3gen.tokenizer(audio_16)
-        wav, _ = model.s3gen.inference(
-            speech_tokens=s3_tokens,
-            ref_dict=model.ref_dict,
-            n_cfm_timesteps=n_cfm_timesteps,
-        )
-        wav = wav.squeeze(0).detach().cpu().numpy()
-        watermarked = model.watermarker.apply_watermark(wav, sample_rate=model.sr)
+        with torch.inference_mode():
+            audio_16, _ = librosa.load(audio_path, sr=S3_SR)
+            audio_16 = torch.from_numpy(audio_16).float().to(model.device)[None, ]
 
-    return torch.from_numpy(watermarked).unsqueeze(0)
+            s3_tokens, _ = model.s3gen.tokenizer(audio_16)
+            wav, _ = model.s3gen.inference(
+                speech_tokens=s3_tokens,
+                ref_dict=model.ref_dict,
+                n_cfm_timesteps=n_cfm_timesteps,
+            )
+            wav = wav.squeeze(0).detach().cpu().numpy()
+            watermarked = model.watermarker.apply_watermark(wav, sample_rate=model.sr)
+
+        return torch.from_numpy(watermarked).unsqueeze(0)
+    finally:
+        cfm.inference_cfg_rate = default_cfg_rate
 
 
 @app.post("/sts")
@@ -670,8 +686,11 @@ def sts(request: StsRequest):
 
         # chatterbox_vc com knob calibrado → espelho do generate com o CFM;
         # sem knob (ou qualquer outra engine) segue o generate do upstream
-        if request.engine == "chatterbox_vc" and request.n_cfm_timesteps is not None:
-            wav = _vc_generate(model, request.audio_path, request.reference_path, request.n_cfm_timesteps)
+        if request.engine == "chatterbox_vc" and (request.n_cfm_timesteps is not None or request.inference_cfg_rate is not None):
+            wav = _vc_generate(
+                model, request.audio_path, request.reference_path,
+                request.n_cfm_timesteps, request.inference_cfg_rate,
+            )
         else:
             wav = model.generate(audio=request.audio_path, target_voice_path=request.reference_path)
 

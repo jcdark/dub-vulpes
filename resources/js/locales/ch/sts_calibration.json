@@ -24,6 +24,8 @@
     "repetition_penalty": "重复惩罚",
     "repetition_penalty_help": "抑制重复的声音/伪影；过高可能会降低语音质量。",
     "n_cfm_timesteps": "流模型步数（CFM）",
-    "n_cfm_timesteps_help": "步数越多 = 音色重建质量越高；转换速度变慢。Chatterbox 默认值：10。"
+    "n_cfm_timesteps_help": "步数越多 = 音色重建质量越高；转换速度变慢。Chatterbox 默认值：10。",
+    "inference_cfg_rate": "与参考音色的相似度",
+    "inference_cfg_rate_help": "控制重建结果向参考声音音色拉近的程度 — 数值越高 = 越接近参考声音；过高可能会使音频失真。Chatterbox 默认值：0.7。"
   }
 }

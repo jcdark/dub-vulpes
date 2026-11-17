@@ -121,16 +121,20 @@ return [
             'runtime' => 'ai_runner',
             'provider' => ChatterboxVcSts::class,
             // Sem override por padrão: o runner usa o default do upstream.
-            // Knob REAL do ChatterboxVC: o generate() dele não expõe nada,
-            // mas o S3Gen.inference aceita n_cfm_timesteps (passadas do CFM;
-            // default do upstream = 10 — mais passadas = qualidade maior e
-            // conversão mais lenta)
+            // Knobs REAIS do ChatterboxVC (o generate() dele não expõe nada;
+            // ambos vivem no CFM do S3Gen): n_cfm_timesteps (passadas do
+            // fluxo; default upstream = 10 — mais = qualidade maior, mais
+            // lento) e inference_cfg_rate (quanto a reconstrução é puxada
+            // para o timbre da referência; default upstream = 0.7 — o
+            // "similarity" do Chatterbox). temperature existe na assinatura
+            // do forward mas é IGNORADO pelo upstream — não expor
             'params' => [],
             // Schema declarativo para a UI de calibração (modal Voz de
             // referência): key/tipo/min/max/step; labels e ajuda ficam nos
             // locales (sts_calibration.params.*)
             'param_schema' => [
                 ['key' => 'n_cfm_timesteps', 'type' => 'int', 'min' => 2, 'max' => 50, 'step' => 1],
+                ['key' => 'inference_cfg_rate', 'type' => 'float', 'min' => 0, 'max' => 1, 'step' => 0.05],
             ],
         ],
         'seed_vc' => [

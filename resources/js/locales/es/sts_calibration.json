@@ -24,6 +24,8 @@
     "repetition_penalty": "Penalización por repetición",
     "repetition_penalty_help": "Desaconseja sonidos/artefactos repetidos; demasiado alto puede degradar el habla.",
     "n_cfm_timesteps": "Pasadas de flujo (CFM)",
-    "n_cfm_timesteps_help": "Más pasadas = mayor calidad en la reconstrucción del timbre; la conversión se vuelve más lenta. Predeterminado de Chatterbox: 10."
+    "n_cfm_timesteps_help": "Más pasadas = mayor calidad en la reconstrucción del timbre; la conversión se vuelve más lenta. Predeterminado de Chatterbox: 10.",
+    "inference_cfg_rate": "Similitud con la referencia",
+    "inference_cfg_rate_help": "Cuánto se empuja la reconstrucción hacia el timbre de la voz de referencia — mayor = más parecido con la referencia; demasiado alto puede distorsionar el audio. Predeterminado de Chatterbox: 0.7."
   }
 }

@@ -24,6 +24,8 @@
     "repetition_penalty": "Repetition penalty",
     "repetition_penalty_help": "Discourages repeated sounds/artifacts; too high may degrade speech.",
     "n_cfm_timesteps": "Flow steps (CFM)",
-    "n_cfm_timesteps_help": "More steps = higher quality timbre reconstruction; conversion gets slower. Chatterbox default: 10."
+    "n_cfm_timesteps_help": "More steps = higher quality timbre reconstruction; conversion gets slower. Chatterbox default: 10.",
+    "inference_cfg_rate": "Similarity to reference",
+    "inference_cfg_rate_help": "How strongly the reconstruction is pulled toward the reference voice timbre — higher = closer to the reference; too high may distort the audio. Chatterbox default: 0.7."
   }
 }

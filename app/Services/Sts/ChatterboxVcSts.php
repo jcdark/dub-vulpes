@@ -50,9 +50,10 @@ class ChatterboxVcSts implements StsProvider
             throw new RuntimeException('Falha ao criar diretório temporário.');
         }
 
-        // Único knob do ChatterboxVC: passadas do CFM no S3Gen.inference
-        // (o generate() do upstream não expõe nada; o default dele é 10).
-        // Runner antigo ignora o campo extra sem quebrar
+        // Knobs do ChatterboxVC: passadas do CFM (n_cfm_timesteps, default
+        // upstream 10) e a força de puxão para a referência (inference_cfg_rate,
+        // default upstream 0.7 — o "similarity" do Chatterbox). Runner antigo
+        // ignora os campos extras sem quebrar
         $wavPath = $tempDir.DIRECTORY_SEPARATOR.'converted.wav';
         $payload = [
             'audio_path' => $audioPath,
@@ -62,6 +63,9 @@ class ChatterboxVcSts implements StsProvider
 
         if (isset($params['n_cfm_timesteps'])) {
             $payload['n_cfm_timesteps'] = (int) $params['n_cfm_timesteps'];
+        }
+        if (isset($params['inference_cfg_rate'])) {
+            $payload['inference_cfg_rate'] = (float) $params['inference_cfg_rate'];
         }
 
         try {

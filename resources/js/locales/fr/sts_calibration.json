@@ -24,6 +24,8 @@
     "repetition_penalty": "Pénalité de répétition",
     "repetition_penalty_help": "Décourage les sons/artefacts répétés ; trop élevé peut dégrader la parole.",
     "n_cfm_timesteps": "Étapes de flux (CFM)",
-    "n_cfm_timesteps_help": "Plus d'étapes = meilleure reconstruction du timbre ; la conversion devient plus lente. Défaut de Chatterbox : 10."
+    "n_cfm_timesteps_help": "Plus d'étapes = meilleure reconstruction du timbre ; la conversion devient plus lente. Défaut de Chatterbox : 10.",
+    "inference_cfg_rate": "Similitude avec la référence",
+    "inference_cfg_rate_help": "À quel point la reconstruction est tirée vers le timbre de la voix de référence — plus élevé = plus proche de la référence ; trop élevé peut distordre l'audio. Défaut de Chatterbox : 0.7."
   }
 }
