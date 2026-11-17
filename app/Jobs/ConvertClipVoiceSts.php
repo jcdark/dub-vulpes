@@ -48,6 +48,7 @@ class ConvertClipVoiceSts implements ShouldQueue
             // Timbre-alvo: voz de referência da track (se vinculada) ou o
             // clipe canônico da voz
             $trackReference = $clip->track?->referenceVoice;
+            $stsReference = $trackReference; // modelo p/ calibração STS da voz
             $stsReferencePath = null;
 
             if ($trackReference && is_file($trackReference->absoluteAudioPath())) {
@@ -87,8 +88,8 @@ class ConvertClipVoiceSts implements ShouldQueue
                 Storage::disk('public')->path($clip->media_path),
                 $voice,
                 $stsReferencePath,
-                // Calibração do usuário (última configuração salva)
-                app(StsParams::class)->effective($generation->user, $stsName),
+                // Calibração atrelada à voz de referência (fallback: config)
+                app(StsParams::class)->effective($stsReference, $stsName),
             );
 
             try {

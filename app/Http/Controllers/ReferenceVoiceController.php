@@ -8,6 +8,8 @@ use App\Models\TrackClip;
 use App\Models\Voice;
 use App\Services\AudioProbe;
 use App\Services\FishAudioApi;
+use App\Services\Sts\StsManager;
+use App\Services\Sts\StsParams;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -391,6 +393,74 @@ class ReferenceVoiceController extends Controller
                 'avatar_url' => $referenceVoice->avatar_url,
                 'audio_url' => $referenceVoice->audio_url,
             ],
+        ]);
+    }
+
+    /**
+     * Calibração STS ATRELADA À VOZ (regra do dono, 16/11/2026): metadados
+     * das engines (schema/padrões da config) + os overrides salvos NESTA voz.
+     * A voz pode ter configuração para cada motor do catálogo (engines.php
+     * → sts) — engines futuras já são atendidas sem mudança aqui.
+     */
+    public function stsParams(Request $request, ReferenceVoice $referenceVoice)
+    {
+        abort_unless($referenceVoice->user_id === $request->user()->id, 403);
+
+        return response()->json([
+            'engines' => app(StsParams::class)->forReference($referenceVoice),
+            'default' => app(StsManager::class)->defaultEngine($request->user()),
+        ]);
+    }
+
+    /** Salva a configuração de UMA engine nesta voz (upsert, com clamp). */
+    public function saveStsParams(Request $request, ReferenceVoice $referenceVoice, string $engine)
+    {
+        abort_unless($referenceVoice->user_id === $request->user()->id, 403);
+
+        if (config("engines.sts.{$engine}") === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Engine STS desconhecida: {$engine}",
+            ], 404);
+        }
+
+        $params = app(StsParams::class);
+        $overrides = $params->save(
+            $referenceVoice,
+            $engine,
+            (array) $request->input('params', []),
+        );
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Configuração salva.',
+            'engine' => $engine,
+            'overrides' => $overrides,
+            'params' => $params->effective($referenceVoice, $engine),
+        ]);
+    }
+
+    /** Apaga a configuração da engine nesta voz (voltar ao padrão da config). */
+    public function resetStsParams(Request $request, ReferenceVoice $referenceVoice, string $engine)
+    {
+        abort_unless($referenceVoice->user_id === $request->user()->id, 403);
+
+        if (config("engines.sts.{$engine}") === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Engine STS desconhecida: {$engine}",
+            ], 404);
+        }
+
+        $params = app(StsParams::class);
+        $params->reset($referenceVoice, $engine);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Padrões restaurados.',
+            'engine' => $engine,
+            'overrides' => [],
+            'params' => $params->effective($referenceVoice, $engine),
         ]);
     }
 

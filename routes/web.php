@@ -64,12 +64,6 @@ Route::middleware('auth')->group(function () {
     Route::patch('/settings/engines/defaults', [EngineSettingsController::class, 'updateDefaults'])->name('settings.engines.defaults');
     Route::patch('/settings/engines/hardware', [EngineSettingsController::class, 'updateHardware'])->name('settings.engines.hardware');
 
-    // Calibração de inferência STS (modal Voz de referência): leitura,
-    // salvamento (a última configuração fica sempre guardada) e reset
-    Route::get('/settings/engines/sts-params', [EngineSettingsController::class, 'stsParams'])->name('settings.engines.sts-params');
-    Route::patch('/settings/engines/{engine}/sts-params', [EngineSettingsController::class, 'saveStsParams'])->name('settings.engines.sts-params.save');
-    Route::delete('/settings/engines/{engine}/sts-params', [EngineSettingsController::class, 'resetStsParams'])->name('settings.engines.sts-params.reset');
-
     // Google Drive: vínculo do projeto (OAuth — ProjectDriveController)
     Route::get('/cloud/google/callback', [ProjectDriveController::class, 'callback'])
         ->name('cloud.google.callback');
@@ -110,6 +104,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/reference-voices/{reference_voice}/append-reference', [ReferenceVoiceController::class, 'appendClip'])->name('referenceVoices.appendReference');
     Route::post('/reference-voices/{reference_voice}/add-audio', [ReferenceVoiceController::class, 'addAudio'])->name('referenceVoices.addAudio');
     Route::delete('/reference-voices/{reference_voice}/segments/{index}', [ReferenceVoiceController::class, 'removeSegment'])->name('referenceVoices.removeSegment');
+    // Calibração STS atrelada à voz de referência: leitura/salva/reset POR
+    // engine — cada voz pode ter uma configuração para cada motor
+    Route::get('/reference-voices/{reference_voice}/sts-params', [ReferenceVoiceController::class, 'stsParams'])->name('referenceVoices.stsParams');
+    Route::patch('/reference-voices/{reference_voice}/sts-params/{engine}', [ReferenceVoiceController::class, 'saveStsParams'])->name('referenceVoices.stsParams.save');
+    Route::delete('/reference-voices/{reference_voice}/sts-params/{engine}', [ReferenceVoiceController::class, 'resetStsParams'])->name('referenceVoices.stsParams.reset');
     Route::post('/reference-voices', [ReferenceVoiceController::class, 'store'])->name('referenceVoices.store');
     Route::post('/reference-voices/from-fish', [ReferenceVoiceController::class, 'fromFish'])->name('referenceVoices.fromFish');
     Route::post('/reference-voices/from-elevenlabs', [ReferenceVoiceController::class, 'fromElevenLabs'])->name('referenceVoices.fromElevenLabs');

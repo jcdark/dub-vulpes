@@ -262,9 +262,10 @@ export default function ReferenceVoiceModal({
                     </p>
                 )}
 
-                {/* Calibração do STS (Seed-VC × Chatterbox VC): sliders com
-                    salvamento automático — a última configuração fica guardada */}
-                <StsCalibrationPanel show={show}/>
+                {/* Calibração STS atrelada à voz vinculada (Seed-VC × Chatterbox
+                    VC): sem voz na track o painel não aparece; trocar a voz
+                    recarrega a configuração dela */}
+                <StsCalibrationPanel show={show} referenceVoiceId={current?.id ?? null}/>
 
                 {/* Busca por nome: clicar já abre TODAS as vozes; digitar filtra */}
                 <div className="flex shrink-0 gap-2">

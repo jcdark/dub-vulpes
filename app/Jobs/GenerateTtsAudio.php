@@ -200,8 +200,8 @@ class GenerateTtsAudio implements ShouldQueue
                     $input,
                     $voice,
                     $reference->absoluteAudioPath(),
-                    // Calibração do usuário (última configuração salva)
-                    app(StsParams::class)->effective($user, $stsName),
+                    // Calibração atrelada à voz de referência (fallback: config)
+                    app(StsParams::class)->effective($reference, $stsName),
                 );
 
             $outputMp3 = $tempDir.DIRECTORY_SEPARATOR.'converted.mp3';

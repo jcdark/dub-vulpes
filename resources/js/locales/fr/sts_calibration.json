@@ -1,15 +1,15 @@
 {
   "title": "Calibration du convertisseur de voix (STS)",
-  "engine_hint": "Moteur de conversion de timbre — chacun a ses propres paramètres",
+  "engine_hint": "Moteur de conversion de timbre — chacun a ses propres paramètres et la configuration est enregistrée sur CETTE voix de référence",
   "saving": "Enregistrement…",
   "saved": "Configuration enregistrée",
   "save_error": "Impossible d'enregistrer la configuration",
   "restore": "Restaurer les valeurs par défaut",
-  "restore_confirm": "Abandonner les ajustements de ce moteur et revenir aux valeurs par défaut du système ?",
+  "restore_confirm": "Abandonner la configuration de ce moteur sur cette voix et revenir aux valeurs par défaut du système ?",
   "collapse": "Réduire",
   "expand": "Développer",
   "default_value": "défaut {{value}}",
-  "autosave_hint": "Les réglages s'appliquent à TOUTES les conversions avec ce moteur et sont enregistrés automatiquement — la dernière configuration utilisée est conservée.",
+  "autosave_hint": "Les réglages sont enregistrés sur CETTE voix de référence par moteur et s'appliquent à toutes les conversions qui utilisent la voix — enregistrés automatiquement pendant le calibrage.",
   "params": {
     "diffusion_steps": "Étapes de diffusion",
     "diffusion_steps_help": "Plus d'étapes = meilleure qualité et moins de bruit ; la conversion devient plus lente.",

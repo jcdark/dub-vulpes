@@ -1,15 +1,15 @@
 {
   "title": "Voice converter calibration (STS)",
-  "engine_hint": "Timbre conversion engine — each one has its own parameters",
+  "engine_hint": "Timbre conversion engine — each one has its own parameters and the configuration is stored on THIS reference voice",
   "saving": "Saving…",
   "saved": "Configuration saved",
   "save_error": "Could not save the configuration",
   "restore": "Restore defaults",
-  "restore_confirm": "Discard this engine's adjustments and go back to the system defaults?",
+  "restore_confirm": "Discard this engine's configuration on this voice and go back to the system defaults?",
   "collapse": "Collapse",
   "expand": "Expand",
   "default_value": "default {{value}}",
-  "autosave_hint": "These settings apply to ALL conversions with this engine and are saved automatically — the last configuration used is kept.",
+  "autosave_hint": "These settings are stored on THIS reference voice per engine and apply to all conversions that use the voice — saved automatically as you calibrate.",
   "params": {
     "diffusion_steps": "Diffusion steps",
     "diffusion_steps_help": "More steps = higher quality and less noise; conversion gets slower.",

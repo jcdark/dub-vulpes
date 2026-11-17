@@ -1,15 +1,15 @@
 {
   "title": "Calibração do conversor de voz (STS)",
-  "engine_hint": "Motor de conversão de timbre — cada um tem seus próprios parâmetros",
+  "engine_hint": "Motor de conversão de timbre — cada um tem seus próprios parâmetros e a configuração fica guardada NESTA voz de referência",
   "saving": "Salvando…",
   "saved": "Configuração salva",
   "save_error": "Não consegui salvar a configuração",
   "restore": "Restaurar padrão",
-  "restore_confirm": "Descartar os ajustes desta engine e voltar aos padrões do sistema?",
+  "restore_confirm": "Descartar a configuração desta engine nesta voz e voltar aos padrões do sistema?",
   "collapse": "Recolher",
   "expand": "Expandir",
   "default_value": "padrão {{value}}",
-  "autosave_hint": "Os ajustes valem para TODAS as conversões com este motor e são salvos automaticamente — a última configuração usada fica guardada.",
+  "autosave_hint": "Os ajustes ficam guardados NESTA voz de referência por motor e valem para todas as conversões que usarem a voz — salvos automaticamente conforme você calibra.",
   "params": {
     "diffusion_steps": "Passadas de difusão",
     "diffusion_steps_help": "Mais passadas = qualidade maior e menos ruído; a conversão fica mais lenta.",

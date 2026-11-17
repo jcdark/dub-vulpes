@@ -1,4 +1,4 @@
-import {Loader2, RotateCcw, SlidersHorizontal, SlidersVertical} from 'lucide-react';
+import {CircleHelp, Loader2, RotateCcw, SlidersHorizontal, SlidersVertical} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import axios from 'axios';
 import {useTranslation} from 'react-i18next';
@@ -27,12 +27,13 @@ interface StsParamsResponse {
 }
 
 /**
- * Calibração de inferência STS (pedido do dono, 16/11/2026): abaixo da voz
- * de referência da track, sliders dos parâmetros de CADA engine (Seed-VC V2
- * × Chatterbox VC). Salvamento automático com debounce — a última
- * configuração usada fica sempre guardada e é a que os jobs de geração usam.
+ * Calibração STS ATRELADA À VOZ DE REFERÊNCIA (regra do dono, 16/11/2026):
+ * abaixo da voz vinculada à track, sliders dos parâmetros de CADA engine
+ * (Seed-VC V2 × Chatterbox VC) — cada voz guarda a própria configuração por
+ * motor, com salvamento automático (debounce). Cada parâmetro tem uma
+ * interrogação que explica o que ele faz e o que influencia na voz.
  */
-export default function StsCalibrationPanel({show}: {show: boolean}) {
+export default function StsCalibrationPanel({show, referenceVoiceId}: {show: boolean; referenceVoiceId: number | null}) {
     const {t} = useTranslation('translation', {keyPrefix: 'sts_calibration'});
 
     const [engines, setEngines] = useState<Record<string, StsEngineParams> | null>(null);
@@ -40,26 +41,33 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
     const [values, setValues] = useState<Record<string, number>>({});
     const [overrides, setOverrides] = useState<Record<string, number>>({});
     const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+    const [helpKey, setHelpKey] = useState<string | null>(null);
     const [expanded, setExpanded] = useState(true);
 
     const debounceRef = useRef<number | null>(null);
     const engineRef = useRef<string | null>(null);
 
-    // Carrega schema + valores salvos ao abrir o modal (show controla)
+    // Carrega o estado da voz (engine selecionada = a default do usuário)
     useEffect(() => {
-        if (!show) return;
+        if (!show || referenceVoiceId === null) {
+            setEngines(null);
+            setEngine(null);
+
+            return;
+        }
 
         setEngines(null);
         setEngine(null);
         setValues({});
+        setOverrides({});
+        setHelpKey(null);
         setSaveState('idle');
 
         axios
-            .get(route('settings.engines.sts-params'))
+            .get(route('referenceVoices.stsParams', referenceVoiceId))
             .then(({data}: {data: StsParamsResponse}) => {
                 const list = data?.engines ?? {};
                 setEngines(list);
-                // Seleção inicial: a engine STS default do usuário
                 const initial = data.default && list[data.default] ? data.default : Object.keys(list)[0] ?? null;
                 engineRef.current = initial;
                 setEngine(initial);
@@ -69,13 +77,13 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
                 }
             })
             .catch(() => setEngines({}));
-    }, [show]);
+    }, [show, referenceVoiceId]);
 
-    /** Persiste os valores correntes da engine ativa. */
-    const persist = (target: string, next: Record<string, number>) => {
+    /** Persiste os valores correntes da engine ATIVA na voz. */
+    const persist = (voiceId: number, target: string, next: Record<string, number>) => {
         setSaveState('saving');
         axios
-            .patch(route('settings.engines.sts-params.save', target), {params: next})
+            .patch(route('referenceVoices.stsParams.save', [voiceId, target]), {params: next})
             .then(() => setSaveState('saved'))
             .catch(() => {
                 setSaveState('error');
@@ -83,16 +91,17 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
             });
     };
 
-    /** Agenda o save com debounce (600 ms) — digitação/movimento do slider. */
-    const scheduleSave = (target: string, next: Record<string, number>) => {
+    /** Agenda o save com debounce (600 ms) — arrasto de slider/digitação. */
+    const scheduleSave = (voiceId: number, target: string, next: Record<string, number>) => {
         if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
         setSaveState('saving');
-        debounceRef.current = window.setTimeout(() => persist(target, next), 600);
+        debounceRef.current = window.setTimeout(() => persist(voiceId, target, next), 600);
     };
 
     const updateValue = (key: string, raw: number) => {
+        const voiceId = referenceVoiceId;
         const current = engineRef.current;
-        if (!current || !engines?.[current]) return;
+        if (voiceId === null || !current || !engines?.[current]) return;
 
         const entry = engines[current].schema.find((item) => item.key === key);
         if (!entry) return;
@@ -101,16 +110,16 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
         const clamped = Math.min(entry.max, Math.max(entry.min, raw));
 
         const next = {...values, [key]: clamped};
-        engineRef.current = current;
         setValues(next);
         setOverrides({...overrides, [key]: clamped});
-        scheduleSave(current, next);
+        scheduleSave(voiceId, current, next);
     };
 
-    /** Volta aos padrões da config: descarta os overrides da engine. */
+    /** Apaga a configuração da engine nesta voz (voltar ao padrão da config). */
     const restoreDefaults = async () => {
+        const voiceId = referenceVoiceId;
         const current = engineRef.current;
-        if (!current) return;
+        if (voiceId === null || !current) return;
 
         const confirmed = await appConfirm(t('restore_confirm'), {danger: false});
         if (!confirmed) return;
@@ -118,7 +127,7 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
         if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
 
         try {
-            const {data} = await axios.delete(route('settings.engines.sts-params.reset', current));
+            const {data} = await axios.delete(route('referenceVoices.stsParams.reset', [voiceId, current]));
             setOverrides({});
             setValues({...data.params});
             setSaveState('saved');
@@ -128,7 +137,7 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
         }
     };
 
-    // Troca de engine: carrega os valores efetivos dela (sem save pendente)
+    // Troca de engine: carrega os valores efetivos dela nesta voz (sem save pendente)
     const switchEngine = (next: string) => {
         if (debounceRef.current !== null) {
             window.clearTimeout(debounceRef.current);
@@ -137,6 +146,7 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
         engineRef.current = next;
         setEngine(next);
         setSaveState('idle');
+        setHelpKey(null);
         const target = engines?.[next];
         if (target) {
             setValues({...target.params});
@@ -147,14 +157,15 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
     const current = engine !== null ? engines?.[engine] ?? null : null;
     const hasOverrides = Object.keys(overrides).length > 0;
 
-    // Sem dados carregados: nada renderiza (o modal segue sem o painel)
-    if (!show || engines === null || !current || current.schema.length === 0) {
+    // Sem voz vinculada (ou sem dados carregados): o painel não aparece —
+    // a calibração pertence à voz, não ao usuário
+    if (!show || referenceVoiceId === null || engines === null || !current || current.schema.length === 0) {
         return null;
     }
 
     return (
         <div className="shrink-0 rounded-xl border border-white/10 bg-gray-900/50">
-            {/* Cabeçalho: título + motor + estado do save + colapso */}
+            {/* Cabeçalho: título + estado do save + motor + reset + colapso */}
             <div className="flex items-center gap-2 px-3 py-2">
                 <button
                     type="button"
@@ -214,21 +225,35 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
                 </button>
             </div>
 
-            {/* Sliders: um por knob do schema da engine ativa */}
+            {/* Sliders: um por knob do schema da engine ativa, cada um com a
+                interrogação que abre a explicação do efeito na voz */}
             {expanded && (
                 <div className="grid grid-cols-1 gap-x-6 gap-y-2 border-t border-white/10 px-3 py-3 lg:grid-cols-2">
                     {current.schema.map((entry) => {
                         const value = values[entry.key] ?? entry.min;
                         const isOverridden = overrides[entry.key] !== undefined
                             && overrides[entry.key] !== current.defaults[entry.key];
-                        const decimals = entry.step < 1 ? 2 : 0;
+                        const helpOpen = helpKey === entry.key;
 
                         return (
-                            <label key={entry.key} className="block" title={t(`params.${entry.key}_help`)}>
+                            <div key={entry.key} className="block">
                                 <span className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-                                    <span className={`truncate ${isOverridden ? 'font-semibold text-sky-300' : 'text-gray-400'}`}>
-                                        {t(`params.${entry.key}`)}
-                                        {isOverridden && <span className="ml-1 text-[10px] text-sky-500">●</span>}
+                                    <span className="flex min-w-0 items-center gap-1">
+                                        <span className={`truncate ${isOverridden ? 'font-semibold text-sky-300' : 'text-gray-400'}`}>
+                                            {t(`params.${entry.key}`)}
+                                            {isOverridden && <span className="ml-1 text-[10px] text-sky-500">●</span>}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setHelpKey(helpOpen ? null : entry.key)}
+                                            className={`shrink-0 rounded-full p-0.5 transition ${
+                                                helpOpen ? 'text-sky-400' : 'text-gray-500 hover:bg-white/10 hover:text-gray-300'
+                                            }`}
+                                            title={t(`params.${entry.key}_help`)}
+                                            aria-label={t(`params.${entry.key}_help`)}
+                                        >
+                                            <CircleHelp size={12}/>
+                                        </button>
                                     </span>
                                     <span className="flex shrink-0 items-center gap-1">
                                         <input
@@ -260,7 +285,12 @@ export default function StsCalibrationPanel({show}: {show: boolean}) {
                                     onChange={(e) => updateValue(entry.key, Number(e.target.value))}
                                     className="h-1.5 w-full cursor-pointer accent-sky-500"
                                 />
-                            </label>
+                                {helpOpen && (
+                                    <span className="mt-1.5 block rounded-md border border-white/10 bg-gray-900 px-2 py-1.5 text-[11px] leading-snug text-gray-400">
+                                        {t(`params.${entry.key}_help`)}
+                                    </span>
+                                )}
+                            </div>
                         );
                     })}
 

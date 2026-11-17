@@ -61,6 +61,7 @@ class GenerateClipAudio implements ShouldQueue
             // canônico da própria voz é o mesmo timbre que o TTS já gerou
             // (regra do dono, 05/11/2026)
             $stsReferencePath = null;
+            $stsReference = null; // modelo da voz de referência (calibração STS)
             if ($generation->strategy === 'tts_sts') {
                 $referenceTrack = $generation->target_track_id
                     ? Track::find($generation->target_track_id)
@@ -69,6 +70,7 @@ class GenerateClipAudio implements ShouldQueue
                 $trackReference = $referenceTrack?->referenceVoice;
                 if ($trackReference && is_file($trackReference->absoluteAudioPath())) {
                     $stsReferencePath = $trackReference->absoluteAudioPath();
+                    $stsReference = $trackReference;
                 }
             }
 
@@ -230,8 +232,8 @@ class GenerateClipAudio implements ShouldQueue
                                 Storage::disk('public')->path($mediaPath),
                                 $voice,
                                 $stsReferencePath,
-                                // Calibração do usuário (última configuração salva)
-                                app(StsParams::class)->effective($generation->user, $stsName),
+                                // Calibração atrelada à voz de referência (fallback: config)
+                                app(StsParams::class)->effective($stsReference, $stsName),
                             );
 
                             try {

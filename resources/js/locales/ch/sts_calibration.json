@@ -1,15 +1,15 @@
 {
   "title": "语音转换器校准（STS）",
-  "engine_hint": "音色转换引擎 — 每个引擎都有各自的参数",
+  "engine_hint": "音色转换引擎 — 每个引擎都有各自的参数，配置会保存在这个参考语音上",
   "saving": "正在保存…",
   "saved": "配置已保存",
   "save_error": "无法保存配置",
   "restore": "恢复默认值",
-  "restore_confirm": "放弃此引擎的调整并恢复系统默认值？",
+  "restore_confirm": "放弃此引擎在该语音上的配置并恢复系统默认值？",
   "collapse": "收起",
   "expand": "展开",
   "default_value": "默认 {{value}}",
-  "autosave_hint": "这些设置适用于使用此引擎的所有转换，并会自动保存 — 始终保留上次使用的配置。",
+  "autosave_hint": "这些设置按引擎保存在这个参考语音上，并适用于使用该语音的所有转换 — 校准时自动保存。",
   "params": {
     "diffusion_steps": "扩散步数",
     "diffusion_steps_help": "步数越多 = 质量越高、噪声越少；转换速度变慢。",

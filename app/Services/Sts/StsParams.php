@@ -2,28 +2,25 @@
 
 namespace App\Services\Sts;
 
-use App\Models\User;
-use App\Services\SettingsRepository;
-use App\Support\SettingKeys;
+use App\Models\ReferenceVoice;
+use App\Models\ReferenceVoiceStsParam;
 
 /**
- * Calibração de inferência STS por usuário (pedido do dono, 16/11/2026):
- * o modal Voz de referência expõe sliders dos parâmetros de CADA engine
- * (Seed-VC V2 × Chatterbox VC — knobs declarados no param_schema de
- * config/engines.php) e a última configuração usada fica sempre guardada.
+ * Calibração de inferência STS ATRELADA À VOZ DE REFERÊNCIA (regra do dono,
+ * 16/11/2026): o modal Voz de referência expõe sliders dos parâmetros de
+ * CADA engine (Seed-VC V2 × Chatterbox VC — knobs declarados no
+ * param_schema de config/engines.php) e cada voz guarda a própria
+ * configuração por motor, na tabela reference_voice_sts_params — se outro
+ * modelo entrar no catálogo, já é atendido.
  *
- * Camadas: config('engines.sts.<engine>.params') é o PADRÃO; o usuário
- * salva overrides por cima (somente chaves do schema, com clamp nos
- * limites min/max). O valor efetivo = config + overrides. stream_output
+ * Camadas: config('engines.sts.<engine>.params') é o PADRÃO; a voz salva
+ * overrides por cima (somente chaves do schema, com clamp nos limites
+ * min/max). O valor efetivo = config + overrides da voz. stream_output
  * (Seed-VC) NUNCA é exposto nem sobrescrito — o wrapper do upstream só
  * entrega áudio com true.
  */
 class StsParams
 {
-    public function __construct(
-        private readonly SettingsRepository $settings,
-    ) {}
-
     /** Schema declarativo da engine (UI: sliders). [] = engine sem knobs. */
     public function schema(string $engine): array
     {
@@ -33,33 +30,31 @@ class StsParams
     }
 
     /**
-     * Overrides salvos do usuário para a engine (somente chaves do schema).
+     * Overrides salvos NA VOZ para a engine (somente chaves do schema).
      *
      * @return array<string, int|float>
      */
-    public function overrides(?User $user, string $engine): array
+    public function overrides(?ReferenceVoice $reference, string $engine): array
     {
-        if ($user === null) {
+        if ($reference === null) {
             return [];
         }
 
-        $raw = json_decode(
-            (string) $this->settings->get($user, SettingKeys::STS_PARAMS, '{}'),
-            true,
-        );
+        $row = ReferenceVoiceStsParam::query()
+            ->where('reference_voice_id', $reference->id)
+            ->where('engine', $engine)
+            ->first();
 
-        $saved = is_array($raw) ? (array) ($raw[$engine] ?? []) : [];
-
-        return $this->sanitize($engine, $saved);
+        return $row !== null ? $this->sanitize($engine, (array) $row->params) : [];
     }
 
     /**
-     * Parâmetros EFETIVOS da engine: padrão da config + overrides do usuário.
+     * Parâmetros EFETIVOS da engine: padrão da config + overrides da voz.
      * É o bloco que os providers espalham no payload do runner.
      *
      * @return array<string, mixed>
      */
-    public function effective(?User $user, string $engine): array
+    public function effective(?ReferenceVoice $reference, string $engine): array
     {
         $params = (array) config("engines.sts.{$engine}.params", []);
 
@@ -68,7 +63,7 @@ class StsParams
         $locked = $params['stream_output'] ?? null;
         unset($params['stream_output']);
 
-        $params = [...$params, ...$this->overrides($user, $engine)];
+        $params = [...$params, ...$this->overrides($reference, $engine)];
 
         if ($locked !== null) {
             $params['stream_output'] = $locked;
@@ -77,20 +72,20 @@ class StsParams
         return $params;
     }
 
-    /** Valores do usuário para a UI (null = usar o padrão da config). */
-    public function forUi(User $user): array
+    /** Estado completo da voz para a UI: metadados + valores por engine. */
+    public function forReference(ReferenceVoice $reference): array
     {
         $engines = [];
 
         foreach (config('engines.sts', []) as $id => $config) {
-            $overrides = $this->overrides($user, (string) $id);
+            $engine = (string) $id;
 
-            $engines[(string) $id] = [
+            $engines[$engine] = [
                 'label' => (string) ($config['label'] ?? $id),
-                'schema' => $this->schema((string) $id),
-                'defaults' => $this->visibleDefaults((string) $id),
-                'overrides' => $overrides,
-                'params' => $this->effective($user, (string) $id),
+                'schema' => $this->schema($engine),
+                'defaults' => $this->visibleDefaults($engine),
+                'overrides' => $this->overrides($reference, $engine),
+                'params' => $this->effective($reference, $engine),
             ];
         }
 
@@ -114,44 +109,31 @@ class StsParams
     }
 
     /**
-     * Salva overrides de UMA engine (valida contra o schema e faz clamp nos
-     * limites) — o chamador recebe o estado normalizado para devolver à UI.
-     * Salvar vazio/remove é tratado por reset().
+     * Salva os overrides de UMA engine NA VOZ (upsert; valida contra o
+     * schema e faz clamp nos limites) — devolve o estado normalizado.
      *
      * @param  array<string, mixed>  $params
      * @return array<string, int|float>
      */
-    public function save(User $user, string $engine, array $params): array
+    public function save(ReferenceVoice $reference, string $engine, array $params): array
     {
         $sanitized = $this->sanitize($engine, $params);
 
-        $raw = json_decode(
-            (string) $this->settings->get($user, SettingKeys::STS_PARAMS, '{}'),
-            true,
+        ReferenceVoiceStsParam::query()->updateOrCreate(
+            ['reference_voice_id' => $reference->id, 'engine' => $engine],
+            ['params' => $sanitized],
         );
-        $all = is_array($raw) ? $raw : [];
-        $all[$engine] = $sanitized;
-
-        $this->settings->set($user, SettingKeys::STS_PARAMS, json_encode($all));
 
         return $sanitized;
     }
 
-    /** Limpa os overrides da engine (voltar ao padrão da config). */
-    public function reset(User $user, string $engine): void
+    /** Apaga a configuração da engine na voz (voltar ao padrão da config). */
+    public function reset(ReferenceVoice $reference, string $engine): void
     {
-        $raw = json_decode(
-            (string) $this->settings->get($user, SettingKeys::STS_PARAMS, '{}'),
-            true,
-        );
-        $all = is_array($raw) ? $raw : [];
-        unset($all[$engine]);
-
-        $this->settings->set(
-            $user,
-            SettingKeys::STS_PARAMS,
-            $all === [] ? null : json_encode($all),
-        );
+        ReferenceVoiceStsParam::query()
+            ->where('reference_voice_id', $reference->id)
+            ->where('engine', $engine)
+            ->delete();
     }
 
     /**
