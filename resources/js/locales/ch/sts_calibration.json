@@ -1,0 +1,29 @@
+{
+  "title": "语音转换器校准（STS）",
+  "engine_hint": "音色转换引擎 — 每个引擎都有各自的参数",
+  "saving": "正在保存…",
+  "saved": "配置已保存",
+  "save_error": "无法保存配置",
+  "restore": "恢复默认值",
+  "restore_confirm": "放弃此引擎的调整并恢复系统默认值？",
+  "collapse": "收起",
+  "expand": "展开",
+  "default_value": "默认 {{value}}",
+  "autosave_hint": "这些设置适用于使用此引擎的所有转换，并会自动保存 — 始终保留上次使用的配置。",
+  "params": {
+    "diffusion_steps": "扩散步数",
+    "diffusion_steps_help": "步数越多 = 质量越高、噪声越少；转换速度变慢。",
+    "similarity_cfg_rate": "与参考音色的相似度",
+    "similarity_cfg_rate_help": "数值越高，越接近参考声音的音色 — 过高可能会使原始音频失真。",
+    "intelligibility_cfg_rate": "语音清晰度",
+    "intelligibility_cfg_rate_help": "在清晰度与参考相似度之间优先保证吐字清晰。",
+    "top_p": "top_p 采样",
+    "top_p_help": "声学模型采样的多样性 — 越低越稳定。",
+    "temperature": "温度",
+    "temperature_help": "采样随机性 — 越低越可预测、越稳定。",
+    "repetition_penalty": "重复惩罚",
+    "repetition_penalty_help": "抑制重复的声音/伪影；过高可能会降低语音质量。",
+    "n_cfm_timesteps": "流模型步数（CFM）",
+    "n_cfm_timesteps_help": "步数越多 = 音色重建质量越高；转换速度变慢。Chatterbox 默认值：10。"
+  }
+}

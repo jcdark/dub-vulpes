@@ -120,8 +120,18 @@ return [
             'kind' => 'local',
             'runtime' => 'ai_runner',
             'provider' => ChatterboxVcSts::class,
-            // O runner ainda não expõe knobs — bloco pronto para os dele
+            // Sem override por padrão: o runner usa o default do upstream.
+            // Knob REAL do ChatterboxVC: o generate() dele não expõe nada,
+            // mas o S3Gen.inference aceita n_cfm_timesteps (passadas do CFM;
+            // default do upstream = 10 — mais passadas = qualidade maior e
+            // conversão mais lenta)
             'params' => [],
+            // Schema declarativo para a UI de calibração (modal Voz de
+            // referência): key/tipo/min/max/step; labels e ajuda ficam nos
+            // locales (sts_calibration.params.*)
+            'param_schema' => [
+                ['key' => 'n_cfm_timesteps', 'type' => 'int', 'min' => 2, 'max' => 50, 'step' => 1],
+            ],
         ],
         'seed_vc' => [
             'label' => 'Seed-VC V2',
@@ -133,7 +143,11 @@ return [
             // amostragem nos defaults do upstream. similarity_cfg_rate ↑ =
             // timbre mais perto da referência. stream_output TEM de ser
             // true — o wrapper do upstream só entrega áudio via yield nesse
-            // modo (o docstring dele diz o contrário, mas é falso)
+            // modo (o docstring dele diz o contrário, mas é falso).
+            // Os valores AQUI são o ponto de partida; o usuário pode calibrar
+            // tudo pelo app (modal Voz de referência) e a última configuração
+            // usada fica salva por usuário (StsParams) — overrides só valem
+            // para as chaves do param_schema; stream_output segue travado
             'params' => [
                 'diffusion_steps' => 60,
                 'similarity_cfg_rate' => 0.5,
@@ -142,6 +156,14 @@ return [
                 'temperature' => 0.7,
                 'repetition_penalty' => 1.5,
                 'stream_output' => true,
+            ],
+            'param_schema' => [
+                ['key' => 'diffusion_steps', 'type' => 'int', 'min' => 10, 'max' => 100, 'step' => 5],
+                ['key' => 'similarity_cfg_rate', 'type' => 'float', 'min' => 0, 'max' => 1, 'step' => 0.05],
+                ['key' => 'intelligibility_cfg_rate', 'type' => 'float', 'min' => 0, 'max' => 1, 'step' => 0.05],
+                ['key' => 'top_p', 'type' => 'float', 'min' => 0.1, 'max' => 1, 'step' => 0.05],
+                ['key' => 'temperature', 'type' => 'float', 'min' => 0.1, 'max' => 1.5, 'step' => 0.05],
+                ['key' => 'repetition_penalty', 'type' => 'float', 'min' => 1, 'max' => 2, 'step' => 0.05],
             ],
         ],
     ],

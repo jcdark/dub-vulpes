@@ -49,7 +49,7 @@ class SeedVcSts implements StsProvider
         return EnginePaths::seedVcInstalled();
     }
 
-    public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null): string
+    public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null, array $params = []): string
     {
         $reference = $referencePath ?? $this->voiceReferencePath($voice);
         if ($reference === null) {
@@ -65,6 +65,12 @@ class SeedVcSts implements StsProvider
             throw new RuntimeException('Falha ao criar diretório temporário.');
         }
 
+        // Overrides da calibração do usuário por cima dos padrões da config;
+        // stream_output fica travado (o wrapper do upstream só entrega áudio
+        // com true) e ignora qualquer valor vindo de fora
+        $calibration = [...$this->params(), ...$params];
+        $calibration['stream_output'] = $this->params()['stream_output'] ?? true;
+
         try {
             $wavPath = $tempDir.DIRECTORY_SEPARATOR.'converted.wav';
 
@@ -73,7 +79,7 @@ class SeedVcSts implements StsProvider
                     'audio_path' => $audioPath,
                     'reference_path' => $reference,
                     'out_path' => $wavPath,
-                    ...$this->params(),
+                    ...$calibration,
                 ]);
             } catch (ConnectionException $e) {
                 throw new RunnerUnavailableException(

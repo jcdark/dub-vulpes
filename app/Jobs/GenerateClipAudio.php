@@ -13,6 +13,7 @@ use App\Services\EngineResidency;
 use App\Services\GenerationStepPlanner;
 use App\Services\LocalModelManager;
 use App\Services\Sts\StsManager;
+use App\Services\Sts\StsParams;
 use App\Services\Tts\TtsManager;
 use App\Services\VoiceReferenceTranscriber;
 use App\Support\AudioFilename;
@@ -229,6 +230,8 @@ class GenerateClipAudio implements ShouldQueue
                                 Storage::disk('public')->path($mediaPath),
                                 $voice,
                                 $stsReferencePath,
+                                // Calibração do usuário (última configuração salva)
+                                app(StsParams::class)->effective($generation->user, $stsName),
                             );
 
                             try {

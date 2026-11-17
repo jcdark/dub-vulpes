@@ -4,6 +4,7 @@ import VoiceCard from '@/Components/VoiceCard';
 import VoiceDesignPanel from '@/Components/VoiceDesignPanel';
 import VoiceRecorderButton from '@/Components/VoiceRecorderButton';
 import EditReferenceVoiceModal, {EditableReferenceVoice} from '@/Components/Editor/EditReferenceVoiceModal';
+import StsCalibrationPanel from '@/Components/Editor/StsCalibrationPanel';
 import type {FishVoice} from '@/Pages/Voices/Index';
 import {AudioLines, CheckCircle2, Clock3, CloudDownload, Image as ImageIcon, Loader2, Music, Pencil, Play, Plus, Search, Trash2, UserRound, X} from 'lucide-react';
 import {KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState} from 'react';
@@ -260,6 +261,10 @@ export default function ReferenceVoiceModal({
                         {t('none_linked')}
                     </p>
                 )}
+
+                {/* Calibração do STS (Seed-VC × Chatterbox VC): sliders com
+                    salvamento automático — a última configuração fica guardada */}
+                <StsCalibrationPanel show={show}/>
 
                 {/* Busca por nome: clicar já abre TODAS as vozes; digitar filtra */}
                 <div className="flex shrink-0 gap-2">

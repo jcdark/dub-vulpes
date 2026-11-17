@@ -1,0 +1,29 @@
+{
+  "title": "Calibration du convertisseur de voix (STS)",
+  "engine_hint": "Moteur de conversion de timbre — chacun a ses propres paramètres",
+  "saving": "Enregistrement…",
+  "saved": "Configuration enregistrée",
+  "save_error": "Impossible d'enregistrer la configuration",
+  "restore": "Restaurer les valeurs par défaut",
+  "restore_confirm": "Abandonner les ajustements de ce moteur et revenir aux valeurs par défaut du système ?",
+  "collapse": "Réduire",
+  "expand": "Développer",
+  "default_value": "défaut {{value}}",
+  "autosave_hint": "Les réglages s'appliquent à TOUTES les conversions avec ce moteur et sont enregistrés automatiquement — la dernière configuration utilisée est conservée.",
+  "params": {
+    "diffusion_steps": "Étapes de diffusion",
+    "diffusion_steps_help": "Plus d'étapes = meilleure qualité et moins de bruit ; la conversion devient plus lente.",
+    "similarity_cfg_rate": "Similitude avec la référence",
+    "similarity_cfg_rate_help": "Plus c'est élevé, plus le timbre se rapproche de la voix de référence — des valeurs élevées peuvent distordre l'audio original.",
+    "intelligibility_cfg_rate": "Intelligibilité de la parole",
+    "intelligibility_cfg_rate_help": "Priorise la clarté des mots par rapport à la ressemblance avec la référence.",
+    "top_p": "Échantillonnage top_p",
+    "top_p_help": "Diversité de l'échantillonnage du modèle acoustique — plus bas = plus stable.",
+    "temperature": "Température",
+    "temperature_help": "Aléatoire de l'échantillonnage — plus bas = plus prévisible et stable.",
+    "repetition_penalty": "Pénalité de répétition",
+    "repetition_penalty_help": "Décourage les sons/artefacts répétés ; trop élevé peut dégrader la parole.",
+    "n_cfm_timesteps": "Étapes de flux (CFM)",
+    "n_cfm_timesteps_help": "Plus d'étapes = meilleure reconstruction du timbre ; la conversion devient plus lente. Défaut de Chatterbox : 10."
+  }
+}

@@ -9,6 +9,7 @@ use App\Services\AudioProbe;
 use App\Services\ClipHistory;
 use App\Services\LocalModelManager;
 use App\Services\Sts\StsManager;
+use App\Services\Sts\StsParams;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -86,6 +87,8 @@ class ConvertClipVoiceSts implements ShouldQueue
                 Storage::disk('public')->path($clip->media_path),
                 $voice,
                 $stsReferencePath,
+                // Calibração do usuário (última configuração salva)
+                app(StsParams::class)->effective($generation->user, $stsName),
             );
 
             try {

@@ -24,6 +24,9 @@ interface StsProvider
      * ou, em fallback, o clipe canônico da voz. Retorna o caminho absoluto
      * do arquivo gerado. Com referência explícita, $voice pode ser null
      * (conversão pelo timbre da voz de referência da track).
+     *
+     * $params são os knobs de inferência calibrados pelo usuário
+     * (StsParams::effective — sobrepostos aos padrões da engine).
      */
-    public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null): string;
+    public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null, array $params = []): string;
 }

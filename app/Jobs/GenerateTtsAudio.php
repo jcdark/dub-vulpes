@@ -9,6 +9,7 @@ use App\Services\EngineResidency;
 use App\Services\GenerationStepPlanner;
 use App\Services\LocalModelManager;
 use App\Services\Sts\StsManager;
+use App\Services\Sts\StsParams;
 use App\Services\Tts\TtsManager;
 use App\Services\VoiceReferenceTranscriber;
 use App\Support\AudioFilename;
@@ -195,7 +196,13 @@ class GenerateTtsAudio implements ShouldQueue
 
             $convertedWav = $stsManager
                 ->engine($stsName, $user)
-                ->convert($input, $voice, $reference->absoluteAudioPath());
+                ->convert(
+                    $input,
+                    $voice,
+                    $reference->absoluteAudioPath(),
+                    // Calibração do usuário (última configuração salva)
+                    app(StsParams::class)->effective($user, $stsName),
+                );
 
             $outputMp3 = $tempDir.DIRECTORY_SEPARATOR.'converted.mp3';
             // Loudness + mp3 numa ÚNICA geração lossy

@@ -11,6 +11,7 @@ use App\Services\LocalModelManager;
 use App\Services\LocalServerSupervisor;
 use App\Services\SettingsRepository;
 use App\Services\Sts\StsManager;
+use App\Services\Sts\StsParams;
 use App\Services\Tts\CloudTtsProvider;
 use App\Services\Tts\TtsManager;
 use App\Support\EnginePaths;
@@ -333,6 +334,71 @@ class EngineSettingsController extends Controller
         return response()->json([
             'ok' => true,
             'message' => 'Preferências atualizadas.',
+        ]);
+    }
+
+    /**
+     * Calibração de inferência STS (pedido do dono, 16/11/2026): sliders no
+     * modal Voz de referência com os knobs de CADA engine (param_schema em
+     * config/engines.php). Devolve schema, padrões da config, overrides já
+     * salvos do usuário e a engine STS default dele (seleção inicial da UI).
+     */
+    public function stsParams(Request $request)
+    {
+        $user = $request->user();
+        $params = app(StsParams::class);
+
+        return response()->json([
+            'engines' => $params->forUi($user),
+            'default' => app(StsManager::class)->defaultEngine($user),
+        ]);
+    }
+
+    /** Salva os overrides de UMA engine — a última configuração fica guardada. */
+    public function saveStsParams(Request $request, string $engine)
+    {
+        if (config("engines.sts.{$engine}") === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Engine STS desconhecida: {$engine}",
+            ], 404);
+        }
+
+        $params = app(StsParams::class);
+        $overrides = $params->save(
+            $request->user(),
+            $engine,
+            (array) $request->input('params', []),
+        );
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Configuração salva.',
+            'engine' => $engine,
+            'overrides' => $overrides,
+            'params' => $params->effective($request->user(), $engine),
+        ]);
+    }
+
+    /** Descarta os overrides da engine (voltar ao padrão da config). */
+    public function resetStsParams(Request $request, string $engine)
+    {
+        if (config("engines.sts.{$engine}") === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => "Engine STS desconhecida: {$engine}",
+            ], 404);
+        }
+
+        $params = app(StsParams::class);
+        $params->reset($request->user(), $engine);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Padrões restaurados.',
+            'engine' => $engine,
+            'overrides' => [],
+            'params' => $params->effective($request->user(), $engine),
         ]);
     }
 

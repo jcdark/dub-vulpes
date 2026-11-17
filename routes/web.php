@@ -64,6 +64,12 @@ Route::middleware('auth')->group(function () {
     Route::patch('/settings/engines/defaults', [EngineSettingsController::class, 'updateDefaults'])->name('settings.engines.defaults');
     Route::patch('/settings/engines/hardware', [EngineSettingsController::class, 'updateHardware'])->name('settings.engines.hardware');
 
+    // Calibração de inferência STS (modal Voz de referência): leitura,
+    // salvamento (a última configuração fica sempre guardada) e reset
+    Route::get('/settings/engines/sts-params', [EngineSettingsController::class, 'stsParams'])->name('settings.engines.sts-params');
+    Route::patch('/settings/engines/{engine}/sts-params', [EngineSettingsController::class, 'saveStsParams'])->name('settings.engines.sts-params.save');
+    Route::delete('/settings/engines/{engine}/sts-params', [EngineSettingsController::class, 'resetStsParams'])->name('settings.engines.sts-params.reset');
+
     // Google Drive: vínculo do projeto (OAuth — ProjectDriveController)
     Route::get('/cloud/google/callback', [ProjectDriveController::class, 'callback'])
         ->name('cloud.google.callback');

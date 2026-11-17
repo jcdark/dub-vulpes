@@ -1,0 +1,29 @@
+{
+  "title": "Calibração do conversor de voz (STS)",
+  "engine_hint": "Motor de conversão de timbre — cada um tem seus próprios parâmetros",
+  "saving": "Salvando…",
+  "saved": "Configuração salva",
+  "save_error": "Não consegui salvar a configuração",
+  "restore": "Restaurar padrão",
+  "restore_confirm": "Descartar os ajustes desta engine e voltar aos padrões do sistema?",
+  "collapse": "Recolher",
+  "expand": "Expandir",
+  "default_value": "padrão {{value}}",
+  "autosave_hint": "Os ajustes valem para TODAS as conversões com este motor e são salvos automaticamente — a última configuração usada fica guardada.",
+  "params": {
+    "diffusion_steps": "Passadas de difusão",
+    "diffusion_steps_help": "Mais passadas = qualidade maior e menos ruído; a conversão fica mais lenta.",
+    "similarity_cfg_rate": "Similaridade com a referência",
+    "similarity_cfg_rate_help": "Quanto maior, mais perto do timbre da voz de referência — valores altos podem distorcer o áudio original.",
+    "intelligibility_cfg_rate": "Inteligibilidade da fala",
+    "intelligibility_cfg_rate_help": "Prioriza a clareza das palavras frente à semelhança com a referência.",
+    "top_p": "Amostragem top_p",
+    "top_p_help": "Diversidade da amostragem do modelo de acústica — menor = mais estável.",
+    "temperature": "Temperatura",
+    "temperature_help": "Aleatoriedade da amostragem — menor = mais previsível e estável.",
+    "repetition_penalty": "Penalidade de repetição",
+    "repetition_penalty_help": "Desencoraja sons/artefatos repetidos; muito alto pode degradar a fala.",
+    "n_cfm_timesteps": "Passadas do fluxo (CFM)",
+    "n_cfm_timesteps_help": "Mais passadas = qualidade maior na reconstrução do timbre; a conversão fica mais lenta. Padrão do Chatterbox: 10."
+  }
+}

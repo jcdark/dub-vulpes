@@ -1,0 +1,29 @@
+{
+  "title": "Voice converter calibration (STS)",
+  "engine_hint": "Timbre conversion engine — each one has its own parameters",
+  "saving": "Saving…",
+  "saved": "Configuration saved",
+  "save_error": "Could not save the configuration",
+  "restore": "Restore defaults",
+  "restore_confirm": "Discard this engine's adjustments and go back to the system defaults?",
+  "collapse": "Collapse",
+  "expand": "Expand",
+  "default_value": "default {{value}}",
+  "autosave_hint": "These settings apply to ALL conversions with this engine and are saved automatically — the last configuration used is kept.",
+  "params": {
+    "diffusion_steps": "Diffusion steps",
+    "diffusion_steps_help": "More steps = higher quality and less noise; conversion gets slower.",
+    "similarity_cfg_rate": "Similarity to reference",
+    "similarity_cfg_rate_help": "The higher, the closer to the reference voice timbre — high values may distort the original audio.",
+    "intelligibility_cfg_rate": "Speech intelligibility",
+    "intelligibility_cfg_rate_help": "Prioritizes word clarity over similarity to the reference.",
+    "top_p": "Top-p sampling",
+    "top_p_help": "Sampling diversity of the acoustic model — lower = more stable.",
+    "temperature": "Temperature",
+    "temperature_help": "Sampling randomness — lower = more predictable and stable.",
+    "repetition_penalty": "Repetition penalty",
+    "repetition_penalty_help": "Discourages repeated sounds/artifacts; too high may degrade speech.",
+    "n_cfm_timesteps": "Flow steps (CFM)",
+    "n_cfm_timesteps_help": "More steps = higher quality timbre reconstruction; conversion gets slower. Chatterbox default: 10."
+  }
+}

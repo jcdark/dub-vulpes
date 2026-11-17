@@ -10,6 +10,11 @@ final class SettingKeys
 
     public const DEFAULT_STS_ENGINE = 'default_sts_engine';
 
+    // Calibração de inferência STS por usuário: JSON "{engine: {param: valor}}"
+    // (StsParams valida contra o param_schema da engine em config/engines.php).
+    // A última configuração usada fica sempre guardada — pedido do dono
+    public const STS_PARAMS = 'sts_params';
+
     public const API_KEY_FISH = 'api_key_fish';
 
     // Modelo de geração do Fish Audio escolhido pelo usuário (Configurações →

@@ -34,7 +34,7 @@ class ChatterboxVcSts implements StsProvider
         return EnginePaths::runnerInstalled();
     }
 
-    public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null): string
+    public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null, array $params = []): string
     {
         $reference = $referencePath ?? $this->voiceReferencePath($voice);
         if ($reference === null) {
@@ -50,14 +50,22 @@ class ChatterboxVcSts implements StsProvider
             throw new RuntimeException('Falha ao criar diretório temporário.');
         }
 
-        try {
-            $wavPath = $tempDir.DIRECTORY_SEPARATOR.'converted.wav';
+        // Único knob do ChatterboxVC: passadas do CFM no S3Gen.inference
+        // (o generate() do upstream não expõe nada; o default dele é 10).
+        // Runner antigo ignora o campo extra sem quebrar
+        $wavPath = $tempDir.DIRECTORY_SEPARATOR.'converted.wav';
+        $payload = [
+            'audio_path' => $audioPath,
+            'reference_path' => $reference,
+            'out_path' => $wavPath,
+        ];
 
-            app(LocalModelManager::class)->sts([
-                'audio_path' => $audioPath,
-                'reference_path' => $reference,
-                'out_path' => $wavPath,
-            ]);
+        if (isset($params['n_cfm_timesteps'])) {
+            $payload['n_cfm_timesteps'] = (int) $params['n_cfm_timesteps'];
+        }
+
+        try {
+            app(LocalModelManager::class)->sts($payload);
 
             if (! is_file($wavPath)) {
                 throw new RuntimeException('O runner não gerou o arquivo convertido.');
