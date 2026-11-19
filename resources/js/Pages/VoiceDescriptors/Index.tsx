@@ -10,7 +10,7 @@ import { AudioLines, Plus, Trash2, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeField } from '@/i18n';
-import TagsSwitcher from '@/Components/TagsSwitcher';
+import ScreenSwitcher from '@/Components/ScreenSwitcher';
 
 interface VoiceDescriptor {
     id: number;
@@ -82,7 +82,10 @@ export default function VoiceDescriptorsIndex({ descriptors }: Props) {
     };
 
     return (
-        <AppLayout title={t('voice_descriptors.title')}>
+        <AppLayout
+            title={t('voice_descriptors.title')}
+            actions={<ScreenSwitcher group="tags" />}
+        >
             <Head title={t('voice_descriptors.title')} />
 
             {status && (
@@ -102,13 +105,10 @@ export default function VoiceDescriptorsIndex({ descriptors }: Props) {
                         {t('voice_descriptors.count_suffix')}
                     </p>
                 </div>
-                <div className="flex items-center gap-3">
-                    <TagsSwitcher />
-                    <PrimaryButton onClick={openModal}>
-                        <Plus size={16} className="mr-2" />
-                        {t('voice_descriptors.register')}
-                    </PrimaryButton>
-                </div>
+                <PrimaryButton onClick={openModal}>
+                    <Plus size={16} className="mr-2" />
+                    {t('voice_descriptors.register')}
+                </PrimaryButton>
             </div>
 
             {descriptors.length === 0 ? (

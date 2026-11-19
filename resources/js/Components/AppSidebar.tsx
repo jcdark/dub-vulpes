@@ -4,7 +4,6 @@ import {
     AudioWaveform,
     Check,
     Clapperboard,
-    Home,
     LogOut,
     Mic,
     Music,
@@ -48,14 +47,34 @@ function SidebarItem({ href, label, icon, active }: SidebarItemProps) {
     );
 }
 
+interface FlyoutOption {
+    href: string;
+    label: string;
+    icon: ReactNode;
+    active: boolean;
+}
+
 /**
- * Item TAGs do menu: um único botão para os dois catálogos de tags
- * (Emoções + Descrição de Voz). O clique carrega a PRINCIPAL (Emoções);
- * o flyout ao lado abre no hover/click e escolhe a tela — o item ativo
- * fica marcado. Fecha ao sair com o mouse (com folga para cruzar o vão),
- * ao clicar fora, no Escape e ao navegar.
+ * Item de GRUPO do menu (lógica TAGs/Vozes): um único botão no rail cujo
+ * clique carrega a tela PRINCIPAL (href); o flyout ao lado abre no
+ * hover/click e escolhe entre as telas do grupo — a ativa fica marcada.
+ * Fecha ao sair com o mouse (com folga para cruzar o vão), ao clicar fora,
+ * no Escape e ao navegar.
  */
-function SidebarTagItem({ active }: { active: boolean }) {
+function SidebarFlyoutItem({
+    label,
+    icon,
+    href,
+    options,
+    active,
+}: {
+    label: string;
+    icon: ReactNode;
+    /** Destino do clique no ícone (a tela principal do grupo). */
+    href: string;
+    options: FlyoutOption[];
+    active: boolean;
+}) {
     const { t } = useTranslation();
     const url = usePage().url;
     const [open, setOpen] = useState(false);
@@ -102,21 +121,6 @@ function SidebarTagItem({ active }: { active: boolean }) {
 
     useEffect(() => cancelClose, []);
 
-    const options = [
-        {
-            href: route('emotions.index'),
-            label: t('nav.emotions'),
-            icon: <Smile className="h-4 w-4" />,
-            active: url.startsWith('/emotions'),
-        },
-        {
-            href: route('voiceDescriptors.index'),
-            label: t('nav.voice_descriptors'),
-            icon: <AudioLines className="h-4 w-4" />,
-            active: url.startsWith('/voice-descriptors'),
-        },
-    ];
-
     return (
         <div
             ref={wrapRef}
@@ -128,15 +132,15 @@ function SidebarTagItem({ active }: { active: boolean }) {
             onMouseLeave={scheduleClose}
         >
             <Link
-                href={route('emotions.index')}
+                href={href}
                 className={`group relative flex h-12 w-12 items-center justify-center rounded-lg border-l-2 transition-colors ${
                     active
                         ? 'border-blue-500 bg-white/10 text-white'
                         : 'border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
                 }`}
             >
-                <Tags className="h-6 w-6" />
-                <Tooltip label={t('nav.tags')} />
+                <span className="h-6 w-6">{icon}</span>
+                <Tooltip label={label} />
             </Link>
 
             {open && (
@@ -145,7 +149,7 @@ function SidebarTagItem({ active }: { active: boolean }) {
                     role="menu"
                 >
                     <p className="px-2 pb-1.5 pt-0.5 text-[10px] uppercase tracking-wide text-gray-500">
-                        {t('nav.tags')}
+                        {label}
                     </p>
                     {options.map((option) => (
                         <Link
@@ -180,6 +184,9 @@ function initials(name: string): string {
 /**
  * Menu lateral (aside) do aplicativo. Compartilhado entre o AppLayout e a
  * tela de edição de capítulos (Editor), que é fullscreen e não usa layout.
+ *
+ * Grupos de telas afins (TAGs, Vozes) usam o SidebarFlyoutItem: um ícone,
+ * o clique abre a principal e o flyout escolhe entre as telas do grupo.
  */
 export default function AppSidebar() {
     const { t } = useTranslation();
@@ -213,11 +220,25 @@ export default function AppSidebar() {
                     icon={<Music className="h-6 w-6" />}
                     active={url.startsWith('/songs')}
                 />
-                <SidebarItem
-                    href={route('voices.index')}
+                <SidebarFlyoutItem
                     label={t('nav.voices')}
                     icon={<Mic className="h-6 w-6" />}
-                    active={url.startsWith('/voices')}
+                    href={route('voices.index')}
+                    active={url.startsWith('/voices') || url.startsWith('/voice-lab')}
+                    options={[
+                        {
+                            href: route('voices.index'),
+                            label: t('nav.voices'),
+                            icon: <Mic className="h-4 w-4" />,
+                            active: url.startsWith('/voices'),
+                        },
+                        {
+                            href: route('voiceLab.index'),
+                            label: t('nav.voice_lab'),
+                            icon: <AudioWaveform className="h-4 w-4" />,
+                            active: url.startsWith('/voice-lab'),
+                        },
+                    ]}
                 />
                 <SidebarItem
                     href={route('tts.index')}
@@ -225,14 +246,25 @@ export default function AppSidebar() {
                     icon={<Speech className="h-6 w-6" />}
                     active={url.startsWith('/tts')}
                 />
-                <SidebarItem
-                    href={route('voiceLab.index')}
-                    label={t('nav.voice_lab')}
-                    icon={<AudioWaveform className="h-6 w-6" />}
-                    active={url.startsWith('/voice-lab')}
-                />
-                <SidebarTagItem
+                <SidebarFlyoutItem
+                    label={t('nav.tags')}
+                    icon={<Tags className="h-6 w-6" />}
+                    href={route('emotions.index')}
                     active={url.startsWith('/emotions') || url.startsWith('/voice-descriptors')}
+                    options={[
+                        {
+                            href: route('emotions.index'),
+                            label: t('nav.emotions'),
+                            icon: <Smile className="h-4 w-4" />,
+                            active: url.startsWith('/emotions'),
+                        },
+                        {
+                            href: route('voiceDescriptors.index'),
+                            label: t('nav.voice_descriptors'),
+                            icon: <AudioLines className="h-4 w-4" />,
+                            active: url.startsWith('/voice-descriptors'),
+                        },
+                    ]}
                 />
                 {Boolean(user.is_admin) && (
                     <SidebarItem

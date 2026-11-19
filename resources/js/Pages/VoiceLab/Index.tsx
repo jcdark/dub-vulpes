@@ -17,6 +17,7 @@ import axios from 'axios';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import AppLayout from '@/Layouts/AppLayout';
+import ScreenSwitcher from '@/Components/ScreenSwitcher';
 import PrimaryButton from '@/Components/PrimaryButton';
 import {appAlert, appConfirm} from '@/Components/Dialog';
 import AvatarSelect from '@/Components/AvatarSelect';
@@ -409,7 +410,10 @@ export default function VoiceLabIndex({stsEngines, defaultStsEngine, referenceVo
                 : undefined;
 
     return (
-        <AppLayout title={t('title')}>
+        <AppLayout
+            title={t('title')}
+            actions={<ScreenSwitcher group="voices" />}
+        >
             <Head title={t('title')}/>
 
             <div className="mb-6">

@@ -1,4 +1,5 @@
 import AppLayout from '@/Layouts/AppLayout';
+import ScreenSwitcher from '@/Components/ScreenSwitcher';
 import VoiceCard from '@/Components/VoiceCard';
 import CloneVoiceModal from '@/Components/CloneVoiceModal';
 import CreateVoiceModal from '@/Components/CreateVoiceModal';
@@ -493,7 +494,10 @@ export default function VoicesIndex({ result, filters, error, onlyMine, localVoi
     };
 
     return (
-        <AppLayout title={t('voices.title')}>
+        <AppLayout
+            title={t('voices.title')}
+            actions={<ScreenSwitcher group="voices" />}
+        >
             <Head title={t('voices.title')} />
 
             {/* Filtros (linha 1) e ações (linha 2) */}
