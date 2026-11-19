@@ -226,7 +226,7 @@ class TtsScreenTest extends TestCase
                 return true;
             }
 
-            public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null): string
+            public function convert(string $audioPath, ?Voice $voice, ?string $referencePath = null, array $params = []): string
             {
                 if ($referencePath === null || ! str_ends_with($referencePath, 'ref-ana.mp3')) {
                     throw new \RuntimeException('referência errada: '.(string) $referencePath);

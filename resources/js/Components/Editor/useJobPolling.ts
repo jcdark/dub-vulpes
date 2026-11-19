@@ -7,7 +7,7 @@ export interface JobPollApi {
 
 interface JobPollOptions<T = Record<string, unknown>> {
     /** Monta a URL de status a partir do id devolvido pelo start do job. */
-    statusUrlFor: (jobId: number) => string;
+    statusUrlFor: (jobId: number | string) => string;
     /** Intervalo entre consultas (default 2000ms; export de vídeo usa 1000). */
     intervalMs?: number;
     /** Erros de rede seguidos tolerados antes de desistir (default 1 = desiste no 1º). */
@@ -17,7 +17,7 @@ interface JobPollOptions<T = Record<string, unknown>> {
     /** Trata 401 como sessão expirada: encerra e recarrega (default false). */
     authLostOn401?: boolean;
     /** Cada resposta de status: ready/failed/progresso — o site decide. */
-    onStatus: (data: T, api: JobPollApi, jobId: number) => void;
+    onStatus: (data: T, api: JobPollApi, jobId: number | string) => void;
     /** Tolerância esgotada (ou prazo estourado): último aviso antes de parar. */
     onGiveUp?: (api: JobPollApi) => void;
     /** Customiza o "logout": default recarrega a página (leva ao login). */
@@ -46,7 +46,7 @@ export function startJobPolling<T = Record<string, unknown>>(
         onAuthLost,
     } = options;
 
-    let jobId: number | null = null;
+    let jobId: number | string | null = null;
     let failures = 0;
     let timer: number | null = null;
     let startedAt = 0;
@@ -97,7 +97,7 @@ export function startJobPolling<T = Record<string, unknown>>(
     };
 
     return {
-        begin: (id: number) => {
+        begin: (id: number | string) => {
             jobId = id;
             startedAt = Date.now();
             timer = window.setInterval(tick, intervalMs);

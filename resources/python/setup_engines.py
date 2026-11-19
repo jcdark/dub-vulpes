@@ -247,6 +247,8 @@ def install_seed_vc() -> None:
         "huggingface-hub>=0.28.1",
         "fastapi>=0.115",
         "uvicorn[standard]>=0.30",
+        # Medidor de semelhança do Voice Lab (voice_similarity.py — CPU)
+        "speechbrain>=1.0,<2.0",
     ]
     if pip_install(python, *deps) != 0:
         raise SystemExit("ERRO: falha ao instalar as dependências do seed-vc.")

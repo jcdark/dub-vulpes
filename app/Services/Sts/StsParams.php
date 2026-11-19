@@ -137,6 +137,18 @@ class StsParams
     }
 
     /**
+     * Sanitiza params avulsos contra o schema da engine SEM tocar na tabela
+     * de calibração — usado pelo Voice Lab (Modificação de Voz), cuja
+     * configuração é efêmera: a tela não persiste nada (regra do dono,
+     * 18/11/2026). Mesmo filtro de sanitize: só chaves do schema, tipo
+     * coerçido e clamp nos limites min/max.
+     */
+    public function sanitizeFor(string $engine, array $params): array
+    {
+        return $this->sanitize($engine, $params);
+    }
+
+    /**
      * Filtra o input contra o schema da engine: só chaves declaradas,
      * tipo coerçido e clamp nos limites min/max (o slider da UI já
      * limita, mas o endpoint não confia no cliente).
