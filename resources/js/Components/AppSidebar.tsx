@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     AudioLines,
     AudioWaveform,
+    Check,
     Clapperboard,
     Home,
     LogOut,
@@ -10,9 +11,10 @@ import {
     Settings,
     Smile,
     Speech,
+    Tags,
     Users,
 } from 'lucide-react';
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 function Tooltip({ label }: { label: string }) {
@@ -43,6 +45,126 @@ function SidebarItem({ href, label, icon, active }: SidebarItemProps) {
             <span className="h-6 w-6">{icon}</span>
             <Tooltip label={label} />
         </Link>
+    );
+}
+
+/**
+ * Item TAGs do menu: um único botão para os dois catálogos de tags
+ * (Emoções + Descrição de Voz). O clique carrega a PRINCIPAL (Emoções);
+ * o flyout ao lado abre no hover/click e escolhe a tela — o item ativo
+ * fica marcado. Fecha ao sair com o mouse (com folga para cruzar o vão),
+ * ao clicar fora, no Escape e ao navegar.
+ */
+function SidebarTagItem({ active }: { active: boolean }) {
+    const { t } = useTranslation();
+    const url = usePage().url;
+    const [open, setOpen] = useState(false);
+    const closeTimer = useRef<number | null>(null);
+    const wrapRef = useRef<HTMLDivElement | null>(null);
+
+    const cancelClose = () => {
+        if (closeTimer.current !== null) {
+            window.clearTimeout(closeTimer.current);
+            closeTimer.current = null;
+        }
+    };
+
+    const scheduleClose = () => {
+        cancelClose();
+        closeTimer.current = window.setTimeout(() => setOpen(false), 180);
+    };
+
+    // Navegou → flyout fecha
+    useEffect(() => {
+        setOpen(false);
+    }, [url]);
+
+    useEffect(() => {
+        if (!open) return;
+
+        const onDown = (event: MouseEvent) => {
+            if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+
+        document.addEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey);
+
+        return () => {
+            document.removeEventListener('mousedown', onDown);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
+    useEffect(() => cancelClose, []);
+
+    const options = [
+        {
+            href: route('emotions.index'),
+            label: t('nav.emotions'),
+            icon: <Smile className="h-4 w-4" />,
+            active: url.startsWith('/emotions'),
+        },
+        {
+            href: route('voiceDescriptors.index'),
+            label: t('nav.voice_descriptors'),
+            icon: <AudioLines className="h-4 w-4" />,
+            active: url.startsWith('/voice-descriptors'),
+        },
+    ];
+
+    return (
+        <div
+            ref={wrapRef}
+            className="relative"
+            onMouseEnter={() => {
+                cancelClose();
+                setOpen(true);
+            }}
+            onMouseLeave={scheduleClose}
+        >
+            <Link
+                href={route('emotions.index')}
+                className={`group relative flex h-12 w-12 items-center justify-center rounded-lg border-l-2 transition-colors ${
+                    active
+                        ? 'border-blue-500 bg-white/10 text-white'
+                        : 'border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
+                }`}
+            >
+                <Tags className="h-6 w-6" />
+                <Tooltip label={t('nav.tags')} />
+            </Link>
+
+            {open && (
+                <div
+                    className="absolute left-full top-1/2 z-50 ml-3 w-52 -translate-y-1/2 rounded-xl border border-white/10 bg-zinc-900 p-2 shadow-2xl"
+                    role="menu"
+                >
+                    <p className="px-2 pb-1.5 pt-0.5 text-[10px] uppercase tracking-wide text-gray-500">
+                        {t('nav.tags')}
+                    </p>
+                    {options.map((option) => (
+                        <Link
+                            key={option.href}
+                            href={option.href}
+                            className={`flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm transition-colors ${
+                                option.active
+                                    ? 'bg-white/10 text-white'
+                                    : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                        >
+                            {option.icon}
+                            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                            {option.active && <Check size={14} className="shrink-0 text-sky-400" />}
+                        </Link>
+                    ))}
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -109,17 +231,8 @@ export default function AppSidebar() {
                     icon={<AudioWaveform className="h-6 w-6" />}
                     active={url.startsWith('/voice-lab')}
                 />
-                <SidebarItem
-                    href={route('emotions.index')}
-                    label={t('nav.emotions')}
-                    icon={<Smile className="h-6 w-6" />}
-                    active={url.startsWith('/emotions')}
-                />
-                <SidebarItem
-                    href={route('voiceDescriptors.index')}
-                    label={t('nav.voice_descriptors')}
-                    icon={<AudioLines className="h-6 w-6" />}
-                    active={url.startsWith('/voice-descriptors')}
+                <SidebarTagItem
+                    active={url.startsWith('/emotions') || url.startsWith('/voice-descriptors')}
                 />
                 {Boolean(user.is_admin) && (
                     <SidebarItem

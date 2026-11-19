@@ -6,9 +6,10 @@
     "emotions": "Émotions",
     "settings": "Paramètres",
     "logout": "Se déconnecter",
-    "voice_descriptors": "Descriptions de Voix",
+    "voice_descriptors": "Description de Voix",
     "tts": "TTS (Text to Speak)",
     "voice_lab": "Modification de voix",
     "admin_users": "Utilisateurs (admin)",
-    "close_app": "Fermer l'application"
+    "close_app": "Fermer l'application",
+    "tags": "TAGs"
 }

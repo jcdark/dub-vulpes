@@ -10,6 +10,7 @@ import { Plus, Smile, Trash2, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeField } from '@/i18n';
+import TagsSwitcher from '@/Components/TagsSwitcher';
 
 interface Emotion {
     id: number;
@@ -102,10 +103,13 @@ export default function EmotionsIndex({ emotions }: Props) {
                         {t('emotions.count_suffix')}
                     </p>
                 </div>
-                <PrimaryButton onClick={openModal}>
-                    <Plus size={16} className="mr-2" />
-                    {t('emotions.register')}
-                </PrimaryButton>
+                <div className="flex items-center gap-3">
+                    <TagsSwitcher />
+                    <PrimaryButton onClick={openModal}>
+                        <Plus size={16} className="mr-2" />
+                        {t('emotions.register')}
+                    </PrimaryButton>
+                </div>
             </div>
 
             {emotions.length === 0 ? (
