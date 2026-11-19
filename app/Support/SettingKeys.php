@@ -44,4 +44,8 @@ final class SettingKeys
     // Nuvem: token OAuth do Google Drive do usuário (json cifrado com
     // access/refresh token — GoogleDriveService)
     public const GOOGLE_DRIVE_TOKEN = 'google_drive_token';
+
+    // Módulo de músicas: presets de style do estúdio (json array de
+    // {name, style} — S6, com 2 presets iniciais aprovados no skill /cover)
+    public const SONG_STYLE_PRESETS = 'song_style_presets';
 }

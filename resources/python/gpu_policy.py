@@ -105,6 +105,50 @@ def primary_device() -> str:
     return "cpu" if index is None else f"cuda:{index}"
 
 
+def pick_device(engine: str, estimate_mb: int = 3000) -> str:
+    """Device para um componente com estimativa de VRAM (port do pick_device
+    do ai-runner — usado pelo modo --separate-vocals/--transcribe do
+    audio-split e pelo fallback de placa do ComfyUI): a PRINCIPAL quando
+    comporta a estimativa; senão a primeira de apoio compatível; senão a de
+    maior espaço livre (rede de segurança — a estimativa pode ser
+    conservadora). Nunca devolve 'cpu' silenciosamente quando há GPU (melhor
+    o erro estourar)."""
+    gpus = [g for g in list_gpus() if g["supported"]]
+    if not gpus:
+        return "cpu"
+
+    primary = primary_index()
+    if primary is None or len(gpus) <= 1:
+        return f"cuda:{gpus[0]['index']}" if primary is None else f"cuda:{primary}"
+
+    by_index = {g["index"]: g for g in gpus}
+    if primary not in by_index:
+        return f"cuda:{gpus[0]['index']}"
+
+    need = estimate_mb * (1024 * 1024)
+    if by_index[primary]["free_mb"] * (1024 * 1024) >= need:
+        return f"cuda:{primary}"
+
+    for gpu in gpus:
+        if gpu["index"] != primary and gpu["free_mb"] * (1024 * 1024) >= need:
+            print(f"[gpu-policy] {engine}: principal cuda:{primary} sem VRAM livre "
+                  f"({by_index[primary]['free_mb']} MB); usando apoio cuda:{gpu['index']}")
+            return f"cuda:{gpu['index']}"
+
+    best = max(gpus, key=lambda g: g["free_mb"])
+    print(f"[gpu-policy] {engine}: nenhuma GPU comporta a estimativa "
+          f"({estimate_mb} MB); usando a com mais espaço livre "
+          f"(cuda:{best['index']}, {best['free_mb']} MB)")
+    return f"cuda:{best['index']}"
+
+
+def primary_torch_index() -> int | None:
+    """Índice TORCH da placa principal (alias de primary_index): o
+    --cuda-device do ComfyUI usa a enumeração do torch, que é a mesma do
+    launcher (GUIA §16 do módulo de músicas)."""
+    return primary_index()
+
+
 def bf16_on(index: int) -> bool:
     """bf16 por GPU (hardware desde Ampere, sm_80); is_bf16_supported() do
     torch olha só o device corrente e erraria em máquina híbrida."""

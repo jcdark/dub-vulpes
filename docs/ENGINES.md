@@ -144,6 +144,37 @@ Como funciona o início automático:
 `FISHDUB_RUNNER_URL` (8765) · `FISHDUB_FISHSPEECH_V1_URL` (8086) ·
 `FISHDUB_FISHSPEECH_V2_URL` (8087) · `FISHDUB_SEEDVC_URL` (8766).
 
+## YuE2 — ComfyUI do módulo de músicas (categoria Sing)
+
+Engine de GERAÇÃO musical (docs/MODULO_MUSICAS): gera covers cantados
+(melodia do áudio original + letra pt-BR da grade) pelo ComfyUI headless na
+porta **8189** — a mesma instalação do skill `/cover`
+(`D:\Comfy-Desktop\…`, configurável por env).
+
+- **Instalação MANUAL (padrão Drama-3)**: o app NUNCA instala o ComfyUI —
+  detecta o dir (`FISHDUB_COMFYUI_DIR` + venv) e instrui; os MODELOS são
+  baixados pelo botão "Instalar modelos" na tela Engines
+  (`fish:yue2:install`, slot `yue2` do `EnginesInstallStatus`): checkpoint
+  `yue2_3b_int8_convrot.safetensors` (~3,7 GB) + encoder
+  `sheetsage2_bf16.safetensors` (~1,3 GB) do HF `Comfy-Org/YuE2`, para o
+  models dir declarado no `extra_model_paths_cover.yaml`.
+- **Boot**: `php artisan fish:comfyui` (ou automático pelo supervisor quando
+  uma geração precisa dele). A placa é resolvida pela **policy por NOME**
+  na ordem do TORCH (`--cuda-device`) — o device usado fica no estado
+  `storage/app/local-engines/comfyui-server.json` e aparece no card.
+- **Fallback de VRAM (REGRAS §5 do módulo)**: antes de gerar, o job ejeta os
+  motores de voz residentes e consulta `/system_stats`; com menos de
+  `FISHDUB_COMFYUI_VRAM_MIN_MB` (default 6144) livres, o supervisor RE-SOBE
+  o ComfyUI na placa de apoio compatível. Nenhuma placa comporta → a
+  geração falha com mensagem clara (nunca CPU).
+- **API**: `GET /system_stats` (health/VRAM), `POST /prompt` (workflow no
+  formato API; HTTP 400 = campos avançados faltando no node — corpo sempre
+  logado), `GET /history/{id}` (poll ~3 s). Workflow: 10 nodes espelhando
+  `cover_yue2_vocal_a_api.json` (builder `App\Services\Music\YuE2Workflow`).
+- **Campos obrigatórios** do node `YuE2GenerateMusic`: temperature, top_p,
+  top_k, repetition_penalty (defaults vencedores: 0.7 / 0.85 / 50 / 1.2;
+  steps 32, cfg 1.0, dpm_2 + sgm_uniform, seed base 20261121).
+
 ## Notas de operação
 
 - **Após alterar código PHP dos jobs**, reinicie o `php artisan queue:work`

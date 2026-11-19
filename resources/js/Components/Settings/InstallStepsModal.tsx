@@ -34,6 +34,14 @@ const INSTALL_STEP_DEFS: Record<string, {code: string; key: string}[]> = {
         {code: 'config', key: 'settings.steps.drama3.config'},
         {code: 'done', key: 'settings.steps.drama3.done'},
     ],
+    // YuE2 (módulo de músicas): o ComfyUI é VERIFICADO (nunca instalado pelo
+    // app); os dois checkpoints vêm do Hugging Face
+    yue2: [
+        {code: 'comfyui', key: 'settings.steps.yue2.comfyui'},
+        {code: 'checkpoint', key: 'settings.steps.yue2.checkpoint'},
+        {code: 'encoder', key: 'settings.steps.yue2.encoder'},
+        {code: 'done', key: 'settings.steps.yue2.done'},
+    ],
 };
 
 /** Estado visual de um passo, dado o passo corrente do motor. */

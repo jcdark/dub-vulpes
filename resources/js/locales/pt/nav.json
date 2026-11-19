@@ -1,12 +1,14 @@
 {
     "home": "Home",
     "projects": "Projetos",
+    "songs": "Músicas",
     "voices": "Vozes",
     "emotions": "Emoções",
     "settings": "Configurações",
     "logout": "Sair",
     "voice_descriptors": "Descrições de Voz",
     "tts": "TTS (Text to Speak)",
+    "voice_lab": "Modificação de Voz",
     "admin_users": "Usuários (admin)",
     "close_app": "Fechar aplicativo"
 }

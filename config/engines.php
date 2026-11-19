@@ -31,6 +31,9 @@ return [
     'defaults' => [
         'tts' => env('FISHDUB_DEFAULT_TTS', 'fish'), // T4 muda o default para 'chatterbox'
         'sts' => env('FISHDUB_DEFAULT_STS', 'chatterbox_vc'),
+        // Categoria Sing (música): select de default por usuário quando a
+        // categoria tiver >1 motor (ACE-Step no futuro — REGRAS do módulo)
+        'sing' => env('FISHDUB_DEFAULT_SING', 'yue2'),
     ],
 
     'tts' => [
@@ -169,6 +172,25 @@ return [
                 ['key' => 'temperature', 'type' => 'float', 'min' => 0.1, 'max' => 1.5, 'step' => 0.05],
                 ['key' => 'repetition_penalty', 'type' => 'float', 'min' => 1, 'max' => 2, 'step' => 0.05],
             ],
+        ],
+    ],
+
+    // Categoria Sing (música/canto) — módulo de dublagem de músicas
+    // (docs/MODULO_MUSICAS). Categorização do dono em 19/11/2026 (TTS · STS
+    // · Sing, mesmo padrão do seletor de timbre): a categoria nasce só com o
+    // YuE2, mas já preparada para uma segunda engine selecionável no futuro
+    // (ex.: ACE-Step). ComfyUI = servidor dedicado FORA do Model Registry do
+    // ai-runner (residência própria por boot/ejeção — GUIA §16 do módulo)
+    'sing' => [
+        'yue2' => [
+            'label'        => 'YuE2 (ComfyUI)',
+            'kind'         => 'local',
+            'runtime'      => 'comfyui',
+            // Instalação MANUAL (padrão Drama-3): o app baixa os MODELOS
+            // (fish:yue2:install, botão na tela Engines); o ComfyUI em si é
+            // detectado/instruído, nunca instalado pelo app
+            'auto_install' => false,
+            'enabled'      => true,
         ],
     ],
 

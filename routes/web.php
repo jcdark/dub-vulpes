@@ -16,6 +16,9 @@ use App\Http\Controllers\Settings\EngineSettingsController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TtsController;
 use App\Http\Controllers\VoiceController;
+use App\Http\Controllers\VoiceLabController;
+use App\Http\Controllers\SongController;
+use App\Http\Controllers\SongGenerationController;
 use App\Http\Controllers\VoiceDescriptorController;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +79,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/engines/install-status', [EngineSettingsController::class, 'enginesInstallStatus'])->name('settings.engines.install.status');
     Route::post('/settings/engines/manual-install', [EngineSettingsController::class, 'startManualInstall'])->name('settings.engines.manual-install.start');
     Route::get('/settings/engines/manual-install/status', [EngineSettingsController::class, 'manualInstallStatus'])->name('settings.engines.manual-install.status');
+    Route::get('/settings/engines/comfyui-status', [EngineSettingsController::class, 'comfyuiStatus'])->name('settings.engines.comfyui.status');
     Route::post('/settings/hf-token', [EngineSettingsController::class, 'storeHfToken'])->name('settings.hf-token.store');
     Route::delete('/settings/hf-token', [EngineSettingsController::class, 'destroyHfToken'])->name('settings.hf-token.destroy');
 
@@ -134,6 +138,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/tts/generate', [TtsController::class, 'generate'])->name('tts.generate');
     Route::get('/tts/generations/{generation}/status', [TtsController::class, 'generationStatus'])
         ->name('tts.generations.status');
+
+    // Voice Lab — "Modificação de Voz": tela EFÊMERA de conversão de timbre
+    // (Seed-VC V2 × Chatterbox VC). Nada é salvo em banco — só se transforma
+    // em voz local pelo fluxo canônico voices.storeLocal
+    Route::get('/voice-lab', [VoiceLabController::class, 'index'])->name('voiceLab.index');
+    Route::post('/voice-lab/prepare', [VoiceLabController::class, 'prepare'])->name('voiceLab.prepare');
+    Route::post('/voice-lab/generate', [VoiceLabController::class, 'generate'])->name('voiceLab.generate');
+    Route::get('/voice-lab/generations/{jobId}/status', [VoiceLabController::class, 'status'])
+        ->name('voiceLab.generations.status');
     // "Livros": grupos do usuário para guardar os áudios gerados na tela TTS
     Route::get('/tts/books', [TtsController::class, 'books'])->name('tts.books');
     Route::post('/tts/books', [TtsController::class, 'storeBook'])->name('tts.books.store');
@@ -146,6 +159,61 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/chapters/{chapter}/editor', [ChapterController::class, 'show'])
         ->name('editor.show');
+
+    // Módulo de Dublagem de Músicas (covers) — docs/MODULO_MUSICAS. S0:
+    // fundação (CRUD de canções + ciclo das gerações); S1/S2/S3/S4/S7:
+    // áudio+extração, grade de letra, geração YuE2, partitura e a rota
+    // "voz do sistema canta"
+    Route::get('/songs', [SongController::class, 'index'])->name('songs.index');
+    Route::post('/projects/{project}/songs', [SongController::class, 'store'])
+        ->name('projects.songs.store');
+    Route::get('/songs/{song}', [SongController::class, 'show'])->name('songs.show');
+    Route::match(['put', 'patch'], '/songs/{song}', [SongController::class, 'update'])
+        ->name('songs.update');
+    Route::delete('/songs/{song}', [SongController::class, 'destroy'])->name('songs.destroy');
+    // S1 — áudio original + extração de vocal (Demucs two-stems)
+    Route::post('/songs/{song}/audio', [SongController::class, 'storeAudio'])
+        ->name('songs.audio.store');
+    Route::post('/songs/{song}/extract-vocals', [SongController::class, 'extractVocals'])
+        ->name('songs.extract');
+    Route::get('/songs/{song}/status', [SongController::class, 'extractionStatus'])
+        ->name('songs.status');
+    Route::patch('/songs/{song}/active-audio', [SongController::class, 'updateActiveAudio'])
+        ->name('songs.active-audio');
+    // S2 — grade de letra
+    Route::put('/songs/{song}/lines', [SongController::class, 'updateLines'])
+        ->name('songs.lines.update');
+    Route::get('/songs/{song}/lyrics-preview', [SongController::class, 'lyricsPreview'])
+        ->name('songs.lyrics-preview');
+    // S4 — partitura ABC
+    Route::post('/songs/{song}/score', [SongController::class, 'storeScore'])
+        ->name('songs.score.store');
+    Route::get('/songs/{song}/score', [SongController::class, 'showScore'])
+        ->name('songs.score.show');
+    Route::put('/songs/{song}/score/lyrics', [SongController::class, 'updateScoreLyrics'])
+        ->name('songs.score.lyrics');
+    Route::get('/songs/{song}/score/download', [SongController::class, 'downloadScore'])
+        ->name('songs.score.download');
+    // S7 — voz do sistema canta (STS sobre o stem vocal + mix)
+    Route::post('/songs/{song}/sing', [SongController::class, 'sing'])
+        ->name('songs.sing');
+    // S6 — presets de style do estúdio
+    Route::post('/songs/style-presets', [SongController::class, 'storeStylePreset'])
+        ->name('songs.style-presets.store');
+    Route::delete('/songs/style-presets/{index}', [SongController::class, 'destroyStylePreset'])
+        ->name('songs.style-presets.destroy');
+    Route::get('/songs/{song}/generations', [SongGenerationController::class, 'index'])
+        ->name('songs.generations.index');
+    Route::post('/songs/{song}/generations', [SongGenerationController::class, 'store'])
+        ->name('songs.generations.store');
+    Route::get('/song-generations/{generation}/status', [SongGenerationController::class, 'status'])
+        ->name('song-generations.status');
+    Route::match(['put', 'patch'], '/song-generations/{generation}', [SongGenerationController::class, 'update'])
+        ->name('song-generations.update');
+    Route::delete('/song-generations/{generation}', [SongGenerationController::class, 'destroy'])
+        ->name('song-generations.destroy');
+    Route::get('/song-generations/{generation}/download', [SongGenerationController::class, 'download'])
+        ->name('song-generations.download');
     Route::post('/projects/{project}/chapters/{chapter}/video', [ChapterController::class, 'uploadVideo'])
         ->name('chapters.video');
     Route::delete('/projects/{project}/chapters/{chapter}/video', [ChapterController::class, 'destroyVideo'])

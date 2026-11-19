@@ -548,6 +548,61 @@ def transcribe_file(input_path, model_name, language, device_choice, out_path):
     print(f"[whisperx] {len(segments)} segmentos -> {out.name} / {srt_path.name}")
 
 
+def separate_vocals(input_path, device_choice, out_dir):
+    """Modo --separate-vocals (módulo de músicas, GUIA §8): Demucs htdemucs
+    two-stems — vocals/no_vocals em <out_dir>/htdemucs/<base>/. Placa pelo
+    pick_device da policy (principal → apoio; REGRAS §5 do módulo), SEM
+    CUDA_VISIBLE_DEVICES fixo."""
+    try:
+        import importlib.util
+        if importlib.util.find_spec('demucs') is None:
+            print("ERRO: Para usar --separate-vocals, instale o Demucs oficial (pip install -U demucs)", file=sys.stderr)
+            sys.exit(2)
+    except (ImportError, ValueError):
+        print("ERRO: Para usar --separate-vocals, instale o Demucs oficial (pip install -U demucs)", file=sys.stderr)
+        sys.exit(2)
+
+    device = resolve_device(device_choice, "demucs")
+    demucs_device = device if device == "cpu" or device.startswith("cuda") else "cpu"
+    if device == "dml":
+        print("  Aviso: Demucs não suporta DirectML; executando em CPU.")
+
+    # pick_device da policy quando 'auto': principal se comporta, senão a de
+    # apoio (estimativa ~3 GB do htdemucs) — REGRAS §5 do módulo de músicas
+    if device_choice == "auto" and demucs_device.startswith("cuda"):
+        try:
+            from gpu_policy import pick_device as policy_pick_device
+            demucs_device = policy_pick_device("demucs", 3000)
+        except Exception as exc:  # noqa: BLE001 — sem policy: segue o resolve padrão
+            print(f"  Aviso: gpu_policy.pick_device falhou ({exc}); usando {demucs_device}")
+
+    print(f"  Iniciando separação vocal/instrumental com Demucs two-stems (device: {demucs_device})...")
+
+    demucs_out_dir = os.path.join(out_dir, "separate_vocals")
+    cmd = [sys.executable, "-m", "demucs", "--two-stems", "vocals", "-n", "htdemucs",
+           "-d", demucs_device, "-o", demucs_out_dir, input_path]
+    process = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    if process.returncode != 0:
+        print("  ERRO ao rodar o Demucs two-stems:", file=sys.stderr)
+        print((process.stderr or process.stdout or "")[-2000:], file=sys.stderr)
+        sys.exit(1)
+
+    wav_basename = os.path.splitext(os.path.basename(input_path))[0]
+    stems_dir = os.path.join(demucs_out_dir, "htdemucs", wav_basename)
+    vocals_file = os.path.join(stems_dir, "vocals.wav")
+    no_vocals_file = os.path.join(stems_dir, "no_vocals.wav")
+
+    for stem_path in (vocals_file, no_vocals_file):
+        if not os.path.exists(stem_path):
+            print(f"  ERRO: o Demucs não gerou {stem_path}", file=sys.stderr)
+            sys.exit(1)
+
+    print(f"  -> Vocal: {vocals_file}")
+    print(f"  -> Instrumental: {no_vocals_file}")
+    return vocals_file, no_vocals_file
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Extrai e separa faixas de áudio (Voz e Background) usando IA.",
@@ -586,6 +641,9 @@ def main():
     parser.add_argument('--device', type=str, default='auto', choices=['auto', 'cuda', 'cpu', 'dml'])
     parser.add_argument('--transcribe', type=str, default=None,
                         help='arquivo de mídia para transcrever (executa SÓ a transcrição)')
+    parser.add_argument('--separate-vocals', type=str, default=None, dest='separate_vocals',
+                        help='arquivo de mídia para separar vocal/instrumental (Demucs two-stems; '
+                             'executa SÓ a separação — módulo de músicas)')
     parser.add_argument('--model', type=str, default='medium', choices=['small', 'medium', 'large-v3'])
     parser.add_argument('--out', type=str, default='transcription.json',
                         help='caminho do JSON de saída (o .srt é gerado ao lado)')
@@ -597,6 +655,10 @@ def main():
 
     if args.transcribe:
         transcribe_file(args.transcribe, args.model, args.language, args.device, args.out)
+        return
+
+    if args.separate_vocals:
+        separate_vocals(args.separate_vocals, args.device, '.')
         return
 
     want_vocal = args.vocal == 'true'

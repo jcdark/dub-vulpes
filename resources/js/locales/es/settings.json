@@ -61,7 +61,8 @@
         "chatterbox": "La voz local necesita un clip de referencia (el modelo descarga ~2 GB en la primera generación).",
         "chatterbox_vc": "Conversor de timbre (STS) del proyecto Chatterbox — modelo propio, distinto del TTS Multilingual V3.",
         "omnivoice": "OmniVoice (k2-fsa, Apache 2.0): TTS local de clonación multilingüe (600+ idiomas) en sidecar propio — los pesos se descargan de Hugging Face en la primera generación.",
-        "drama3": "Fish Drama-3 local (audio.cpp + GGUF cuantizado drama3-small, ~10,5 GB): síntesis expresiva. Instalación MANUAL con el botón de abajo — descarga ~14 GB (binario Windows + CUDA runtime + modelo) en engines/drama3."
+        "drama3": "Fish Drama-3 local (audio.cpp + GGUF cuantizado drama3-small, ~10,5 GB): síntesis expresiva. Instalación MANUAL con el botón de abajo — descarga ~14 GB (binario Windows + CUDA runtime + modelo) en engines/drama3.",
+        "yue2": "YuE2 3B (ComfyUI, módulo de canciones): genera covers cantados vía un workflow de 10 nodos. Instalación MANUAL de los MODELOS con el botón de abajo — descarga ~5 GB de Hugging Face (checkpoint 3B int8 + encoder SheetSage2). El ComfyUI en sí es detectado, no instalado por la app."
     },
     "local": {
         "server_active": "servidor activo",
@@ -125,6 +126,12 @@
             "gguf": "Descargando el modelo drama3-small (GGUF ~10,5 GB)",
             "config": "Configurando el servidor local",
             "done": "Drama-3 listo — el servidor arranca automáticamente al generar con este motor"
+        },
+        "yue2": {
+            "comfyui": "Verificando la instalación del ComfyUI (no es instalado por la app)",
+            "checkpoint": "Descargando el checkpoint YuE2 3B int8 (~3,7 GB)",
+            "encoder": "Descargando el encoder SheetSage2 (~1,3 GB)",
+            "done": "YuE2 listo — los modelos cargan en la primera generación"
         }
     },
     "menu": {
@@ -192,5 +199,16 @@
     "manual_install": {
         "button": "Instalar motor",
         "blocked": "No se pudo iniciar la instalación (el contexto no permite crear procesos)."
+    },
+    "sing": {
+        "local_engines_title": "Sing (música/canto)",
+        "badge": "Sing · música",
+        "installed": "instalado",
+        "models_pending": "modelos pendentes",
+        "comfyui_missing": "ComfyUI no encontrado",
+        "install_button": "Instalar modelos",
+        "server_active": "servidor activo — placa {{device}}",
+        "server_down": "servidor inactivo — sube automáticamente al generar",
+        "server_device_detail": "la placa acompaña la GPU principal de Configuraciones → Hardware, con fallback automático a la placa de apoyo cuando está llena"
     }
 }

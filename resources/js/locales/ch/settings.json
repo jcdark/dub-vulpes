@@ -61,7 +61,8 @@
         "chatterbox": "本地语音需要参考片段（首次生成时模型下载约 2 GB）。",
         "chatterbox_vc": "Chatterbox 项目的音色转换器（STS）— 独立模型，不同于 Multilingual TTS V3。",
         "omnivoice": "OmniVoice（k2-fsa，Apache 2.0）：本地多语言克隆 TTS（600+ 种语言），运行在独立的 sidecar 中 — 权重在首次生成时从 Hugging Face 下载。",
-        "drama3": "本地 Fish Drama-3（audio.cpp + 量化版 drama3-small GGUF，约 10.5 GB）：表现力语音合成。通过下方按钮手动安装 — 会下载约 14 GB（Windows 二进制 + CUDA 运行时 + 模型）到 engines/drama3。"
+        "drama3": "本地 Fish Drama-3（audio.cpp + 量化版 drama3-small GGUF，约 10.5 GB）：表现力语音合成。通过下方按钮手动安装 — 会下载约 14 GB（Windows 二进制 + CUDA 运行时 + 模型）到 engines/drama3。",
+        "yue2": "YuE2 3B（ComfyUI，歌曲模块）：通过 10 节点工作流生成翻唱。通过下方按钮手动安装模型 — 从 Hugging Face 下载约 5 GB（3B int8 checkpoint + SheetSage2 encoder）。应用只检测 ComfyUI，不负责安装它。"
     },
     "local": {
         "server_active": "服务器运行中",
@@ -125,6 +126,12 @@
             "gguf": "下载 drama3-small 模型（GGUF 约 10.5 GB）",
             "config": "配置本地服务器",
             "done": "Drama-3 就绪 — 使用该引擎生成时服务器会自动启动"
+        },
+        "yue2": {
+            "comfyui": "检查 ComfyUI 安装（应用不负责安装）",
+            "checkpoint": "下载 YuE2 3B int8 checkpoint（约 3.7 GB）",
+            "encoder": "下载 SheetSage2 encoder（约 1.3 GB）",
+            "done": "YuE2 就绪 — 模型在第一次生成时加载"
         }
     },
     "menu": {
@@ -192,5 +199,16 @@
     "manual_install": {
         "button": "安装引擎",
         "blocked": "无法启动安装（当前环境不能创建进程）。"
+    },
+    "sing": {
+        "local_engines_title": "Sing（音乐/演唱）",
+        "badge": "Sing · 音乐",
+        "installed": "已安装",
+        "models_pending": "模型待安装",
+        "comfyui_missing": "未找到 ComfyUI",
+        "install_button": "安装模型",
+        "server_active": "服务器运行中 — 显卡 {{device}}",
+        "server_down": "服务器未运行 — 生成时自动启动",
+        "server_device_detail": "显卡跟随“设置 → 硬件”中的主卡，主卡满载时自动回退到支持卡"
     }
 }

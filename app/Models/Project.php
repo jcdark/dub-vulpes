@@ -49,4 +49,10 @@ class Project extends Model
     {
         return $this->hasMany(Chapter::class);
     }
+
+    /** Canções do módulo de dublagem de músicas (irmãs dos capítulos). */
+    public function songs(): HasMany
+    {
+        return $this->hasMany(Song::class);
+    }
 }

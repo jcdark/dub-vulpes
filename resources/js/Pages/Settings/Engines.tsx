@@ -12,7 +12,7 @@ import type {
     StsEngine,
 } from '@/Components/Settings/settingsEnginesTypes';
 import {Head, router} from '@inertiajs/react';
-import {CircuitBoard, Cloud, Cpu, Film, HardDrive, KeyRound, Loader2, PackageOpen, RefreshCw, Settings2, Trash2} from 'lucide-react';
+import {CircuitBoard, Cloud, Cpu, Film, HardDrive, KeyRound, Loader2, Music, PackageOpen, RefreshCw, Settings2, Trash2} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import axios from 'axios';
@@ -30,6 +30,10 @@ interface Props {
     engineDefault: string;
     stsEngines?: StsEngine[];
     stsDefault?: string;
+    // Categoria Sing (música — módulo de músicas): card YuE2 + estado do
+    // ComfyUI (placa em uso incluída)
+    singEngines?: SingEngine[];
+    singDefault?: string;
     generationStrategy?: string;
     uiLocale?: string;
     multimedia?: MultimediaSettings;
@@ -37,6 +41,17 @@ interface Props {
     hfToken?: HfTokenInfo;
     fishModel?: string;
     fishModels?: Record<string, string>;
+}
+
+/** Engine da categoria Sing (config('engines.sing') + estado do ComfyUI). */
+export interface SingEngine {
+    id: string;
+    label: string;
+    kind: string;
+    auto_install: boolean;
+    installed: boolean;
+    comfyui_present: boolean;
+    server: {port: number; device: number | null; device_name: string | null; updated_at: string | null} | null;
 }
 
 const KEY_URLS: Record<string, string> = {
@@ -69,6 +84,8 @@ export default function Engines({
     engineDefault,
     stsEngines = [],
     stsDefault = 'chatterbox_vc',
+    singEngines = [],
+    singDefault = 'yue2',
     generationStrategy = 'tts',
     uiLocale = 'pt',
     multimedia,
@@ -128,7 +145,23 @@ export default function Engines({
         chatterbox_vc: t('settings.notes.chatterbox_vc'),
         omnivoice: t('settings.notes.omnivoice'),
         drama3: t('settings.notes.drama3'),
+        yue2: t('settings.notes.yue2'),
     };
+
+    // Estado do ComfyUI (categoria Sing): atualizado da página + polling
+    // leve enquanto houver instalação em andamento
+    const [comfyui, setComfyui] = useState<SingEngine['server'] | null>(singEngines[0]?.server ?? null);
+    useEffect(() => {
+        if (singEngines.length === 0) return;
+        const load = () =>
+            axios
+                .get(route('settings.engines.comfyui.status'))
+                .then(({data}) => setComfyui(data.server ?? null))
+                .catch(() => {});
+        void load();
+        const timer = window.setInterval(load, 8000);
+        return () => window.clearInterval(timer);
+    }, [singEngines.length, manualInstall?.engine]);
 
     /** Texto de estado no idioma corrente: usa a chave i18n do backend quando existir. */
     const statusMessage = (entry?: LocalStatusEntry): string | null => {
@@ -999,10 +1032,92 @@ export default function Engines({
                                             <span>{t('settings.local.checking')}</span>
                                         )}
                                         {INSTALL_COMMANDS[engine.id] && localStatus[engine.id]?.status === 'error' && (
-                                            <div className="mt-1 text-gray-500">
-                                                {t('settings.local.install_label')}{' '}
-                                                <code className="text-gray-400">{INSTALL_COMMANDS[engine.id]}</code>
-                                            </div>
+                                                <div className="mt-1 text-gray-500">
+                                                    {t('settings.local.install_label')}{' '}
+                                                    <code className="text-gray-400">{INSTALL_COMMANDS[engine.id]}</code>
+                                                </div>
+                                            )}
+                                    </div>
+                                </div>
+                            </section>
+                        ))}
+                    </div>
+                )}
+
+                {/* Categoria Sing (música — módulo de músicas): YuE2 via
+                    ComfyUI com instalação manual dos MODELOS e placa em uso */}
+                {singEngines.length > 0 && (
+                    <div className="space-y-4">
+                        <h2 className="text-base font-semibold text-white">{t('settings.sing.local_engines_title')}</h2>
+                        {singEngines.map((engine) => (
+                            <section
+                                key={engine.id}
+                                className="rounded-2xl border border-white/10 bg-gray-900/50 p-6"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3">
+                                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
+                                            <Music size={20}/>
+                                        </span>
+                                        <div>
+                                            <h3 className="text-base font-semibold text-white">{engine.label}</h3>
+                                            <span className="text-xs uppercase tracking-wide text-gray-500">
+                                                {t('settings.sing.badge')}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <span className={`text-sm font-medium ${
+                                        engine.installed ? 'text-emerald-400' : engine.comfyui_present ? 'text-amber-400' : 'text-red-400'
+                                    }`}>
+                                        {engine.installed
+                                            ? t('settings.sing.installed')
+                                            : engine.comfyui_present
+                                                ? t('settings.sing.models_pending')
+                                                : t('settings.sing.comfyui_missing')}
+                                    </span>
+                                </div>
+
+                                <div className="mt-3 space-y-2">
+                                    {localNotes[engine.id] && (
+                                        <p className="text-xs text-gray-500">{localNotes[engine.id]}</p>
+                                    )}
+
+                                    {/* Instalação MANUAL dos modelos (padrão Drama-3) */}
+                                    {engine.auto_install === false && !engine.installed && (
+                                        <div className="space-y-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => installManual(engine.id)}
+                                                disabled={manualInstall?.engine === engine.id && manualInstall.payload.status === 'running'}
+                                                className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                            >
+                                                {manualInstall?.engine === engine.id && manualInstall.payload.status === 'running'
+                                                    ? <Loader2 size={14} className="animate-spin"/>
+                                                    : <PackageOpen size={14}/>}
+                                                {t('settings.sing.install_button')}
+                                            </button>
+                                            {actionResults[engine.id] && !actionResults[engine.id].ok && (
+                                                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                                                    {actionResults[engine.id].message}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Estado do servidor (placa da policy — REGRAS §5) */}
+                                    <div className="rounded-lg border border-white/10 bg-gray-900/60 px-3 py-2 text-xs text-gray-400">
+                                        {comfyui?.device_name ? (
+                                            <span className="text-emerald-400">
+                                                {t('settings.sing.server_active', {device: comfyui.device_name})}
+                                            </span>
+                                        ) : (
+                                            <span>{t('settings.sing.server_down')}</span>
+                                        )}
+                                        {comfyui?.device_name && (
+                                            <span className="text-gray-500">
+                                                {' '}
+                                                — {t('settings.sing.server_device_detail')}
+                                            </span>
                                         )}
                                     </div>
                                 </div>

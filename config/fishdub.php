@@ -73,6 +73,32 @@ return [
         'gguf_file' => env('FISHDUB_DRAMA3_GGUF_FILE', 'drama3-small-IQ3_XXS.gguf'),
     ],
 
+    // ComfyUI headless do módulo de dublagem de músicas (engine YuE2 —
+    // docs/MODULO_MUSICAS): porta 8189, fora do Model Registry do ai-runner
+    // (residência própria por boot/ejeção). Device "auto" = placa primária
+    // do gpu-policy.json casada por NOME (REGRAS §5 do módulo, 19/11/2026);
+    // vram_min_mb = VRAM livre mínima para gerar sem re-boot na placa de
+    // apoio. Defaults pressupõem a instalação do skill `/cover` na máquina
+    // (D:\Comfy-Desktop\...) — configure na sua via env
+    'comfyui' => [
+        'url'           => env('FISHDUB_COMFYUI_URL', 'http://127.0.0.1:8189'),
+        'dir'           => env('FISHDUB_COMFYUI_DIR', 'D:/Comfy-Desktop/ComfyUI-Installs/ComfyUI/ComfyUI'),
+        'python'        => env('FISHDUB_COMFYUI_PYTHON'),   // default: dir/.venv/Scripts/python.exe
+        'input_dir'     => env('FISHDUB_COMFYUI_INPUT', 'D:/Comfy-Desktop/ComfyUI-Shared/input'),
+        'output_dir'    => env('FISHDUB_COMFYUI_OUTPUT', 'D:/Comfy-Desktop/ComfyUI-Shared/output'),
+        'model_paths'   => env('FISHDUB_COMFYUI_MODEL_PATHS', 'D:/Comfy-Desktop/ComfyUI-Cache/extra_model_paths_cover.yaml'),
+        'log'           => env('FISHDUB_COMFYUI_LOG', 'D:/Comfy-Desktop/ComfyUI-Cache/servidor_8189.log'),
+        'device'        => env('FISHDUB_COMFYUI_DEVICE', 'auto'),   // auto = placa primária da policy; "0"/"1" = override p/ diagnóstico
+        'vram_min_mb'   => (int) env('FISHDUB_COMFYUI_VRAM_MIN_MB', 6144),
+        'boot_timeout'  => (int) env('FISHDUB_BOOT_TIMEOUT_COMFYUI', 120),
+        'poll_interval' => 3, // segundos no /history da geração
+        // Bootstrap dos modelos (fish:yue2:install — repo confirmado em
+        // 19/11/2026 contra os arquivos validados na máquina do dono)
+        'hf_repo'         => env('FISHDUB_YUE2_HF_REPO', 'https://huggingface.co/Comfy-Org/YuE2/resolve/main'),
+        'checkpoint_file' => env('FISHDUB_YUE2_CHECKPOINT', 'yue2_3b_int8_convrot.safetensors'),
+        'encoder_file'    => env('FISHDUB_YUE2_ENCODER', 'sheetsage2_bf16.safetensors'),
+    ],
+
     // Início automático dos serviços locais (ai-runner/Fish Speech/Seed-VC):
     // quando um job/status precisa do serviço e ele está fora do ar, o
     // LocalServerSupervisor sobe o comando artisan em segundo plano. No EXE

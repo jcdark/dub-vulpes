@@ -22,7 +22,7 @@ import {
     useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { AudioLines, Captions, CloudUpload, Film, Mic, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AudioLines, Captions, CloudUpload, Film, Mic, Music, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import {
     FormEvent,
@@ -56,6 +56,15 @@ interface Props {
     };
     chapters: Chapter[];
     voices: { id: number; name: string; avatar_url: string | null }[];
+    // Módulo de músicas (docs/MODULO_MUSICAS): canções irmãs dos capítulos
+    songs: {
+        id: number;
+        name: string;
+        duration_seconds: number | null;
+        extract_status: string;
+        latest_generation?: {engine: string; status: string} | null;
+        created_at: string | null;
+    }[];
 }
 
 function formatDuration(seconds: number): string {
@@ -168,8 +177,9 @@ function SortableChapterCard({ chapter, projectId, onContextMenu }: SortableChap
     );
 }
 
-export default function ProjectsShow({ project, chapters, voices }: Props) {
+export default function ProjectsShow({ project, chapters, voices, songs = [] }: Props) {
     const { t } = useTranslation();
+    const { t: tMusic } = useTranslation('translation', {keyPrefix: 'music'});
     const status = usePage().props.status as string | undefined;
     const {
         data,
@@ -207,6 +217,33 @@ export default function ProjectsShow({ project, chapters, voices }: Props) {
     const [renaming, setRenaming] = useState<Chapter | null>(null);
     const [renameValue, setRenameValue] = useState('');
     const [localChapters, setLocalChapters] = useState<Chapter[]>(chapters);
+
+    // Módulo de músicas (S5): "Adicionar canção" pela mesma tela do projeto
+    const [songModalOpen, setSongModalOpen] = useState(false);
+    const [songName, setSongName] = useState('');
+    const [creatingSong, setCreatingSong] = useState(false);
+    const [confirmDeleteSong, setConfirmDeleteSong] = useState<Props['songs'][number] | null>(null);
+
+    const openSongModal = () => {
+        setSongModalOpen(true);
+    };
+
+    const createSong = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        if (!songName.trim() || creatingSong) return;
+
+        setCreatingSong(true);
+        router.post(route('projects.songs.store', project.id), {name: songName.trim()}, {
+            onFinish: () => setCreatingSong(false),
+            onSuccess: () => setSongModalOpen(false),
+        });
+    };
+
+    const deleteSong = async (song: Props['songs'][number]) => {
+        const confirmed = await appConfirm(tMusic('delete_confirm', {name: song.name}), {danger: true});
+        if (!confirmed) return;
+        router.delete(route('songs.destroy', song.id), {preserveScroll: true});
+    };
 
     useEffect(() => {
         setLocalChapters(chapters);
@@ -448,6 +485,66 @@ export default function ProjectsShow({ project, chapters, voices }: Props) {
                     </span>
                 </button>
                     </div>
+
+                    {/* Canções do projeto (módulo de músicas — S5) */}
+                    <div className="mt-8">
+                        <div className="flex items-center justify-between">
+                            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+                                <Music size={14} className="text-sky-400"/>
+                                {tMusic('title')}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={openSongModal}
+                                className="flex items-center gap-1.5 rounded-md border border-white/10 px-3 py-1.5 text-xs text-gray-300 transition hover:border-sky-500/50 hover:text-sky-300"
+                            >
+                                <Plus size={13}/>
+                                {tMusic('new_song')}
+                            </button>
+                        </div>
+
+                        {songs.length === 0 ? (
+                            <p className="mt-3 rounded-lg border border-dashed border-white/10 px-3 py-5 text-center text-xs text-gray-600">
+                                {tMusic('index_empty_hint')}
+                            </p>
+                        ) : (
+                            <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                {songs.map((song) => (
+                                    <li
+                                        key={song.id}
+                                        className="group relative rounded-xl border border-white/10 bg-gray-900 p-4 transition hover:border-sky-500/50"
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={() => setConfirmDeleteSong(song)}
+                                            className="absolute right-2 top-2 rounded-full p-1.5 text-gray-500 opacity-0 transition hover:bg-red-500/10 hover:text-red-300 group-hover:opacity-100"
+                                            title={tMusic('delete')}
+                                        >
+                                            <Trash2 size={13}/>
+                                        </button>
+                                        <Link
+                                            href={route('songs.show', song.id)}
+                                            className="flex items-center gap-3"
+                                        >
+                                            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400">
+                                                <Music size={20}/>
+                                            </span>
+                                            <div className="min-w-0">
+                                                <p className="truncate font-medium text-white">{song.name}</p>
+                                                <p className="text-xs text-gray-500">
+                                                    {formatDuration(song.duration_seconds ?? 0)}
+                                                    {song.extract_status === 'ready' ? ` · ${tMusic('status_extract_ready')}` : ''}
+                                                    {song.latest_generation
+                                                        ? ` · ${tMusic('status_generation_' + song.latest_generation.status)}`
+                                                        : ''}
+                                                </p>
+                                            </div>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -495,6 +592,91 @@ export default function ProjectsShow({ project, chapters, voices }: Props) {
                     </div>
                 </form>
             </Modal>
+
+            {/* Modal: Nova canção (módulo de músicas) */}
+            <Modal show={songModalOpen} onClose={() => setSongModalOpen(false)} maxWidth="lg" dark>
+                <form onSubmit={createSong} className="p-6">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                        <h2 className="text-lg font-semibold text-white">
+                            {tMusic('new_song_title')}
+                        </h2>
+                        <button
+                            type="button"
+                            onClick={() => setSongModalOpen(false)}
+                            className="text-gray-400 hover:text-white"
+                        >
+                            <X size={20} />
+                        </button>
+                    </div>
+
+                    <div className="mt-6">
+                        <InputLabel htmlFor="song-name" value={tMusic('new_song_name_label')} />
+                        <TextInput
+                            id="song-name"
+                            type="text"
+                            value={songName}
+                            onChange={(e) => setSongName(e.target.value)}
+                            className="mt-1 block w-full"
+                            required
+                            autoFocus
+                        />
+                    </div>
+
+                    <div className="mt-6 flex justify-end gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setSongModalOpen(false)}
+                            className="rounded-md px-4 py-2 text-sm text-gray-400 hover:text-white"
+                        >
+                            {tMusic('cancel')}
+                        </button>
+                        <PrimaryButton disabled={creatingSong}>
+                            {creatingSong ? tMusic('save') : tMusic('create')}
+                        </PrimaryButton>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Modal: Confirmar remoção da canção (módulo de músicas) */}
+            {confirmDeleteSong !== null && (
+                <Modal
+                    show={confirmDeleteSong !== null}
+                    onClose={() => setConfirmDeleteSong(null)}
+                    maxWidth="md"
+                    dark
+                >
+                    <div className="p-6 text-center">
+                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 text-red-400">
+                            <Trash2 size={28} />
+                        </div>
+                        <h3 className="mt-4 text-lg font-bold text-white">
+                            {tMusic('delete')}
+                        </h3>
+                        <p className="mt-2 text-sm text-gray-400">
+                            {tMusic('delete_confirm', {name: confirmDeleteSong.name})}
+                        </p>
+                        <div className="mt-6 flex justify-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSong(null)}
+                                className="rounded-lg border border-white/10 px-5 py-2 text-sm font-medium text-gray-300 transition hover:bg-white/5"
+                            >
+                                {tMusic('cancel')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    void deleteSong(confirmDeleteSong);
+                                    setConfirmDeleteSong(null);
+                                }}
+                                className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
+                            >
+                                {t('projects.show.confirm')}
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
 
             {/* Context Menu: Dublagem */}
             {chapterMenu && (

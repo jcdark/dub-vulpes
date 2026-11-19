@@ -1,10 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     AudioLines,
+    AudioWaveform,
     Clapperboard,
     Home,
     LogOut,
     Mic,
+    Music,
     Settings,
     Smile,
     Speech,
@@ -84,6 +86,12 @@ export default function AppSidebar() {
                     active={url.startsWith('/projects')}
                 />
                 <SidebarItem
+                    href={route('songs.index')}
+                    label={t('nav.songs')}
+                    icon={<Music className="h-6 w-6" />}
+                    active={url.startsWith('/songs')}
+                />
+                <SidebarItem
                     href={route('voices.index')}
                     label={t('nav.voices')}
                     icon={<Mic className="h-6 w-6" />}
@@ -94,6 +102,12 @@ export default function AppSidebar() {
                     label={t('nav.tts')}
                     icon={<Speech className="h-6 w-6" />}
                     active={url.startsWith('/tts')}
+                />
+                <SidebarItem
+                    href={route('voiceLab.index')}
+                    label={t('nav.voice_lab')}
+                    icon={<AudioWaveform className="h-6 w-6" />}
+                    active={url.startsWith('/voice-lab')}
                 />
                 <SidebarItem
                     href={route('emotions.index')}

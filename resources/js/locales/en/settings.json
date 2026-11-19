@@ -61,7 +61,8 @@
         "chatterbox": "Local voice needs a reference clip (the model downloads ~2 GB on the first generation).",
         "chatterbox_vc": "Timbre converter (STS) from the Chatterbox project — its own model, distinct from Multilingual TTS V3.",
         "omnivoice": "OmniVoice (k2-fsa, Apache 2.0): local multilingual cloning TTS (600+ languages) on its own sidecar — weights download from Hugging Face on the first generation.",
-        "drama3": "Local Fish Drama-3 (audio.cpp + quantized drama3-small GGUF, ~10.5 GB): expressive synthesis. MANUAL install via the button below — downloads ~14 GB (Windows binary + CUDA runtime + model) into engines/drama3."
+        "drama3": "Local Fish Drama-3 (audio.cpp + quantized drama3-small GGUF, ~10.5 GB): expressive synthesis. MANUAL install via the button below — downloads ~14 GB (Windows binary + CUDA runtime + model) into engines/drama3.",
+        "yue2": "YuE2 3B (ComfyUI, songs module): generates sung covers via a 10-node workflow. MANUAL install of the MODELS via the button below — downloads ~5 GB from Hugging Face (3B int8 checkpoint + SheetSage2 encoder). ComfyUI itself is detected, not installed by the app."
     },
     "local": {
         "server_active": "server active",
@@ -125,6 +126,12 @@
             "gguf": "Downloading the drama3-small model (GGUF ~10.5 GB)",
             "config": "Configuring the local server",
             "done": "Drama-3 ready — the server starts automatically when you generate with this engine"
+        },
+        "yue2": {
+            "comfyui": "Verifying the ComfyUI installation (not installed by the app)",
+            "checkpoint": "Downloading the YuE2 3B int8 checkpoint (~3.7 GB)",
+            "encoder": "Downloading the SheetSage2 encoder (~1.3 GB)",
+            "done": "YuE2 ready — the models load on the first generation"
         }
     },
     "menu": {
@@ -192,5 +199,16 @@
     "manual_install": {
         "button": "Install engine",
         "blocked": "Could not start the installation (context cannot spawn processes)."
+    },
+    "sing": {
+        "local_engines_title": "Sing (music/singing)",
+        "badge": "Sing · music",
+        "installed": "installed",
+        "models_pending": "models pending",
+        "comfyui_missing": "ComfyUI not found",
+        "install_button": "Install models",
+        "server_active": "server active — GPU {{device}}",
+        "server_down": "server down — starts automatically when you generate",
+        "server_device_detail": "the GPU follows the main card from Settings → Hardware, with automatic fallback to the support card when it is full"
     }
 }

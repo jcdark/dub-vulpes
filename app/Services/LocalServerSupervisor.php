@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ComfyuiServer;
 use App\Support\EnginePaths;
 use Closure;
 use Illuminate\Support\Facades\Cache;
@@ -116,6 +117,96 @@ class LocalServerSupervisor
     }
 
     /**
+     * ComfyUI do módulo de músicas (engine Sing YuE2, porta 8189). Health =
+     * GET /system_stats. Models ausentes → unavailable (o card da tela
+     * Engines oferece o download). $device explícito (fallback de placa —
+     * REGRAS §5) vira --device no boot; o debounce padrão é PULADO quando
+     * device muda: re-boot legítimo do fallback.
+     *
+     * @return 'ready'|'started'|'starting'|'unavailable'
+     */
+    public function ensureComfyui(?int $device = null): string
+    {
+        if (! $this->canStart()) {
+            return 'unavailable';
+        }
+
+        if ($this->comfyuiHealthy()) {
+            return 'ready';
+        }
+
+        if (! EnginePaths::comfyUiInstalled()) {
+            return 'unavailable';
+        }
+
+        $args = ['fish:comfyui'];
+        $state = ComfyuiServer::read();
+        $requested = $device ?? $state['device'] ?? null;
+        $current = $state['device'];
+
+        // Re-boot legítimo para OUTRA placa: fora da janela de debounce (o
+        // marker de 10 min bloquearia a mudança de device exigida pelo job)
+        $relocation = $device !== null && $current !== null && $current !== $device;
+
+        if ($relocation) {
+            @unlink(storage_path('app/local-engines/comfyui.boot'));
+        }
+
+        if ($requested !== null && ($device !== null || $current !== null)) {
+            $args[] = '--device='.(string) $requested;
+        }
+
+        return $this->spawn('comfyui', $args);
+    }
+
+    public function waitComfyui(?int $timeout = null): bool
+    {
+        return $this->wait(
+            fn () => $this->comfyuiHealthy(),
+            $timeout ?? (int) config('fishdub.comfyui.boot_timeout', 120),
+        );
+    }
+
+    /**
+     * Encerra o ComfyUI do módulo (fallback de placa ou ejeção manual):
+     * mata o processo que escuta a porta configurada e remove o marcador de
+     * boot. Idempotente: servidor fora do ar é sucesso silencioso.
+     */
+    public function stopComfyui(): bool
+    {
+        @unlink(storage_path('app/local-engines/comfyui.boot'));
+
+        $port = parse_url((string) config('fishdub.comfyui.url'), PHP_URL_PORT);
+        if (! is_int($port) || $port <= 0) {
+            return false;
+        }
+
+        $stopped = false;
+        foreach ($this->pidsListeningOn($port) as $pid) {
+            $stopped = $this->killPid($pid) || $stopped;
+        }
+
+        if ($stopped) {
+            Log::info('Servidor ComfyUI encerrado (porta '.$port.') — re-boot em outra placa.');
+        }
+
+        return $stopped;
+    }
+
+    protected function comfyuiHealthy(): bool
+    {
+        try {
+            return Http::baseUrl(rtrim((string) config('fishdub.comfyui.url'), '/'))
+                ->timeout(2)
+                ->connectTimeout(1)
+                ->get('/system_stats')
+                ->successful();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Dispara a instalação automática dos motores pendentes (comando
      * fish:engines:install-all, progresso em install-status.json).
      *
@@ -145,6 +236,23 @@ class LocalServerSupervisor
         }
 
         return $this->spawn('drama3-install', ['fish:drama3:install']);
+    }
+
+    /**
+     * Dispara a instalação MANUAL dos modelos do YuE2 (comando
+     * fish:yue2:install — checkpoint 3B + encoder SheetSage2 do HF; o
+     * ComfyUI em si é detectado/instruído, não instalado). Progresso no slot
+     * `yue2` do EnginesInstallStatus (mesmo modal da tela Engines).
+     *
+     * @return 'started'|'starting'|'unavailable'
+     */
+    public function startYue2Install(): string
+    {
+        if (! $this->canStart()) {
+            return 'unavailable';
+        }
+
+        return $this->spawn('yue2-install', ['fish:yue2:install']);
     }
 
     /**

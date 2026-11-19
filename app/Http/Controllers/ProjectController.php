@@ -184,6 +184,21 @@ class ProjectController extends Controller
                 + ['drive_linked' => $project->drive_folder_id !== null],
             'chapters' => $chapters,
             'voices' => $voices,
+            // Módulo de músicas (docs/MODULO_MUSICAS): canções irmãs dos
+            // capítulos — "Adicionar canção" cria pela mesma tela (S5)
+            'songs' => $project->songs()
+                ->with('latestGeneration:id,song_id,engine,status,created_at')
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get(['id', 'name', 'original_duration_seconds', 'extract_status', 'created_at'])
+                ->map(fn (Song $song) => [
+                    'id' => $song->id,
+                    'name' => $song->name,
+                    'duration_seconds' => $song->original_duration_seconds,
+                    'extract_status' => $song->extract_status,
+                    'latest_generation' => $song->latestGeneration?->only(['engine', 'status']),
+                    'created_at' => $song->created_at?->toISOString(),
+                ]),
         ]);
     }
 }

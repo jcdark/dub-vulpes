@@ -13,6 +13,7 @@ use App\Services\SettingsRepository;
 use App\Services\Sts\StsManager;
 use App\Services\Tts\CloudTtsProvider;
 use App\Services\Tts\TtsManager;
+use App\Support\ComfyuiServer;
 use App\Support\EnginePaths;
 use App\Support\EnginesInstallStatus;
 use App\Support\GpuPolicy;
@@ -60,6 +61,10 @@ class EngineSettingsController extends Controller
                 ?? (string) config('engines.defaults.tts', 'fish'),
             'stsEngines' => app(StsManager::class)->available($user),
             'stsDefault' => app(StsManager::class)->defaultEngine($user),
+            // Categoria Sing (música — módulo de músicas): card YuE2 com
+            // estado do ComfyUI/modelos + placa em uso
+            'singEngines' => $this->singEngines(),
+            'singDefault' => (string) config('engines.defaults.sing', 'yue2'),
             'generationStrategy' => app(SettingsRepository::class)->get($user, SettingKeys::GENERATION_STRATEGY)
                 ?? (string) config('fishdub.generation_strategy', 'tts'),
             // Modelo de geração do Fish Audio (por usuário) + whitelist para
@@ -530,39 +535,54 @@ class EngineSettingsController extends Controller
     private const MANUAL_INSTALLS = [
         'fish_speech_v1' => 'fish_speech_v1',
         'drama3' => 'drama3',
+        // Modelos do YuE2 (módulo de músicas): checkpoint 3B + encoder
+        'yue2' => 'yue2',
+    ];
+
+    /** Janela de "instalação em andamento" por motor (downloads pesados). */
+    private const MANUAL_INSTALL_WINDOWS = [
+        'drama3' => 7200, // ~14 GB
+        'yue2' => 7200,   // ~5 GB
     ];
 
     /**
      * Dispara a instalação MANUAL de um motor (botão em Configurações →
      * Engines): Fish Speech V1 (clone + venv + pesos S1-mini via install-all
-     * --only) ou Drama-3 (binários audio.cpp + CUDA runtime + GGUF
-     * drama3-small, ~14 GB). Cada motor escreve o passo a passo no slot
-     * próprio — mesmo contrato do status automático, mesmo modal na tela.
+     * --only), Drama-3 (binários audio.cpp + CUDA runtime + GGUF
+     * drama3-small, ~14 GB) ou os modelos do YuE2 (checkpoint 3B + encoder).
+     * Cada motor escreve o passo a passo no slot próprio — mesmo contrato
+     * do status automático, mesmo modal na tela.
      */
     public function startManualInstall(Request $request)
     {
         $engine = (string) $request->input('engine');
         abort_unless(array_key_exists($engine, self::MANUAL_INSTALLS), 404);
-        abort_unless(config("engines.tts.{$engine}.enabled", true) === true, 404);
-        abort_unless(config("engines.tts.{$engine}.auto_install", true) === false, 422);
+
+        // enabled/auto_install vivem na config da categoria (tts ou sing)
+        $config = config("engines.tts.{$engine}") ?? config("engines.sing.{$engine}");
+        abort_unless(is_array($config), 404);
+        abort_unless(($config['enabled'] ?? true) === true, 404);
+        abort_unless(($config['auto_install'] ?? true) === false, 422);
 
         $slot = self::MANUAL_INSTALLS[$engine];
         $status = EnginesInstallStatus::read($slot);
 
-        // Já rodando (janela generosa: o GGUF do Drama-3 baixa por horas —
+        // Já rodando (janela generosa: os GGUF/checkpoints baixam por horas —
         // arquivo velho além disso = processo morreu)
-        $freshWindow = $engine === 'drama3' ? 7200 : 3600;
+        $freshWindow = self::MANUAL_INSTALL_WINDOWS[$engine] ?? 3600;
         $fresh = isset($status['updated_at'])
             && strtotime((string) $status['updated_at']) > time() - $freshWindow;
         if (($status['status'] ?? null) === 'running' && $fresh) {
             return response()->json($status);
         }
 
-        $result = $engine === 'drama3'
-            ? app(LocalServerSupervisor::class)->startDrama3Install()
-            : app(LocalServerSupervisor::class)->startFishSpeechInstall(
+        $result = match ($engine) {
+            'drama3' => app(LocalServerSupervisor::class)->startDrama3Install(),
+            'yue2' => app(LocalServerSupervisor::class)->startYue2Install(),
+            default => app(LocalServerSupervisor::class)->startFishSpeechInstall(
                 str_starts_with($engine, 'fish_speech_v') ? substr($engine, -2) : '',
-            );
+            ),
+        };
 
         return response()->json([
             'status' => $result === 'unavailable' ? 'blocked' : 'running',
@@ -577,6 +597,43 @@ class EngineSettingsController extends Controller
         abort_unless(array_key_exists($engine, self::MANUAL_INSTALLS), 404);
 
         return response()->json(EnginesInstallStatus::read(self::MANUAL_INSTALLS[$engine]));
+    }
+
+    /** Estado do ComfyUI do módulo de músicas (card YuE2 na aba Engines). */
+    public function comfyuiStatus()
+    {
+        $state = ComfyuiServer::read();
+
+        return response()->json([
+            'present' => EnginePaths::comfyUiPresent(),
+            'models_installed' => EnginePaths::comfyUiModelsInstalled(),
+            'server' => $state,
+        ]);
+    }
+
+    /** Categoria Sing (música): engines disponíveis + estado do ComfyUI. */
+    private function singEngines(): array
+    {
+        $server = ComfyuiServer::read();
+
+        $engines = [];
+        foreach (config('engines.sing', []) as $id => $config) {
+            if (($config['enabled'] ?? true) === false) {
+                continue;
+            }
+
+            $engines[] = [
+                'id' => (string) $id,
+                'label' => (string) ($config['label'] ?? $id),
+                'kind' => (string) ($config['kind'] ?? 'local'),
+                'auto_install' => $config['auto_install'] ?? true,
+                'installed' => EnginePaths::comfyUiInstalled(),
+                'comfyui_present' => EnginePaths::comfyUiPresent(),
+                'server' => $server,
+            ];
+        }
+
+        return $engines;
     }
 
     /** @return array<int, string> ids de motores/instalações pendentes */

@@ -1,12 +1,14 @@
 {
     "home": "首页",
     "projects": "项目",
+    "songs": "歌曲",
     "voices": "语音",
     "emotions": "情感",
     "settings": "设置",
     "logout": "退出登录",
     "voice_descriptors": "语音描述",
     "tts": "TTS（文字转语音）",
+    "voice_lab": "语音修改",
     "admin_users": "用户（管理员）",
     "close_app": "关闭应用程序"
 }

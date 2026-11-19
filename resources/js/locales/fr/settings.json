@@ -61,7 +61,8 @@
         "chatterbox": "La voix locale nécessite un clip de référence (le modèle télécharge ~2 Go à la première génération).",
         "chatterbox_vc": "Convertisseur de timbre (STS) du projet Chatterbox — modèle propre, distinct du TTS Multilingual V3.",
         "omnivoice": "OmniVoice (k2-fsa, Apache 2.0) : TTS local de clonage multilingue (600+ langues) dans un sidecar dédié — les poids se téléchargent depuis Hugging Face à la première génération.",
-        "drama3": "Fish Drama-3 local (audio.cpp + GGUF quantifié drama3-small, ~10,5 Go) : synthèse expressive. Installation MANUELLE via le bouton ci-dessous — télécharge ~14 Go (binaire Windows + runtime CUDA + modèle) dans engines/drama3."
+        "drama3": "Fish Drama-3 local (audio.cpp + GGUF quantifié drama3-small, ~10,5 Go) : synthèse expressive. Installation MANUELLE via le bouton ci-dessous — télécharge ~14 Go (binaire Windows + runtime CUDA + modèle) dans engines/drama3.",
+        "yue2": "YuE2 3B (ComfyUI, module de chansons) : génère des covers chantés via un workflow de 10 nœuds. Installation MANUELLE des MODÈLES via le bouton ci-dessous — télécharge ~5 Go depuis Hugging Face (checkpoint 3B int8 + encodeur SheetSage2). ComfyUI lui-même est détecté, non installé par l'app."
     },
     "local": {
         "server_active": "serveur actif",
@@ -125,6 +126,12 @@
             "gguf": "Téléchargement du modèle drama3-small (GGUF ~10,5 Go)",
             "config": "Configuration du serveur local",
             "done": "Drama-3 prêt — le serveur démarre automatiquement à la génération avec ce moteur"
+        },
+        "yue2": {
+            "comfyui": "Vérification de l'installation de ComfyUI (non installé par l'app)",
+            "checkpoint": "Téléchargement du checkpoint YuE2 3B int8 (~3,7 Go)",
+            "encoder": "Téléchargement de l'encodeur SheetSage2 (~1,3 Go)",
+            "done": "YuE2 prêt — les modèles se chargent à la première génération"
         }
     },
     "menu": {
@@ -192,5 +199,16 @@
     "manual_install": {
         "button": "Installer le moteur",
         "blocked": "Impossible de démarrer l'installation (le contexte ne permet pas de lancer de processus)."
+    },
+    "sing": {
+        "local_engines_title": "Sing (musique/chant)",
+        "badge": "Sing · musique",
+        "installed": "installé",
+        "models_pending": "modèles en attente",
+        "comfyui_missing": "ComfyUI introuvable",
+        "install_button": "Installer les modèles",
+        "server_active": "serveur actif — carte {{device}}",
+        "server_down": "serveur inactif — démarre automatiquement à la génération",
+        "server_device_detail": "la carte suit la GPU principale de Réglages → Hardware, avec repli automatique sur la carte de soutien quand elle est pleine"
     }
 }
