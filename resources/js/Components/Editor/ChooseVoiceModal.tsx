@@ -475,7 +475,7 @@ export default function ChooseVoiceModal({
                                 )}
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {/* Minhas vozes: canônicas sem binding Fish
                                     (locais puras e importadas do ElevenLabs);
                                     Vozes locais: só as com referência local */}
@@ -644,7 +644,7 @@ export default function ChooseVoiceModal({
                             </div>
                         )}
 
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {visibleItems.map((voice) => {
                                 const selected = chosenId === voice._id;
                                 return (
