@@ -27,12 +27,40 @@ interface BatchVoiceModalProps {
     engineDefault: string;
     projectId: number;
     chapterId: number;
+    /** Modelos de geração Fish Audio (radios) e o modelo corrente do usuário. */
+    fishModels?: {id: string; label: string}[];
+    fishModel?: string;
+    /** Escolha de modelo Fish: persiste o padrão por baixo, sem recarregar. */
+    onModelChange?: (model: string) => void;
+    /**
+     * Bloco selecionado na timeline: o lote começa NELE (regra do dono,
+     * 20/11/2026); sem seleção (ou fora da fila), começa no primeiro.
+     */
+    selectedClip?: {clipId: number; trackId: number} | null;
     /**
      * Fechamento em qualquer fase. `ran` = o lote chegou a disparar gerações
      * (o pai deve recarregar os dados para mostrar os áudios novos).
      */
     onClose: (ran: boolean) => void;
 }
+
+const SPEED_STORAGE_KEY = 'fishdub.tts.speed';
+const PITCH_STORAGE_KEY = 'fishdub.tts.pitch';
+
+/** Faixa da prosódia: os mesmos limites do modal individual de Gerar Áudio. */
+const SPEED_MIN = 0.5;
+const SPEED_MAX = 2;
+const PITCH_MIN = -12;
+const PITCH_MAX = 12;
+
+/** Número da memória do navegador, validado na faixa (lixo = fallback). */
+const storedNumber = (key: string, min: number, max: number, fallback: number) => {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const value = Number(raw);
+
+    return Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+};
 
 /**
  * "Gerar Voz em lote" (menu de contexto da faixa de áudio): regenera TODOS
@@ -51,11 +79,20 @@ export default function BatchVoiceModal({
     engineDefault,
     projectId,
     chapterId,
+    fishModels = [],
+    fishModel = 's2.1-pro',
+    onModelChange,
+    selectedClip = null,
     onClose,
 }: BatchVoiceModalProps) {
-    const { t } = useTranslation('translation', { keyPrefix: 'batch_voice' });
+    const { t, i18n } = useTranslation('translation', { keyPrefix: 'batch_voice' });
     const [phase, setPhase] = useState<'setup' | 'running' | 'done'>('setup');
     const [engineId, setEngineId] = useState('');
+    // Prosódia e modelo (só Fish Audio expõe): mesmos valores do modal
+    // individual, lembrando a última configuração usada (20/11/2026)
+    const [speed, setSpeed] = useState(1);
+    const [pitch, setPitch] = useState(0);
+    const [model, setModel] = useState<string | null>(fishModel);
     const [total, setTotal] = useState(0);
     const [completed, setCompleted] = useState(0);
     const [failedCount, setFailedCount] = useState(0);
@@ -95,6 +132,9 @@ export default function BatchVoiceModal({
             ?? engines[0]?.id
             ?? '';
         setEngineId(initial);
+        setSpeed(storedNumber(SPEED_STORAGE_KEY, SPEED_MIN, SPEED_MAX, 1));
+        setPitch(Math.round(storedNumber(PITCH_STORAGE_KEY, PITCH_MIN, PITCH_MAX, 0)));
+        setModel(fishModel);
         // Deliberado: estado de abertura capturado uma única vez
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [show]);
@@ -148,12 +188,29 @@ export default function BatchVoiceModal({
             poller.begin(generationId);
         });
 
-    const runBatch = async () => {
-        // Fila fixada no início: cenário 1 = clips gerados da faixa;
-        // cenário 2 = blocos de legenda do capítulo (gera como áudio aqui)
-        const queue = hasGenerated
+    /**
+     * Fila do lote: clips gerados da faixa (cenário 1) ou blocos de legenda
+     * do capítulo (cenário 2). Regra do dono (20/11/2026): começa no bloco
+     * SELECIONADO na timeline e segue até o fim; sem seleção (ou seleção
+     * fora da fila), começa no primeiro.
+     */
+    const buildQueue = () => {
+        const baseQueue = hasGenerated
             ? clips.map((c) => ({ clipId: c.id, trackId: track.id, text: c.content ?? '' }))
             : subtitleItems;
+        const startIndex = selectedClip
+            ? baseQueue.findIndex((item) => item.clipId === selectedClip.clipId)
+            : -1;
+
+        return startIndex > 0 ? baseQueue.slice(startIndex) : baseQueue;
+    };
+
+    const runBatch = async () => {
+        const queue = buildQueue();
+
+        // Prosódia e modelo são exclusivos do Fish Audio (mesmo contrato do
+        // modal individual): engines sem a UI ficam com os padrões do backend
+        const isFish = engineId === 'fish';
 
         cancelledRef.current = false;
         ranRef.current = true;
@@ -166,21 +223,26 @@ export default function BatchVoiceModal({
         for (const item of queue) {
             if (cancelledRef.current) break;
 
+            const payload: Record<string, unknown> = hasGenerated
+                // O STS da voz de referência é automático (estratégia do
+                // usuário, tts_sts) — o job cuida depois do TTS
+                ? { text: item.text, voice_id: track.voice_id, engine: engineId }
+                // Cria o clip de áudio NOVO nesta faixa (alvo)
+                : { text: item.text, voice_id: track.voice_id, target_track_id: track.id, engine: engineId };
+            if (isFish) {
+                payload.speed = speed;
+                payload.pitch = pitch;
+                payload.model = model;
+            }
+
             try {
-                const { data } = hasGenerated
-                    ? await axios.post(
-                        route('clips.regenerateAudio', [projectId, chapterId, track.id, item.clipId]),
-                        // O STS da voz de referência é automático (estratégia do
-                        // usuário, tts_sts) — o job cuida depois do TTS
-                        { text: item.text, voice_id: track.voice_id, engine: engineId },
-                        { headers: { Accept: 'application/json' } },
-                    )
-                    : await axios.post(
-                        route('clips.generateAudio', [projectId, chapterId, item.trackId, item.clipId]),
-                        // Cria o clip de áudio NOVO nesta faixa (alvo)
-                        { text: item.text, voice_id: track.voice_id, target_track_id: track.id, engine: engineId },
-                        { headers: { Accept: 'application/json' } },
-                    );
+                const { data } = await axios.post(
+                    hasGenerated
+                        ? route('clips.regenerateAudio', [projectId, chapterId, track.id, item.clipId])
+                        : route('clips.generateAudio', [projectId, chapterId, item.trackId, item.clipId]),
+                    payload,
+                    { headers: { Accept: 'application/json' } },
+                );
                 setWaitingCurrent(true);
                 const ok = await waitForGeneration(data.generation);
                 setWaitingCurrent(false);
@@ -282,9 +344,100 @@ export default function BatchVoiceModal({
                     )}
                 </div>
 
+                {engineId === 'fish' && (
+                    // Prosódia e modelo: exclusivos do Fish Audio, os mesmos
+                    // controles do modal "Gerar Áudio" (regra do dono, 20/11/2026)
+                    <div className="pt-2">
+                        <span className="mb-2 block text-xs font-medium text-gray-400">
+                            {t('prosody_label')}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                            <label className="flex items-center gap-2.5 text-sm text-gray-300">
+                                <span className="w-20 shrink-0">{t('speed_label')}</span>
+                                <input
+                                    type="range"
+                                    min={SPEED_MIN}
+                                    max={SPEED_MAX}
+                                    step={0.05}
+                                    value={speed}
+                                    onChange={(e) => {
+                                        const value = Number(e.target.value);
+                                        setSpeed(value);
+                                        window.localStorage.setItem(SPEED_STORAGE_KEY, String(value));
+                                    }}
+                                    className="w-32 accent-sky-500"
+                                />
+                                <span className="w-14 shrink-0 text-right font-mono text-xs text-sky-300">
+                                    {new Intl.NumberFormat(i18n.language, {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(speed)}×
+                                </span>
+                            </label>
+                            <label className="flex items-center gap-2.5 text-sm text-gray-300">
+                                <span className="w-20 shrink-0">{t('pitch_label')}</span>
+                                <input
+                                    type="range"
+                                    min={PITCH_MIN}
+                                    max={PITCH_MAX}
+                                    step={1}
+                                    value={pitch}
+                                    onChange={(e) => {
+                                        const value = Number(e.target.value);
+                                        setPitch(value);
+                                        window.localStorage.setItem(PITCH_STORAGE_KEY, String(value));
+                                    }}
+                                    className="w-32 accent-sky-500"
+                                />
+                                <span className="w-14 shrink-0 text-right font-mono text-xs text-sky-300">
+                                    {pitch > 0 ? '+' : ''}{pitch} {t('pitch_unit')}
+                                </span>
+                            </label>
+                        </div>
+
+                        {fishModels.length > 0 && (
+                            <div className="mt-3">
+                                <span className="mb-2 block text-xs font-medium text-gray-400">
+                                    {t('generation_model_label')}
+                                </span>
+                                <div className="flex flex-wrap gap-4">
+                                    {fishModels.map((option) => (
+                                        <label
+                                            key={option.id}
+                                            className="flex cursor-pointer items-center gap-2 text-sm text-gray-300 transition hover:text-white"
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="batch-audio-model"
+                                                value={option.id}
+                                                checked={model === option.id}
+                                                onChange={() => {
+                                                    setModel(option.id);
+                                                    // Escolha já persiste o padrão por
+                                                    // baixo (setting do usuário)
+                                                    onModelChange?.(option.id);
+                                                }}
+                                                className="h-4 w-4 accent-sky-500"
+                                            />
+                                            {option.label}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 <p className="text-xs leading-relaxed text-gray-500">
                     {hasGenerated ? t('hint') : t('hint_blocks')}
                 </p>
+
+                {(() => {
+                    const first = buildQueue()[0];
+
+                    return first ? (
+                        <p className="text-xs text-sky-300/80">
+                            {t('start_at', { text: first.text.length > 40 ? `${first.text.slice(0, 40)}…` : first.text })}
+                        </p>
+                    ) : null;
+                })()}
             </div>
 
             <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-4">

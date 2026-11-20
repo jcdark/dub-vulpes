@@ -1727,6 +1727,10 @@ export default function Editor({
                 engineDefault={engineDefault}
                 projectId={project.id}
                 chapterId={chapter.id}
+                fishModels={fishModels}
+                fishModel={fishModelState}
+                onModelChange={changeFishModel}
+                selectedClip={selectedClip}
                 onClose={closeBatchVoice}
             />
 

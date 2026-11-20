@@ -68,12 +68,25 @@ interface GenerateAudioModalProps {
 }
 
 const ENGINE_STORAGE_KEY = 'fishdub.tts.engine';
+// Prosódia lembra a última configuração usada (regra do dono, 20/11/2026),
+// no mesmo espírito do motor de voz lembrado por ENGINE_STORAGE_KEY
+const SPEED_STORAGE_KEY = 'fishdub.tts.speed';
+const PITCH_STORAGE_KEY = 'fishdub.tts.pitch';
 
 /** Faixa da prosódia: velocidade segue o range do prosody da API Fish. */
 const SPEED_MIN = 0.5;
 const SPEED_MAX = 2;
 const PITCH_MIN = -12;
 const PITCH_MAX = 12;
+
+/** Número da memória do navegador, validado na faixa (lixo = fallback). */
+const storedNumber = (key: string, min: number, max: number, fallback: number) => {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const value = Number(raw);
+
+    return Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+};
 
 /** Busca de voz: sem acentos e minúsculas — "maria" acha "Maria Tavares". */
 const normalizeText = (value: string) =>
@@ -131,8 +144,8 @@ export default function GenerateAudioModal({
 
         setText(initialText);
         setVoiceQuery('');
-        setSpeed(1);
-        setPitch(0);
+        setSpeed(storedNumber(SPEED_STORAGE_KEY, SPEED_MIN, SPEED_MAX, 1));
+        setPitch(Math.round(storedNumber(PITCH_STORAGE_KEY, PITCH_MIN, PITCH_MAX, 0)));
         setApiKey('');
         setConnectError(null);
         setModel(fishModel);
@@ -438,7 +451,11 @@ export default function GenerateAudioModal({
                                             max={SPEED_MAX}
                                             step={0.05}
                                             value={speed}
-                                            onChange={(e) => setSpeed(Number(e.target.value))}
+                                            onChange={(e) => {
+                                                const value = Number(e.target.value);
+                                                setSpeed(value);
+                                                window.localStorage.setItem(SPEED_STORAGE_KEY, String(value));
+                                            }}
                                             className="w-40 accent-sky-500"
                                         />
                                         <span className="w-16 shrink-0 text-right font-mono text-xs text-sky-300">
@@ -454,7 +471,11 @@ export default function GenerateAudioModal({
                                             max={PITCH_MAX}
                                             step={1}
                                             value={pitch}
-                                            onChange={(e) => setPitch(Number(e.target.value))}
+                                            onChange={(e) => {
+                                                const value = Number(e.target.value);
+                                                setPitch(value);
+                                                window.localStorage.setItem(PITCH_STORAGE_KEY, String(value));
+                                            }}
                                             className="w-40 accent-sky-500"
                                         />
                                         <span className="w-16 shrink-0 text-right font-mono text-xs text-sky-300">

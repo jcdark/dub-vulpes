@@ -159,6 +159,34 @@ class GenerateAudioEnginesTest extends TestCase
         $this->assertSame(0, $this->fake->calls);
     }
 
+    public function test_regenerate_stores_prosody_and_passes_it_to_provider(): void
+    {
+        [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
+        $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-123']);
+        // Regeneração exige clip de áudio com texto e áudio gerados
+        $audioClip = TrackClip::create([
+            'track_id' => $audioTrack->id,
+            'start_time' => 1.0,
+            'end_time' => 4.0,
+            'content' => 'Olá mundo',
+            'media_path' => 'audio/velho.mp3',
+            'is_generated' => true,
+        ]);
+
+        $this->actingAs($user)->post(
+            route('clips.regenerateAudio', [$project, $chapter, $audioTrack, $audioClip]),
+            ['text' => 'Olá', 'voice_id' => $voice->id, 'engine' => 'fish', 'speed' => 0.75, 'pitch' => 5],
+        )->assertRedirect();
+
+        $this->assertSame(1, $this->fake->calls);
+        $this->assertSame(['speed' => 0.75, 'pitch' => 5.0], $this->fake->lastProsody);
+
+        $generation = \App\Models\ClipGeneration::latest('id')->first();
+        $this->assertNotNull($generation);
+        $this->assertSame(0.75, $generation->speed);
+        $this->assertSame(5.0, $generation->pitch);
+    }
+
     public function test_returns_422_with_legacy_message_when_voice_not_bound(): void
     {
         [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
