@@ -16,6 +16,8 @@ class ClipGeneration extends Model
         'voice_id',
         'style',
         'model',
+        'speed',
+        'pitch',
         'strategy',
         'text',
         'target_track_id',
@@ -30,6 +32,8 @@ class ClipGeneration extends Model
 
     protected $casts = [
         'steps' => 'array',
+        'speed' => 'float',
+        'pitch' => 'float',
         'completed_at' => 'datetime',
     ];
 

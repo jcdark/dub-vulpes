@@ -29,7 +29,6 @@ export interface EngineOption {
      * nuvem com chave configurada — alimenta o círculo verde/cinza.
      */
     loaded?: boolean;
-    styles: Record<string, string>;
 }
 
 interface GenerateAudioModalProps {
@@ -60,24 +59,25 @@ interface GenerateAudioModalProps {
     initialSpeakerTrackId?: number | null;
     initialSpeakerVoiceId?: number | null;
     onClose: () => void;
-    onGenerate: (text: string, voiceId: number, targetTrackId: number, style: string, engine: string, model?: string | null) => void;
+    /**
+     * Prosódia da fala (velocidade × tom) — exclusiva do Fish Audio;
+     * null = engine sem prosódia (padrões do backend).
+     */
+    onGenerate: (text: string, voiceId: number, targetTrackId: number, prosody: {speed: number; pitch: number} | null, engine: string, model?: string | null) => void;
     processing: boolean;
 }
 
 const ENGINE_STORAGE_KEY = 'fishdub.tts.engine';
 
+/** Faixa da prosódia: velocidade segue o range do prosody da API Fish. */
+const SPEED_MIN = 0.5;
+const SPEED_MAX = 2;
+const PITCH_MIN = -12;
+const PITCH_MAX = 12;
+
 /** Busca de voz: sem acentos e minúsculas — "maria" acha "Maria Tavares". */
 const normalizeText = (value: string) =>
     value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-/** Estilos usados quando a engine não define os próprios (labels via i18n). */
-const defaultStyleOptions = (t: (key: string) => string) => [
-    {value: 'normal', label: t('style_normal')},
-    {value: 'calmo', label: t('style_calm')},
-    {value: 'feliz', label: t('style_happy')},
-    {value: 'dramatico', label: t('style_dramatic')},
-    {value: 'zangado', label: t('style_angry')},
-];
 
 export default function GenerateAudioModal({
                                                show,
@@ -98,12 +98,14 @@ export default function GenerateAudioModal({
                                                onGenerate,
                                                processing,
                                            }: GenerateAudioModalProps) {
-    const {t} = useTranslation('translation', {keyPrefix: 'generate_audio'});
+    const {t, i18n} = useTranslation('translation', {keyPrefix: 'generate_audio'});
     const [text, setText] = useState(initialText);
     const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
     const [selectedOtherVoiceId, setSelectedOtherVoiceId] = useState<number | null>(null);
     const [voiceQuery, setVoiceQuery] = useState('');
-    const [style, setStyle] = useState('normal');
+    // Prosódia (Fish Audio): velocidade (0.5–2.0) e tom em semitons (−12..+12)
+    const [speed, setSpeed] = useState(1);
+    const [pitch, setPitch] = useState(0);
     // Modelo de geração Fish Audio (radios da row do estilo); outras
     // engines não enviam — null = modelo das configurações do usuário
     const [model, setModel] = useState<string | null>(fishModel);
@@ -129,7 +131,8 @@ export default function GenerateAudioModal({
 
         setText(initialText);
         setVoiceQuery('');
-        setStyle('normal');
+        setSpeed(1);
+        setPitch(0);
         setApiKey('');
         setConnectError(null);
         setModel(fishModel);
@@ -182,22 +185,17 @@ export default function GenerateAudioModal({
     const engine = engines.find((e) => e.id === engineId) ?? null;
     const engineConfigured = engine ? (configuredEngines[engine.id] ?? engine.configured) : false;
     const needsConnection = engine !== null && engine.kind === 'cloud' && !engineConfigured;
-    const styleOptions =
-        engine && Object.keys(engine.styles).length > 0
-            ? Object.entries(engine.styles).map(([value, label]) => ({value, label}))
-            : defaultStyleOptions(t);
+    // Valores no idioma da UI (ex.: "1,25" em pt-BR)
+    const speedFormatter = new Intl.NumberFormat(i18n.language, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 
     const changeEngine = (id: string) => {
         setEngineId(id);
         setApiKey('');
         setConnectError(null);
         window.localStorage.setItem(ENGINE_STORAGE_KEY, id);
-
-        const next = engines.find((e) => e.id === id);
-        const nextStyles = next && Object.keys(next.styles).length > 0 ? next.styles : {};
-        if (!(style in nextStyles)) {
-            setStyle('normal');
-        }
 
         // Vozes indisponíveis para a engine ficam OCULTAS: limpa seleções
         // que não existem mais na lista filtrada
@@ -291,14 +289,14 @@ export default function GenerateAudioModal({
             return;
         }
 
-        // Estilo e modelo de geração são exclusivos do Fish Audio: sem a
-        // UI para as outras engines, o backend recebe o default (normal)
+        // Prosódia e modelo de geração são exclusivos do Fish Audio: sem a
+        // UI para as outras engines, o backend fica com os padrões
         const isFish = engine.id === 'fish';
         onGenerate(
             text.trim(),
             voiceId,
             targetTrackId,
-            isFish ? style : 'normal',
+            isFish ? {speed, pitch} : null,
             engine.id,
             isFish ? model : null,
         );
@@ -421,30 +419,48 @@ export default function GenerateAudioModal({
                     )}
 
                     {engineId === 'fish' && (
-                        // Regra do dono (05/11/2026): estilo de fala e modelo
-                        // de geração são exclusivos do Fish Audio, na mesma row
+                        // Regra do dono (05/11/2026): prosódia e modelo de
+                        // geração são exclusivos do Fish Audio, na mesma row.
+                        // Estilos de fala saíram em 19/11/2026 — sem uso; no
+                        // lugar, velocidade (prosody da API) e tom (semitons)
                         <div className="mt-5 flex flex-wrap items-start gap-10">
                             <div>
                                 <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-gray-500">
-                                    {t('style_label')}
+                                    {t('prosody_label')}
                                 </span>
-                                <div id="generate-audio-styles" className="flex flex-wrap gap-4">
-                                    {styleOptions.map((option) => (
-                                        <label
-                                            key={option.value}
-                                            className="flex cursor-pointer items-center gap-2 text-sm text-gray-300 transition hover:text-white"
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="generate-audio-style"
-                                                value={option.value}
-                                                checked={style === option.value}
-                                                onChange={() => setStyle(option.value)}
-                                                className="h-4 w-4 accent-sky-500"
-                                            />
-                                            {option.label}
-                                        </label>
-                                    ))}
+                                <div id="generate-audio-prosody" className="flex flex-wrap items-center gap-x-8 gap-y-3">
+                                    <label className="flex items-center gap-3 text-sm text-gray-300">
+                                        <span className="w-20 shrink-0">{t('speed_label')}</span>
+                                        <input
+                                            id="generate-audio-speed"
+                                            type="range"
+                                            min={SPEED_MIN}
+                                            max={SPEED_MAX}
+                                            step={0.05}
+                                            value={speed}
+                                            onChange={(e) => setSpeed(Number(e.target.value))}
+                                            className="w-40 accent-sky-500"
+                                        />
+                                        <span className="w-16 shrink-0 text-right font-mono text-xs text-sky-300">
+                                            {speedFormatter.format(speed)}×
+                                        </span>
+                                    </label>
+                                    <label className="flex items-center gap-3 text-sm text-gray-300">
+                                        <span className="w-20 shrink-0">{t('pitch_label')}</span>
+                                        <input
+                                            id="generate-audio-pitch"
+                                            type="range"
+                                            min={PITCH_MIN}
+                                            max={PITCH_MAX}
+                                            step={1}
+                                            value={pitch}
+                                            onChange={(e) => setPitch(Number(e.target.value))}
+                                            className="w-40 accent-sky-500"
+                                        />
+                                        <span className="w-16 shrink-0 text-right font-mono text-xs text-sky-300">
+                                            {pitch > 0 ? '+' : ''}{pitch} {t('pitch_unit')}
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
 

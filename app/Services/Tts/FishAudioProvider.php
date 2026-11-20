@@ -4,6 +4,7 @@ namespace App\Services\Tts;
 
 use App\Models\User;
 use App\Models\Voice;
+use App\Services\AudioPitch;
 use App\Services\Engines\EngineCredentials;
 use App\Services\FishAudioApi;
 use App\Services\FishAudioTts;
@@ -23,9 +24,23 @@ class FishAudioProvider implements CloudTtsProvider
     /** Modelo escolhido na geração (modal do editor) — vence o setting. */
     protected ?string $overrideModel = null;
 
+    /**
+     * Prosódia da geração (modal do editor, 19/11/2026): ['speed' => float,
+     * 'pitch' => float semitons]. null = velocidade/tom padrão (1 / 0).
+     */
+    protected ?array $prosody = null;
+
     public function withUser(?User $user): static
     {
         $this->contextUser = $user;
+
+        return $this;
+    }
+
+    /** Prosódia (velocidade/tom) desta geração — só o Fish expõe no modal. */
+    public function withProsody(?array $prosody): static
+    {
+        $this->prosody = $prosody;
 
         return $this;
     }
@@ -69,7 +84,29 @@ class FishAudioProvider implements CloudTtsProvider
         // provider='fish' com fallback para a coluna.
         $this->assertVoice($voice);
 
-        return FishAudioTts::make($this->apiKey(), $this->model())->tts($text, $voice->fish_audio_voice_id, $style);
+        $audio = FishAudioTts::make($this->apiKey(), $this->model())->tts(
+            $text,
+            $voice->fish_audio_voice_id,
+            $style,
+            isset($this->prosody['speed']) ? (float) $this->prosody['speed'] : null,
+        );
+
+        // Tom (pitch shift) não existe na API do Fish: aplica pós-geração
+        // com ffmpeg. Falha nunca derruba a geração (AudioPitch decide)
+        $pitch = isset($this->prosody['pitch']) ? (float) $this->prosody['pitch'] : 0.0;
+        if (abs($pitch) >= 0.5 && $audio !== '') {
+            @mkdir(storage_path('app/tmp'), 0777, true);
+            $tmp = storage_path('app/tmp/prosody-'.uniqid('', true).'.mp3');
+            file_put_contents($tmp, $audio);
+
+            if (app(AudioPitch::class)->shift($tmp, $pitch)) {
+                $audio = (string) file_get_contents($tmp);
+            }
+
+            @unlink($tmp);
+        }
+
+        return $audio;
     }
 
     public function listVoices(?User $user): array

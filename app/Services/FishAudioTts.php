@@ -48,8 +48,11 @@ class FishAudioTts extends FishAudioApi
      * @param  string  $text  Texto a ser falado
      * @param  string  $referenceId  ID da voz no Fish Audio
      * @param  string  $style  Preset de estilo (normal, calmo, feliz, dramatico, zangado)
+     * @param  float|null  $speed  Velocidade da fala (0.5–2.0; null/1 = normal).
+     *                             O tom não existe no prosody da API — fica no
+     *                             pós-processamento (AudioPitch)
      */
-    public function tts(string $text, string $referenceId, string $style = 'normal'): string
+    public function tts(string $text, string $referenceId, string $style = 'normal', ?float $speed = null): string
     {
         $preset = self::STYLES[$style] ?? self::STYLES['normal'];
 
@@ -65,7 +68,7 @@ class FishAudioTts extends FishAudioApi
             'latency' => 'normal',
             'max_new_tokens' => 1024,
             'prosody' => [
-                'speed' => 1,
+                'speed' => $speed ?? 1,
                 'volume' => 0,
                 'normalize_loudness' => true,
             ],

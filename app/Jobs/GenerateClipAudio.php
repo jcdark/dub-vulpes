@@ -110,6 +110,16 @@ class GenerateClipAudio implements ShouldQueue
                             $provider = $provider->withModel($generation->model);
                         }
 
+                        // Prosódia do modal (velocidade/tom, 19/11/2026) — só
+                        // o Fish Audio expõe; engines sem suporte ignoram
+                        $prosody = array_filter(
+                            ['speed' => $generation->speed, 'pitch' => $generation->pitch],
+                            static fn ($v) => $v !== null,
+                        );
+                        if ($prosody !== [] && method_exists($provider, 'withProsody')) {
+                            $provider = $provider->withProsody($prosody);
+                        }
+
                         // Drama-3/Fish Speech clonam por referência in-context:
                         // sem o texto do clipe, transcreve o áudio ANTES de
                         // gerar (fica salvo na voz — as próximas vão direto)

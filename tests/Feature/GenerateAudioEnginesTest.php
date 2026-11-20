@@ -119,6 +119,46 @@ class GenerateAudioEnginesTest extends TestCase
         $this->assertSame(0, $this->fake->calls);
     }
 
+    public function test_stores_prosody_and_passes_it_to_provider(): void
+    {
+        [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
+        $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-123']);
+
+        $this->actingAs($user)->post(
+            route('clips.generateAudio', [$project, $chapter, $subtitleTrack, $clip]),
+            ['text' => 'Olá', 'voice_id' => $voice->id, 'target_track_id' => $audioTrack->id, 'engine' => 'fish', 'speed' => 1.25, 'pitch' => -3],
+        )->assertRedirect();
+
+        $this->assertSame(1, $this->fake->calls);
+        // Job assíncrono (sync nos testes) repassa velocidade/tom ao provider
+        $this->assertSame(['speed' => 1.25, 'pitch' => -3.0], $this->fake->lastProsody);
+
+        $generation = \App\Models\ClipGeneration::latest('id')->first();
+        $this->assertNotNull($generation);
+        $this->assertSame(1.25, $generation->speed);
+        $this->assertSame(-3.0, $generation->pitch);
+    }
+
+    public function test_rejects_prosody_out_of_range(): void
+    {
+        [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
+        $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-123']);
+
+        // Velocidade fora do range do prosody da API Fish (0.5–2.0)
+        $this->actingAs($user)->postJson(
+            route('clips.generateAudio', [$project, $chapter, $subtitleTrack, $clip]),
+            ['text' => 'Olá', 'voice_id' => $voice->id, 'target_track_id' => $audioTrack->id, 'speed' => 3],
+        )->assertStatus(422);
+
+        // Tom fora de ±12 semitons
+        $this->actingAs($user)->postJson(
+            route('clips.generateAudio', [$project, $chapter, $subtitleTrack, $clip]),
+            ['text' => 'Olá', 'voice_id' => $voice->id, 'target_track_id' => $audioTrack->id, 'pitch' => 13],
+        )->assertStatus(422);
+
+        $this->assertSame(0, $this->fake->calls);
+    }
+
     public function test_returns_422_with_legacy_message_when_voice_not_bound(): void
     {
         [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();

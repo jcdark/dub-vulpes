@@ -461,7 +461,7 @@ export default function Editor({
         text: string,
         voiceId: number,
         targetTrackId: number,
-        style: string = 'normal',
+        prosody: {speed: number; pitch: number} | null = null,
         engine?: string,
         model?: string | null,
     ) => {
@@ -480,9 +480,15 @@ export default function Editor({
 
         const routeName = isRegeneration ? 'clips.regenerateAudio' : 'clips.generateAudio';
         const params = [project.id, chapter.id, generateAudioClip.trackId, generateAudioClip.clipId];
-        const payload = isRegeneration
-            ? {text, voice_id: voiceId, style, engine, model}
-            : {text, voice_id: voiceId, target_track_id: targetTrackId, style, engine, model};
+        const payload: Record<string, unknown> = isRegeneration
+            ? {text, voice_id: voiceId, engine, model}
+            : {text, voice_id: voiceId, target_track_id: targetTrackId, engine, model};
+        // Prosódia (velocidade/tom) só existe no Fish Audio — engines sem a
+        // UI ficam com os padrões do backend
+        if (prosody) {
+            payload.speed = prosody.speed;
+            payload.pitch = prosody.pitch;
+        }
 
         // Polling do job assíncrono (engines cloud e locais, UX única).
         // Tolerante a falhas transitórias: só desiste após 3 erros seguidos

@@ -732,6 +732,10 @@ class TrackController extends Controller
             // Modelo de geração Fish Audio (radios do modal); outras engines
             // não enviam — null = usa o modelo das configurações
             'model' => ['nullable', 'string', Rule::in(array_keys((array) config('fish.models')))],
+            // Prosódia do modal (19/11/2026): velocidade da API (0.5–2.0) e
+            // tom em semitons (pós-geração). Range = range do próprio Fish
+            'speed' => ['nullable', 'numeric', 'between:0.5,2'],
+            'pitch' => ['nullable', 'numeric', 'between:-12,12'],
         ]);
 
         $targetTrack = Track::findOrFail($validated['target_track_id']);
@@ -769,6 +773,8 @@ class TrackController extends Controller
             'strategy' => app(SettingsRepository::class)->get($request->user(), SettingKeys::GENERATION_STRATEGY) ?? 'tts',
             'text' => $validated['text'],
             'model' => $validated['model'] ?? null,
+            'speed' => $validated['speed'] ?? null,
+            'pitch' => $validated['pitch'] ?? null,
             'target_track_id' => $validated['target_track_id'],
         ]);
         GenerateClipAudio::dispatch($generation);
@@ -801,6 +807,9 @@ class TrackController extends Controller
             ],
             'engine' => ['nullable', 'string'],
             'model' => ['nullable', 'string', Rule::in(array_keys((array) config('fish.models')))],
+            // Prosódia do modal (19/11/2026) — mesmo contrato do generateAudio
+            'speed' => ['nullable', 'numeric', 'between:0.5,2'],
+            'pitch' => ['nullable', 'numeric', 'between:-12,12'],
         ]);
 
         $voice = Voice::findOrFail($validated['voice_id']);
@@ -831,6 +840,8 @@ class TrackController extends Controller
             'strategy' => app(SettingsRepository::class)->get($request->user(), SettingKeys::GENERATION_STRATEGY) ?? 'tts',
             'text' => $validated['text'],
             'model' => $validated['model'] ?? null,
+            'speed' => $validated['speed'] ?? null,
+            'pitch' => $validated['pitch'] ?? null,
         ]);
         GenerateClipAudio::dispatch($generation);
 

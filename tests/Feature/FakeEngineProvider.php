@@ -14,6 +14,9 @@ class FakeEngineProvider implements TtsProvider
 
     public string $lastStyle = '';
 
+    /** Última prosódia recebida via withProsody (null = não chamado). */
+    public ?array $lastProsody = null;
+
     public ?VoiceNotBoundException $throwBound = null;
 
     public ?\RuntimeException $failInTts = null;
@@ -67,6 +70,13 @@ class FakeEngineProvider implements TtsProvider
 
     public function withUser(?User $user): static
     {
+        return $this;
+    }
+
+    public function withProsody(?array $prosody): static
+    {
+        $this->lastProsody = $prosody;
+
         return $this;
     }
 }
