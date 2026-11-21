@@ -42,6 +42,7 @@ import {
     MouseEvent as ReactMouseEvent,
     PointerEvent as ReactPointerEvent,
     useEffect,
+    useLayoutEffect,
     useRef,
     useState,
 } from 'react';
@@ -860,6 +861,38 @@ export default function Timeline({
     const [confirmDelete, setConfirmDelete] = useState<TrackData | null>(null);
     const activeTrack = tracks.find((t) => t.id === activeTrackId) ?? null;
     const visibleTracks = tracks.filter((t) => t.type !== 'video');
+
+    // ---- Preserva o scroll da timeline quando os dados do servidor
+    // substituem o estado local (excluir clip, undo...): a resposta do
+    // Inertia re-renderiza a lista e o scroll horizontal voltava ao zero
+    // (bug do 21/11/2026). Captura contínua via evento scroll e restaura
+    // antes do paint na próxima mudança de tracks.
+    const scrollPosRef = useRef({ left: 0, top: 0 });
+    useEffect(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const capture = () => {
+            const inner = el.querySelector<HTMLElement>('#timeline-tracks-scroll');
+            scrollPosRef.current = {
+                left: el.scrollLeft + (inner?.scrollLeft ?? 0),
+                top: inner?.scrollTop ?? 0,
+            };
+        };
+        capture();
+        el.addEventListener('scroll', capture, { capture: true, passive: true });
+
+        return () => el.removeEventListener('scroll', capture, { capture: true } as EventListenerOptions);
+    }, []);
+    useLayoutEffect(() => {
+        const outer = scrollRef.current;
+        if (!outer) return;
+        const inner = outer.querySelector<HTMLElement>('#timeline-tracks-scroll');
+        const { left, top } = scrollPosRef.current;
+        if (inner) inner.scrollLeft = left;
+        // o que o interno não absorver (limite de scroll) vai para o externo
+        outer.scrollLeft = Math.max(0, left - (inner?.scrollLeft ?? 0));
+        if (inner && top > 0) inner.scrollTop = top;
+    }, [tracks]);
 
     const timelineWidth = Math.max(duration * pss, 600);
 
