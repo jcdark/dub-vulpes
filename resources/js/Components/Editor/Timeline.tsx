@@ -752,31 +752,75 @@ export default function Timeline({
             ? stored
             : pixelsPerSecond;
     });
-    const changeZoom = (next: number) => {
+    // Refs espelhando o estado para os handlers estáveis (keydown/scroll)
+    const pssRef = useRef(pss);
+    pssRef.current = pss;
+    const currentTimeRef = useRef(currentTime);
+    currentTimeRef.current = currentTime;
+
+    // Zoom ancorado (comportamento do Sony Vegas, pedido do dono,
+    // 21/11/2026): o ponto onde está o playhead (marcador vermelho) continua
+    // no mesmo lugar da tela após o zoom — sem perder o foco. Com o playhead
+    // fora da viewport, ancora no centro do que está visível.
+    const pendingZoomScrollRef = useRef<number | null>(null);
+
+    const computeAnchorTime = (): number => {
+        const outer = scrollRef.current;
+        const inner = outer?.querySelector<HTMLElement>('#timeline-tracks-scroll') ?? null;
+        const totalScroll = (outer?.scrollLeft ?? 0) + (inner?.scrollLeft ?? 0);
+        const viewportX = TRACK_HEADER_WIDTH + currentTimeRef.current * pssRef.current - totalScroll;
+        // Playhead visível? ancora nele; senão, no centro da viewport
+        if (viewportX >= 0 && viewportX <= (outer?.clientWidth ?? 0)) {
+            return currentTimeRef.current;
+        }
+        return Math.max(0, (totalScroll + (outer?.clientWidth ?? 0) / 2 - TRACK_HEADER_WIDTH) / pssRef.current);
+    };
+
+    const applyZoom = (next: number, anchorTime: number) => {
         const clamped = Math.max(PSS_MIN, Math.min(PSS_MAX, Math.round(next)));
+        if (clamped === pssRef.current) return;
+
+        const outer = scrollRef.current;
+        const inner = outer?.querySelector<HTMLElement>('#timeline-tracks-scroll') ?? null;
+        const totalScroll = (outer?.scrollLeft ?? 0) + (inner?.scrollLeft ?? 0);
+        // scroll total que mantém o ponto âncora na mesma posição da tela
+        const viewportX = TRACK_HEADER_WIDTH + anchorTime * pssRef.current - totalScroll;
+        pendingZoomScrollRef.current = Math.max(0, TRACK_HEADER_WIDTH + anchorTime * clamped - viewportX);
+
         setPss(clamped);
         window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
     };
 
+    // Aplica o scroll pendente após o re-render do novo zoom
+    useEffect(() => {
+        const total = pendingZoomScrollRef.current;
+        if (total === null) return;
+        pendingZoomScrollRef.current = null;
+
+        const outer = scrollRef.current;
+        const inner = outer?.querySelector<HTMLElement>('#timeline-tracks-scroll') ?? null;
+        // O filho interno é quem efetivamente rola no layout atual (mesma
+        // mecânica do wheel); o que ele não absorver vai para o externo
+        if (inner) inner.scrollLeft = total;
+        const rest = total - (inner?.scrollLeft ?? 0);
+        if (outer) outer.scrollLeft = Math.max(0, rest);
+    }, [pss]);
+
     // Atalhos de zoom (pedido do dono, 21/11/2026): + aumenta, - diminui —
     // mesmos passos dos botões. Ignora digitação em campos de texto
+    const zoomButtonsRef = useRef<{ in: () => void; out: () => void }>({ in: () => {}, out: () => {} });
+    zoomButtonsRef.current.in = () => applyZoom(pss * 1.5, computeAnchorTime());
+    zoomButtonsRef.current.out = () => applyZoom(pss / 1.5, computeAnchorTime());
+
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement | null;
             if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
             if (e.key === '+' || e.key === '=' || e.key === 'Add') {
-                setPss((current) => {
-                    const clamped = Math.max(PSS_MIN, Math.min(PSS_MAX, Math.round(current * 1.5)));
-                    window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
-                    return clamped;
-                });
+                zoomButtonsRef.current.in();
             } else if (e.key === '-' || e.key === 'Subtract') {
-                setPss((current) => {
-                    const clamped = Math.max(PSS_MIN, Math.min(PSS_MAX, Math.round(current / 1.5)));
-                    window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
-                    return clamped;
-                });
+                zoomButtonsRef.current.out();
             }
         };
         window.addEventListener('keydown', onKey);
@@ -1163,7 +1207,7 @@ export default function Timeline({
                     <div className="mr-2 flex items-center gap-1.5 border-r border-white/10 pr-3">
                         <button
                             type="button"
-                            onClick={() => changeZoom(pss / 1.5)}
+                            onClick={zoomButtonsRef.current.out}
                             className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
                             title={`${t('zoom_out_title')} (−)`}
                         >
@@ -1176,13 +1220,13 @@ export default function Timeline({
                             max={PSS_MAX}
                             step={1}
                             value={pss}
-                            onChange={(e) => changeZoom(Number(e.target.value))}
+                            onChange={(e) => applyZoom(Number(e.target.value), computeAnchorTime())}
                             className="w-24 accent-sky-500"
                             title={t('zoom_label')}
                         />
                         <button
                             type="button"
-                            onClick={() => changeZoom(pss * 1.5)}
+                            onClick={zoomButtonsRef.current.in}
                             className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
                             title={`${t('zoom_in_title')} (+)`}
                         >
