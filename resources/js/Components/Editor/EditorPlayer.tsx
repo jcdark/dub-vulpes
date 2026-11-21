@@ -1,6 +1,6 @@
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
-import {formatTime} from '@/Components/Editor/editorTypes';
+import {formatTimeWithMs} from '@/Components/Editor/editorTypes';
 import {Film, Maximize2, Minimize2, Pause, Play, Trash2, Upload} from 'lucide-react';
 import {useState, type ChangeEvent, type ReactNode, type RefObject} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -164,8 +164,9 @@ export default function EditorPlayer({
                         {isPlaying ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
                     </button>
 
+                    {/* H:mm:ss.mss sempre com horas (pedido do dono, 20/11/2026) */}
                     <span className="text-xs tabular-nums text-gray-400">
-                        {formatTime(currentTime)} / {formatTime(duration)}
+                        {formatTimeWithMs(currentTime)} / {formatTimeWithMs(duration)}
                     </span>
 
                     {hasVideo && (

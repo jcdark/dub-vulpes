@@ -21,10 +21,21 @@ class ChapterAudioMix
      * @param  int  $indexOffset  deslocamento dos índices de input (export
      *                            de vídeo reserva o 0 para o arquivo de vídeo)
      * @param  int  $sampleRate  taxa de normalização das mídias (aformat)
+     * @param  float|null  $rangeStart  início do trecho exportado (seleção da
+     *                                  timeline) — delays/atrims relativos a ele
+     * @param  float|null  $rangeEnd  fim do trecho exportado
      * @return array{inputs: array<int, string>, filter_complex: string, total_duration: float}|null
      */
-    public static function build(Chapter $chapter, int $indexOffset = 0, int $sampleRate = 44100): ?array
-    {
+    public static function build(
+        Chapter $chapter,
+        int $indexOffset = 0,
+        int $sampleRate = 44100,
+        ?float $rangeStart = null,
+        ?float $rangeEnd = null,
+    ): ?array {
+        $rangeStart = $rangeStart !== null ? max(0.0, $rangeStart) : null;
+        $rangeEnd = $rangeEnd !== null && $rangeEnd > ($rangeStart ?? 0) ? $rangeEnd : null;
+
         $tracks = $chapter->tracks()
             ->where('type', 'audio')
             ->where('is_muted', false)
@@ -34,6 +45,9 @@ class ChapterAudioMix
         $clips = $tracks
             ->flatMap(fn ($track) => $track->clips
                 ->filter(fn ($clip) => $clip->media_path)
+                // Trecho exportado: só clips que intersectam o range
+                ->filter(fn ($clip) => $rangeStart === null
+                    || ((float) $clip->end_time > $rangeStart && (float) $clip->start_time < $rangeEnd))
                 ->map(fn ($clip) => ['clip' => $clip, 'volume' => (float) $track->volume])
             )
             ->values();
@@ -42,7 +56,11 @@ class ChapterAudioMix
             return null;
         }
 
-        $totalDuration = (float) $clips->max(fn ($item) => (float) $item['clip']->end_time);
+        if ($rangeStart !== null) {
+            $totalDuration = ($rangeEnd ?? (float) $clips->max(fn ($item) => (float) $item['clip']->end_time)) - $rangeStart;
+        } else {
+            $totalDuration = (float) $clips->max(fn ($item) => (float) $item['clip']->end_time);
+        }
 
         // Deduplica mídias: cada arquivo único vira um único input
         $mediaIndex = [];
@@ -106,6 +124,19 @@ class ChapterAudioMix
             $offset = (float) $clip->media_offset;
             $duration = (float) $clip->end_time - (float) $clip->start_time;
             $delayMs = (int) round(((float) $clip->start_time) * 1000);
+
+            // Trecho exportado: a janela da mídia é recortada ao que cai
+            // dentro do range e o delay vira relativo ao início do trecho
+            if ($rangeStart !== null) {
+                $visibleStart = max((float) $clip->start_time, $rangeStart);
+                $visibleEnd = min((float) $clip->end_time, $rangeEnd);
+                if ($visibleEnd <= $visibleStart) {
+                    continue;
+                }
+                $offset += $visibleStart - (float) $clip->start_time;
+                $duration = $visibleEnd - $visibleStart;
+                $delayMs = (int) round(($visibleStart - $rangeStart) * 1000);
+            }
 
             $filter = "{$source}atrim=start={$offset}:duration={$duration}"
                 .',asetpts=PTS-STARTPTS';

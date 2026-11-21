@@ -25,7 +25,9 @@ import type {
     EmotionData,
     EngineData,
     EnvProfileData,
+    ExportRange,
     LocalVoiceData,
+    TimelineMarkerData,
 } from '@/Components/Editor/editorTypes';
 import {usePlaybackEngine} from '@/Components/Editor/usePlaybackEngine';
 import {useTrackUndo} from '@/Components/Editor/useTrackUndo';
@@ -72,6 +74,8 @@ interface Props {
     envProfile: EnvProfileData | null;
     generationStrategy: string;
     usedVoices: { id: number; fish_audio_voice_id: string; name: string; avatar_url: string | null }[];
+    /** Marcadores da timeline do capítulo (linha azul nomeada). */
+    markers?: TimelineMarkerData[];
     previousChapter: ChapterRef | null;
     nextChapter: ChapterRef | null;
 }
@@ -94,6 +98,7 @@ export default function Editor({
     envProfile,
     generationStrategy,
     usedVoices,
+    markers: initialMarkers = [],
     previousChapter,
     nextChapter,
 }: Props) {
@@ -130,6 +135,32 @@ export default function Editor({
     // ---- Estado local das faixas/clips (fonte de verdade otimista) ----
     const [localTracks, setLocalTracks] = useState<TrackData[]>(tracks);
     const localTracksRef = useRef<TrackData[]>(tracks);
+
+    // ---- Marcadores da timeline (linha azul) e trecho para exportação ----
+    const [markers, setMarkers] = useState<TimelineMarkerData[]>(initialMarkers);
+    const [exportRange, setExportRange] = useState<ExportRange | null>(null);
+
+    const createMarker = (time: number, name: string) => {
+        axios
+            .post(
+                route('chapters.markers.store', [project.id, chapter.id]),
+                { time, name },
+                { headers: { Accept: 'application/json' } },
+            )
+            .then(({ data }) => {
+                setMarkers((prev) => [...prev, data.marker].sort((a, b) => a.time - b.time));
+            })
+            .catch(() => {});
+    };
+
+    const deleteMarker = (id: number) => {
+        setMarkers((prev) => prev.filter((m) => m.id !== id));
+        axios
+            .delete(route('chapters.markers.destroy', [project.id, chapter.id, id]), {
+                headers: { Accept: 'application/json' },
+            })
+            .catch(() => {});
+    };
 
     useEffect(() => {
         setLocalTracks(tracks);
@@ -678,7 +709,11 @@ export default function Editor({
 
                 const request = dialog.mode === 'track'
                     ? axios.get(route('tracks.exportAudio', [project.id, chapter.id, dialog.trackId]), {params})
-                    : axios.post(route('chapters.mixdown', [project.id, chapter.id]), params);
+                    : axios.post(route('chapters.mixdown', [project.id, chapter.id]), {
+                        ...params,
+                        // Trecho selecionado na timeline (inicial/final)
+                        ...(exportRange ? { start: exportRange.start, end: exportRange.end } : {}),
+                    });
 
                 request.then(({data}) => {
                     if (data.status === 'ready' && data.url) {
@@ -748,6 +783,9 @@ export default function Editor({
         try {
             const { data } = await axios.post(
                 route('chapters.videoExport', [project.id, chapter.id]),
+                // Trecho selecionado na timeline (inicial/final): só ele é
+                // exportado; sem seleção, o capítulo inteiro
+                exportRange ? { start: exportRange.start, end: exportRange.end } : {},
             );
             if (data.status === 'ready' && data.url) {
                 poller.stop();
@@ -1007,15 +1045,33 @@ export default function Editor({
             }),
         );
 
-        // Persiste no banco (sem reload; o estado local otimista já reflete o split)
-        router.post(
-            route('clips.split', [project.id, chapter.id, trackId, clipId]),
-            { split_at: splitAt },
-            {
-                preserveScroll: true,
-                preserveState: true,
-            },
-        );
+        // Persiste no banco (sem reload; o estado local otimista já reflete o
+        // split) e reconcilia o id TEMPORÁRIO da metade direita com o id real
+        // do banco — sem isso, trim/move seguintes batem em id inexistente
+        // (404) e o autosave ignora o clip (bug do 20/11/2026)
+        axios
+            .post(
+                route('clips.split', [project.id, chapter.id, trackId, clipId]),
+                { split_at: splitAt },
+                { headers: { Accept: 'application/json' } },
+            )
+            .then(({ data }) => {
+                setLocalTracks((prev) =>
+                    prev.map((t) =>
+                        t.id === trackId
+                            ? {
+                                ...t,
+                                clips: t.clips.map((c) =>
+                                    c.id === tempId
+                                        ? { ...c, id: data.right_id }
+                                        : c,
+                                ),
+                            }
+                            : t,
+                    ),
+                );
+            })
+            .catch(() => {/* o estado otimista permanece; o usuário re-tenta */});
 
         return true;
     };
@@ -1679,6 +1735,11 @@ export default function Editor({
                     onSeek={seekTo}
                     voiceNames={voiceNames}
                     voiceAvatars={voiceAvatars}
+                    markers={markers}
+                    onCreateMarker={createMarker}
+                    onDeleteMarker={deleteMarker}
+                    exportRange={exportRange}
+                    onExportRangeChange={setExportRange}
                     onRename={renameTrack}
                     onVolumeChange={changeVolume}
                     onUpdateClip={updateClip}

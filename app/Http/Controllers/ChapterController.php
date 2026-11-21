@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\Track;
 use App\Models\TrackClip;
 use App\Models\TrackClipHistory;
+use App\Models\TimelineMarker;
 use App\Models\Voice;
 use App\Services\SettingsRepository;
 use App\Services\Sts\StsManager;
@@ -77,6 +78,16 @@ class ChapterController extends Controller
                 'duration_seconds' => $chapter->duration_seconds,
             ],
             'chapters' => $chapters,
+            // Marcadores da timeline (linha azul nomeada; pedido do dono,
+            // 20/11/2026) — ordenados pelo tempo
+            'markers' => TimelineMarker::where('chapter_id', $chapter->id)
+                ->orderBy('time')
+                ->get()
+                ->map(fn (TimelineMarker $marker) => [
+                    'id' => $marker->id,
+                    'time' => (float) $marker->time,
+                    'name' => $marker->name,
+                ])->all(),
             'previousChapter' => $project->chapters()
                 ->where('id', '<', $chapter->id)
                 ->orderByDesc('id')
@@ -413,6 +424,13 @@ class ChapterController extends Controller
             return response()->json($this->mixdownPayload($pending));
         }
 
+        $validated = $request->validate([
+            // Trecho exportado (seleção inicial/final da timeline): null =
+            // exporta o capítulo inteiro
+            'start' => ['nullable', 'numeric', 'min:0'],
+            'end' => ['nullable', 'numeric', 'min:0', 'gt:start'],
+        ]);
+
         $export = ChapterExport::create([
             'chapter_id' => $chapter->id,
             'user_id' => auth()->id(),
@@ -423,6 +441,9 @@ class ChapterController extends Controller
                 'audio_export' => MediaCodecs::audioExportOptions($request->only([
                     'format', 'codec', 'sample_rate', 'bitrate', 'bit_depth',
                 ])),
+                'range' => isset($validated['start']) && isset($validated['end'])
+                    ? ['start' => (float) $validated['start'], 'end' => (float) $validated['end']]
+                    : null,
             ],
         ]);
 
@@ -479,7 +500,7 @@ class ChapterController extends Controller
      * Dispara a exportação de vídeo do capítulo (vídeo original + mix da
      * timeline), codificada com os codecs de Configurações → Multimídia.
      */
-    public function exportVideo(Project $project, Chapter $chapter)
+    public function exportVideo(Request $request, Project $project, Chapter $chapter)
     {
         $this->authorizeAccess($project);
         abort_unless($chapter->project_id === $project->id, 404);
@@ -493,13 +514,25 @@ class ChapterController extends Controller
             return response()->json($this->videoExportPayload($pending));
         }
 
+        $validated = $request->validate([
+            // Trecho exportado (seleção inicial/final da timeline): null =
+            // exporta o capítulo inteiro
+            'start' => ['nullable', 'numeric', 'min:0'],
+            'end' => ['nullable', 'numeric', 'min:0', 'gt:start'],
+        ]);
+
         $export = ChapterExport::create([
             'chapter_id' => $chapter->id,
             'user_id' => auth()->id(),
             'kind' => 'video',
             'status' => 'processing',
             'progress' => 0,
-            'meta' => ['stage' => 'queued'],
+            'meta' => [
+                'stage' => 'queued',
+                'range' => isset($validated['start']) && isset($validated['end'])
+                    ? ['start' => (float) $validated['start'], 'end' => (float) $validated['end']]
+                    : null,
+            ],
         ]);
 
         ExportChapterVideo::dispatch($export);

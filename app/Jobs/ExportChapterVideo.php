@@ -54,8 +54,18 @@ class ExportChapterVideo implements ShouldQueue
         $ext = MediaCodecs::videoExtension($settings['video_container']);
         $sampleRate = (int) $settings['audio_sample_rate'];
 
-        // Mix da timeline como trilha (vídeo = input 0, mídias a partir de 1)
-        $mix = ChapterAudioMix::build($chapter, 1, $sampleRate);
+        // Trecho exportado (seleção inicial/final da timeline): recorta o
+        // vídeo no input (-ss) e limita a duração total no output (-t)
+        $range = $this->export->meta['range'] ?? null;
+        $rangeStart = isset($range['start']) && is_numeric($range['start']) ? max(0.0, (float) $range['start']) : null;
+        $rangeEnd = isset($range['end']) && is_numeric($range['end']) ? (float) $range['end'] : null;
+        $rangeDuration = $rangeStart !== null && $rangeEnd !== null && $rangeEnd > $rangeStart
+            ? $rangeEnd - $rangeStart
+            : null;
+
+        // Mix da timeline como trilha (vídeo = input 0, mídias a partir de 1);
+        // com trecho, os delays dos clips ficam relativos ao início do trecho
+        $mix = ChapterAudioMix::build($chapter, 1, $sampleRate, $rangeStart, $rangeEnd);
 
         $tmpDir = storage_path('app/tmp/video-'.$this->export->id.'-'.uniqid('', true));
         if (! mkdir($tmpDir, 0777, true) && ! is_dir($tmpDir)) {
@@ -66,7 +76,7 @@ class ExportChapterVideo implements ShouldQueue
 
         try {
             $tmpOut = $tmpDir.'/video.'.$ext;
-            $totalFrames = $this->probeTotalFrames($videoAbs);
+            $totalFrames = $this->probeTotalFrames($videoAbs, $rangeDuration);
 
             // Filtro via arquivo: com muitos clips o filter_complex inline
             // estoura o limite de linha de comando do Windows (cmd.exe)
@@ -74,7 +84,12 @@ class ExportChapterVideo implements ShouldQueue
             file_put_contents($filterFile, $mix['filter_complex']);
 
             $command = array_merge(
-                ['ffmpeg', '-y', '-i', $videoAbs],
+                // Trecho: -ss no input do vídeo (seek rápido e preciso em
+                // re-encode); as mídias entram inteiras — os atrim/adelay do
+                // mix já ficam relativos ao início do trecho
+                $rangeStart !== null
+                    ? ['ffmpeg', '-y', '-ss', (string) $rangeStart, '-i', $videoAbs]
+                    : ['ffmpeg', '-y', '-i', $videoAbs],
                 $mix ? array_merge(...array_map(fn ($in) => ['-i', $in], $mix['inputs'])) : [],
                 $mix
                     ? ['-filter_complex_script', $filterFile, '-map', '0:v:0', '-map', '[a]']
@@ -89,6 +104,8 @@ class ExportChapterVideo implements ShouldQueue
                     $settings['audio_bit_depth'],
                 ),
                 $settings['video_container'] === 'mp4' ? ['-movflags', '+faststart'] : [],
+                // Duração total do output = tamanho do trecho (corta vídeo E áudio)
+                $rangeDuration !== null ? ['-t', (string) $rangeDuration] : [],
                 ['-progress', 'pipe:1', '-nostats', '-loglevel', 'error', $tmpOut],
             );
 
@@ -166,9 +183,9 @@ class ExportChapterVideo implements ShouldQueue
     }
 
     /** Total de quadros do vídeo (fps × duração) para o percentual. */
-    private function probeTotalFrames(string $videoAbs): int
+    private function probeTotalFrames(string $videoAbs, ?float $rangeDuration = null): int
     {
-        $duration = app(AudioProbe::class)->duration($videoAbs);
+        $duration = $rangeDuration ?? app(AudioProbe::class)->duration($videoAbs);
         if ($duration <= 0) {
             return 0;
         }

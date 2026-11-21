@@ -14,6 +14,7 @@ use App\Http\Controllers\ProjectDriveController;
 use App\Http\Controllers\ReferenceVoiceController;
 use App\Http\Controllers\Settings\EngineSettingsController;
 use App\Http\Controllers\TrackController;
+use App\Http\Controllers\TimelineMarkerController;
 use App\Http\Controllers\TtsController;
 use App\Http\Controllers\VoiceController;
 use App\Http\Controllers\VoiceLabController;
@@ -309,6 +310,10 @@ Route::middleware('auth')->group(function () {
         ->name('chapters.referenceFrame');
     Route::post('/projects/{project}/chapters/{chapter}/reference-audio', [ChapterController::class, 'referenceAudio'])
         ->name('chapters.referenceAudio');
+    Route::post('/projects/{project}/chapters/{chapter}/markers', [TimelineMarkerController::class, 'store'])
+        ->name('chapters.markers.store');
+    Route::delete('/projects/{project}/chapters/{chapter}/markers/{marker}', [TimelineMarkerController::class, 'destroy'])
+        ->name('chapters.markers.destroy');
 });
 
 require __DIR__.'/auth.php';

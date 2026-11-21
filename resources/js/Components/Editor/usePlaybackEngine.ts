@@ -98,14 +98,34 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl}: PlaybackEngin
 
                 if (el.paused && !pendingPlaysRef.current.has(el)) {
                     pendingPlaysRef.current.add(el);
-                    // inicia exatamente na posição correta da mídia
-                    if (el.readyState >= 1 && Math.abs(el.currentTime - target) > 0.05) {
-                        try { el.currentTime = target; } catch { /* ignore */ }
+                    // inicia EXATAMENTE na posição correta da mídia. Sem
+                    // metadata carregada (readyState 0 — comum após F5 com
+                    // dezenas de <audio>), dar play antes do seek faz o clip
+                    // tocar DESDE O INÍCIO do arquivo (offset perdido, bug
+                    // 20/11/2026): espera loadedmetadata e posiciona primeiro
+                    const startAtTarget = () => {
+                        try {
+                            if (Math.abs(el.currentTime - target) > 0.05) {
+                                el.currentTime = target;
+                            }
+                        } catch { /* ignore */ }
+                        void el.play().catch(() => {
+                            // falha (autoplay policy etc.): libera para nova tentativa
+                            pendingPlaysRef.current.delete(el);
+                        });
+                    };
+                    if (el.readyState >= 1) {
+                        startAtTarget();
+                    } else {
+                        el.addEventListener('loadedmetadata', startAtTarget, { once: true });
+                        // rede lenta/arquivo ausente: não prende o pending
+                        // para sempre (nova tentativa no próximo tick)
+                        window.setTimeout(() => {
+                            if (!el.paused || el.readyState >= 1) return;
+                            pendingPlaysRef.current.delete(el);
+                            el.removeEventListener('loadedmetadata', startAtTarget);
+                        }, 3000);
                     }
-                    void el.play().catch(() => {
-                        // falha (autoplay policy etc.): libera para nova tentativa
-                        pendingPlaysRef.current.delete(el);
-                    });
                 } else if (
                     // correção apenas para dessincronização REAL: drift
                     // grande, mídia pronta e sem correção recente (o seek

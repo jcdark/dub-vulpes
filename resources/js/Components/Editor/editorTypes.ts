@@ -64,3 +64,26 @@ export const formatTime = (seconds: number): string => {
     const s = Math.floor(seconds % 60);
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 };
+
+/** H:mm:ss.mss sempre com horas (transporte do editor, pedido 20/11/2026). */
+export const formatTimeWithMs = (seconds: number): string => {
+    if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    const ms = Math.round((seconds % 1) * 1000);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+};
+
+/** Marcador da timeline (linha azul nomeada no tempo do capítulo). */
+export interface TimelineMarkerData {
+    id: number;
+    time: number;
+    name: string;
+}
+
+/** Trecho selecionado na timeline (inicial/final) — o único exportado. */
+export interface ExportRange {
+    start: number;
+    end: number;
+}

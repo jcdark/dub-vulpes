@@ -212,13 +212,20 @@ class TrackController extends Controller
                 ]);
 
             foreach ($trackData['clips'] as $clipData) {
-                TrackClip::where('track_id', $trackData['id'])
+                $existing = TrackClip::where('track_id', $trackData['id'])
                     ->whereKey($clipData['id'])
-                    ->update([
-                        'start_time' => $clipData['start_time'],
-                        'end_time' => $clipData['end_time'],
-                        'media_offset' => $clipData['media_offset'] ?? 0,
-                    ]);
+                    ->first();
+                if (! $existing) {
+                    continue;
+                }
+                // media_offset ausente no payload = mantém o gravado — NUNCA
+                // zera (o offset é o "ponto de corte" da mídia; zerar faz o
+                // clip voltar a tocar desde o início do arquivo)
+                $existing->update([
+                    'start_time' => $clipData['start_time'],
+                    'end_time' => $clipData['end_time'],
+                    'media_offset' => $clipData['media_offset'] ?? $existing->media_offset,
+                ]);
             }
         }
 
@@ -565,23 +572,33 @@ class TrackController extends Controller
             'clips.*.id' => ['required', 'integer'],
             'clips.*.start_time' => ['required', 'numeric', 'min:0'],
             'clips.*.end_time' => ['required', 'numeric', 'min:0'],
+            'clips.*.media_offset' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $receivedIds = [];
         foreach ($validated['clips'] as $clipData) {
             if ($clipData['id'] > 0) {
                 $receivedIds[] = $clipData['id'];
-                TrackClip::where('track_id', $track->id)
+                $existing = TrackClip::where('track_id', $track->id)
                     ->whereKey($clipData['id'])
-                    ->update([
-                        'start_time' => $clipData['start_time'],
-                        'end_time' => $clipData['end_time'],
-                        'media_offset' => $clipData['media_offset'] ?? 0,
-                    ]);
+                    ->first();
+                if (! $existing) {
+                    continue;
+                }
+                // media_offset ausente no payload = mantém o gravado (o undo
+                // de sessões antigas não envia) — NUNCA zera (o offset é o
+                // "ponto de corte" da mídia; zerar faz o clip voltar a tocar
+                // desde o início do arquivo — bug do 20/11/2026)
+                $existing->update([
+                    'start_time' => $clipData['start_time'],
+                    'end_time' => $clipData['end_time'],
+                    'media_offset' => $clipData['media_offset'] ?? $existing->media_offset,
+                ]);
             } else {
                 $track->clips()->create([
                     'start_time' => $clipData['start_time'],
                     'end_time' => $clipData['end_time'],
+                    'media_offset' => $clipData['media_offset'] ?? 0,
                 ]);
             }
         }
@@ -667,7 +684,7 @@ class TrackController extends Controller
 
         $clip->update(['end_time' => $splitAt]);
 
-        $track->clips()->create([
+        $rightClip = $track->clips()->create([
             'start_time' => $splitAt,
             'end_time' => $end,
             // metade direita começa onde a esquerda terminou dentro da mídia
@@ -676,6 +693,17 @@ class TrackController extends Controller
             'media_path' => $clip->media_path,
             'is_generated' => $clip->is_generated,
         ]);
+
+        // O front cria a metade direita com id TEMPORÁRIO (split otimista):
+        // devolve os ids reais para reconciliar o estado local — sem isso,
+        // edições posteriores (trim/move) batem em id inexistente (404) e
+        // o autosave ignora o clip para sempre
+        if ($request->wantsJson()) {
+            return response()->json([
+                'left_id' => $clip->id,
+                'right_id' => $rightClip->id,
+            ]);
+        }
 
         return back();
     }

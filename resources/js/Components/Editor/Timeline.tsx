@@ -32,9 +32,11 @@ import {
     Piano,
     Layers,
     ListMusic,
+    Minus,
     Trash2,
     UserRoundPlus,
     ListPlus,
+    X,
 } from 'lucide-react';
 import {
     MouseEvent as ReactMouseEvent,
@@ -44,6 +46,7 @@ import {
     useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatTimeWithMs, type ExportRange, type TimelineMarkerData } from '@/Components/Editor/editorTypes';
 
 export interface TrackClipData {
     id: number;
@@ -125,6 +128,15 @@ interface TimelineProps {
     onDeleteClip: (trackId: number, clipId: number) => void;
     voiceNames: Record<number, string>;
     voiceAvatars: Record<number, string>;
+    /** Marcadores do capítulo (linha azul nomeada; pedido do dono, 20/11/2026). */
+    markers?: TimelineMarkerData[];
+    /** Cria marcador no tempo indicado (modal de nome abre no próprio Timeline). */
+    onCreateMarker?: (time: number, name: string) => void;
+    onDeleteMarker?: (id: number) => void;
+    /** Trecho selecionado (inicial/final) — o único exportado. */
+    exportRange?: ExportRange | null;
+    /** Atualiza/limpa o trecho selecionado (null limpa). */
+    onExportRangeChange?: (range: ExportRange | null) => void;
 }
 
 const TYPE_CONFIG = {
@@ -135,19 +147,15 @@ const TYPE_CONFIG = {
 
 const TRACK_HEADER_WIDTH = 230;
 
+/** Limites do zoom da timeline (px por segundo): 8 ≈ visão geral longa,
+ * 300 ≈ precisão de milissegundos ao cortar. */
+const PSS_MIN = 8;
+const PSS_MAX = 300;
+
 function formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = Math.floor(seconds % 60);
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function formatTimeWithMs(seconds: number): string {
-    if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
-    const ms = Math.round((seconds % 1) * 1000);
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
 }
 
 function TimeRuler({ duration, pixelsPerSecond }: { duration: number; pixelsPerSecond: number }) {
@@ -720,6 +728,11 @@ export default function Timeline({
     onDeleteClip,
     voiceNames,
     voiceAvatars,
+    markers = [],
+    onCreateMarker,
+    onDeleteMarker,
+    exportRange = null,
+    onExportRangeChange,
 }: TimelineProps) {
     const { t } = useTranslation('translation', {keyPrefix: 'timeline'});
     const sensors = useSensors(
@@ -730,6 +743,33 @@ export default function Timeline({
 
     const [activeTrackId, setActiveTrackId] = useState<number | null>(null);
     const scrollRef = useRef<HTMLDivElement | null>(null);
+
+    // ---- Zoom do tempo (pedido do dono, 20/11/2026): expande/reduz a
+    // faixa de tempo visível — mais zoom = mais precisão ao cortar ----
+    const [pss, setPss] = useState(() => {
+        const stored = Number(window.localStorage.getItem('fishdub.editor.pixelsPerSecond'));
+        return Number.isFinite(stored) && stored >= PSS_MIN && stored <= PSS_MAX
+            ? stored
+            : pixelsPerSecond;
+    });
+    const changeZoom = (next: number) => {
+        const clamped = Math.max(PSS_MIN, Math.min(PSS_MAX, Math.round(next)));
+        setPss(clamped);
+        window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
+    };
+
+    // ---- Seleção do trecho exportado (inicial/final) arrastando a régua ----
+    const [rangeDraft, setRangeDraft] = useState<ExportRange | null>(null);
+    const rangeDragRef = useRef<{
+        mode: 'new' | 'start' | 'end';
+        anchorTime: number;
+        moved: boolean;
+    } | null>(null);
+
+    // ---- Modal de nome do marcador ----
+    const [markerModal, setMarkerModal] = useState<{ time: number; draft: string } | null>(null);
+    const [rulerContextMenu, setRulerContextMenu] = useState<{ x: number; y: number; time: number } | null>(null);
+    const [markerContextMenu, setMarkerContextMenu] = useState<{ x: number; y: number; marker: TimelineMarkerData } | null>(null);
     const [contextMenu, setContextMenu] = useState<{
         x: number;
         y: number;
@@ -751,7 +791,7 @@ export default function Timeline({
     const activeTrack = tracks.find((t) => t.id === activeTrackId) ?? null;
     const visibleTracks = tracks.filter((t) => t.type !== 'video');
 
-    const timelineWidth = Math.max(duration * pixelsPerSecond, 600);
+    const timelineWidth = Math.max(duration * pss, 600);
 
     // Scroll do mouse rola a timeline na horizontal (pedido do dono,
     // 07/11/2026): pra baixo avança, pra cima retrocede. Listener nativo
@@ -782,6 +822,60 @@ export default function Timeline({
         return () => el.removeEventListener('wheel', onWheel);
     }, []);
 
+    // Tempo sob o cursor na régua (mesmo referencial do seek)
+    const timeFromRulerX = (clientX: number): number => {
+        const rulerEl = document.getElementById('timeline-ruler-container');
+        if (!rulerEl) return 0;
+        const x = clientX - rulerEl.getBoundingClientRect().left;
+
+        return Math.max(0, Math.min(duration, x / pss));
+    };
+
+    // ---- Seleção do trecho exportado (pedido do dono, 20/11/2026):
+    // mousedown na régua inicia; arrastar desenha o trecho; soltar confirma
+    // (clique simples continua só seek). Handles do trecho já salvo
+    // ajustam a borda correspondente.
+    const beginRangeDrag = (mode: 'new' | 'start' | 'end', anchorTime: number) => {
+        const base = exportRange ?? { start: anchorTime, end: anchorTime };
+        rangeDragRef.current = { mode, anchorTime, moved: false };
+        setRangeDraft(mode === 'new' ? { start: anchorTime, end: anchorTime } : { ...base });
+
+        const onMove = (e: MouseEvent) => {
+            const drag = rangeDragRef.current;
+            if (!drag) return;
+            drag.moved = true;
+            const time = timeFromRulerX(e.clientX);
+            if (drag.mode === 'start') {
+                setRangeDraft({ start: Math.min(time, base.end), end: base.end });
+            } else if (drag.mode === 'end') {
+                setRangeDraft({ start: base.start, end: Math.max(time, base.start) });
+            } else {
+                setRangeDraft({ start: Math.min(drag.anchorTime, time), end: Math.max(drag.anchorTime, time) });
+            }
+        };
+        const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+            const drag = rangeDragRef.current;
+            rangeDragRef.current = null;
+            setRangeDraft((draft) => {
+                // Clique simples (sem arrastar) na régua = só seek; trecho
+                // pequeno demais não seleciona (reclique sem drag limpa)
+                if (!drag || !drag.moved || !draft || draft.end - draft.start < 0.05) {
+                    if (drag?.mode === 'new') onExportRangeChange?.(null);
+                    return null;
+                }
+                onExportRangeChange?.({
+                    start: Math.round(draft.start * 1000) / 1000,
+                    end: Math.round(draft.end * 1000) / 1000,
+                });
+                return null;
+            });
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    };
+
     const handleDragStart = (event: DragStartEvent) => {
         setActiveTrackId(event.active.id as number);
     };
@@ -809,11 +903,17 @@ export default function Timeline({
         // tempo clicado na timeline (mesmo cálculo do seek)
         const scrollEl = document.getElementById('timeline-scroll');
         const scrollLeft = scrollEl?.scrollLeft ?? 0;
-        const clickedTime = Math.max(0, e.clientX - (scrollEl?.getBoundingClientRect().left ?? 0) + scrollLeft - TRACK_HEADER_WIDTH) / pixelsPerSecond;
+        const clickedTime = Math.max(0, e.clientX - (scrollEl?.getBoundingClientRect().left ?? 0) + scrollLeft - TRACK_HEADER_WIDTH) / pss;
         setContextMenu({ x: e.clientX, y: e.clientY, track, clickedTime: Math.min(clickedTime, duration) });
     };
 
     const closeContextMenu = () => setContextMenu(null);
+
+    // Menu de contexto da RÉGUA: criar marcador no tempo clicado
+    const handleRulerContextMenu = (e: ReactMouseEvent) => {
+        e.preventDefault();
+        setRulerContextMenu({ x: e.clientX, y: e.clientY, time: timeFromRulerX(e.clientX) });
+    };
 
     const closeClipContextMenu = () => setClipContextMenu(null);
 
@@ -829,6 +929,14 @@ export default function Timeline({
         const isEmpty = track.clips.length === 0;
 
         const items: ContextMenuItem[] = [];
+
+        // Marcador da timeline (pedido do dono, 20/11/2026): botão direito
+        // em qualquer ponto → cria no tempo clicado
+        items.push({
+            label: t('marker_menu_create'),
+            icon: <Plus size={15} />,
+            onSelect: () => setMarkerModal({ time: contextMenu.clickedTime, draft: '' }),
+        });
 
         if (track.type === 'subtitle') {
             items.push({
@@ -1024,6 +1132,55 @@ export default function Timeline({
                     {t('toolbar_hint')}
                 </span>
                 <div id="timeline-toolbar-actions" className="ml-auto flex items-center gap-1">
+                    {/* Zoom do tempo (pedido do dono, 20/11/2026): expande/reduz
+                    a faixa de tempo visível — mais zoom, mais precisão ao cortar */}
+                    <div className="mr-2 flex items-center gap-1.5 border-r border-white/10 pr-3">
+                        <button
+                            type="button"
+                            onClick={() => changeZoom(pss / 1.5)}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
+                            title={t('zoom_out_title')}
+                        >
+                            <Minus size={13} />
+                        </button>
+                        <input
+                            id="timeline-zoom"
+                            type="range"
+                            min={PSS_MIN}
+                            max={PSS_MAX}
+                            step={1}
+                            value={pss}
+                            onChange={(e) => changeZoom(Number(e.target.value))}
+                            className="w-24 accent-sky-500"
+                            title={t('zoom_label')}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => changeZoom(pss * 1.5)}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
+                            title={t('zoom_in_title')}
+                        >
+                            <Plus size={13} />
+                        </button>
+                    </div>
+
+                    {exportRange && (
+                        <span
+                            id="timeline-export-range-chip"
+                            className="mr-2 flex items-center gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 px-2 py-1 text-[11px] font-medium text-blue-300"
+                        >
+                            {t('range_chip', { start: formatTimeWithMs(exportRange.start), end: formatTimeWithMs(exportRange.end) })}
+                            <button
+                                type="button"
+                                onClick={() => onExportRangeChange?.(null)}
+                                className="text-blue-300 transition hover:text-white"
+                                title={t('range_clear_title')}
+                            >
+                                <X size={12} />
+                            </button>
+                        </span>
+                    )}
+
                     <button
                         onClick={() => onAddTrack('audio')}
                         className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-emerald-400 transition hover:bg-emerald-500/10"
@@ -1067,7 +1224,7 @@ export default function Timeline({
                             if (!rulerEl) return;
                             const rulerRect = rulerEl.getBoundingClientRect();
                             const x = e.clientX - rulerRect.left;
-                            const time = Math.max(0, Math.min(duration, x / pixelsPerSecond));
+                            const time = Math.max(0, Math.min(duration, x / pss));
                             onSeek(Math.round(time * 1000) / 1000);
                         }}
                     >
@@ -1090,14 +1247,24 @@ export default function Timeline({
                                     className="sticky left-0 z-50 shrink-0 border-r border-white/10 bg-gray-900"
                                     style={{ width: `${TRACK_HEADER_WIDTH}px` }}
                                 />
-                                <div id="timeline-ruler-container" className="relative" style={{ width: `${timelineWidth}px` }}>
-                                <TimeRuler duration={duration} pixelsPerSecond={pixelsPerSecond} />
+                                <div
+                                    id="timeline-ruler-container"
+                                    className="relative cursor-text"
+                                    style={{ width: `${timelineWidth}px` }}
+                                    onMouseDown={(e) => {
+                                        if (e.button !== 0) return;
+                                        // arraste na régua seleciona o trecho exportado; clique simples segue só seek
+                                        beginRangeDrag('new', timeFromRulerX(e.clientX));
+                                    }}
+                                    onContextMenu={handleRulerContextMenu}
+                                >
+                                <TimeRuler duration={duration} pixelsPerSecond={pss} />
                                 {/* Marcador do playhead na régua */}
                                 <div
                                     id="timeline-ruler-playhead"
                                     className="pointer-events-none absolute"
                                     style={{
-                                        left: `${currentTime * pixelsPerSecond}px`,
+                                        left: `${currentTime * pss}px`,
                                         top: 0,
                                         bottom: 0,
                                         width: 2,
@@ -1122,7 +1289,7 @@ export default function Timeline({
                                 <SortableTrackRow
                                     key={track.id}
                                     track={track}
-                                    pixelsPerSecond={pixelsPerSecond}
+                                    pixelsPerSecond={pss}
                                     onDropFile={onDropFile}
                                     stsDisabled={!hybridStsEnabled}
                                     onMoveClip={(clipId, newStart) =>
@@ -1161,12 +1328,87 @@ export default function Timeline({
                             ))}
                             </SortableContext>
 
+                            {/* Trecho selecionado para exportação (inicial/final):
+                            moldura azul ponta a ponta; durante o arraste mostra
+                            o preview; bordas com handle de ajuste quando salvo */}
+                            {(() => {
+                                const range = rangeDraft ?? exportRange;
+                                if (!range) return null;
+                                return (
+                                    <div
+                                        id="timeline-export-range"
+                                        className="pointer-events-none absolute top-0 bottom-0"
+                                        style={{
+                                            left: `${TRACK_HEADER_WIDTH + range.start * pss}px`,
+                                            width: `${Math.max(2, (range.end - range.start) * pss)}px`,
+                                            backgroundColor: 'rgba(59,130,246,0.12)',
+                                            borderLeft: '2px solid rgb(59,130,246)',
+                                            borderRight: '2px solid rgb(59,130,246)',
+                                            zIndex: 35,
+                                        }}
+                                    />
+                                );
+                            })()}
+                            {exportRange && !rangeDraft && (
+                                <>
+                                    <div
+                                        id="timeline-export-range-handle-start"
+                                        className="absolute top-0 bottom-0 w-2 cursor-col-resize"
+                                        style={{ left: `${TRACK_HEADER_WIDTH + exportRange.start * pss - 5}px`, zIndex: 36 }}
+                                        onMouseDown={(e) => {
+                                            if (e.button !== 0) return;
+                                            e.stopPropagation();
+                                            beginRangeDrag('start', timeFromRulerX(e.clientX));
+                                        }}
+                                    />
+                                    <div
+                                        id="timeline-export-range-handle-end"
+                                        className="absolute top-0 bottom-0 w-2 cursor-col-resize"
+                                        style={{ left: `${TRACK_HEADER_WIDTH + exportRange.end * pss - 5}px`, zIndex: 36 }}
+                                        onMouseDown={(e) => {
+                                            if (e.button !== 0) return;
+                                            e.stopPropagation();
+                                            beginRangeDrag('end', timeFromRulerX(e.clientX));
+                                        }}
+                                    />
+                                </>
+                            )}
+
+                            {/* Marcadores (pedido do dono, 20/11/2026): linha azul
+                            ponta a ponta (a vermelha é o playhead), flag no topo e
+                            nome no hover; botão direito remove */}
+                            {markers.map((marker) => (
+                                <div
+                                    key={marker.id}
+                                    id={`timeline-marker-${marker.id}`}
+                                    className="group pointer-events-auto absolute top-0 bottom-0"
+                                    style={{
+                                        left: `${TRACK_HEADER_WIDTH + marker.time * pss}px`,
+                                        width: '2px',
+                                        backgroundColor: 'rgb(59,130,246)',
+                                        zIndex: 38,
+                                    }}
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        setMarkerContextMenu({ x: e.clientX, y: e.clientY, marker });
+                                    }}
+                                >
+                                    <div className="absolute -left-[5px] top-0 h-0 w-0 border-x-[6px] border-t-[8px] border-x-transparent border-t-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.8)]" />
+                                    <span
+                                        id={`timeline-marker-tooltip-${marker.id}`}
+                                        className="pointer-events-none absolute left-1/2 top-2 z-50 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-black px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block"
+                                    >
+                                        {marker.name}
+                                    </span>
+                                </div>
+                            ))}
+
                             {/* Playhead */}
                             <div
                             id="timeline-playhead"
                             className="pointer-events-none absolute top-0 bottom-0"
                             style={{
-                                left: `${TRACK_HEADER_WIDTH + currentTime * pixelsPerSecond}px`,
+                                left: `${TRACK_HEADER_WIDTH + currentTime * pss}px`,
                                 width: '2px',
                                 backgroundColor: 'rgb(239 68 68)',
                                 zIndex: 40,
@@ -1235,6 +1477,98 @@ export default function Timeline({
                     items={audioClipMenuItems()}
                     onClose={closeClipContextMenu}
                 />
+            )}
+
+            {rulerContextMenu && (
+                <ContextMenu
+                    x={rulerContextMenu.x}
+                    y={rulerContextMenu.y}
+                    items={[
+                        {
+                            label: t('marker_menu_create'),
+                            icon: <Plus size={15} />,
+                            onSelect: () => {
+                                setMarkerModal({ time: rulerContextMenu.time, draft: '' });
+                                setRulerContextMenu(null);
+                            },
+                        },
+                    ]}
+                    onClose={() => setRulerContextMenu(null)}
+                />
+            )}
+
+            {markerContextMenu && (
+                <ContextMenu
+                    x={markerContextMenu.x}
+                    y={markerContextMenu.y}
+                    items={[
+                        {
+                            label: t('marker_menu_delete'),
+                            icon: <Trash2 size={15} />,
+                            onSelect: () => {
+                                onDeleteMarker?.(markerContextMenu.marker.id);
+                                setMarkerContextMenu(null);
+                            },
+                        },
+                    ]}
+                    onClose={() => setMarkerContextMenu(null)}
+                />
+            )}
+
+            {markerModal && (
+                <div
+                    id="marker-modal-backdrop"
+                    className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/70"
+                    onClick={() => setMarkerModal(null)}
+                >
+                    <div
+                        id="marker-modal"
+                        className="w-96 rounded-xl border border-white/10 bg-gray-800 p-6 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3 className="text-lg font-bold text-white">
+                            {t('marker_modal_title')}
+                        </h3>
+                        <p className="mt-1 text-xs tabular-nums text-gray-400">
+                            {formatTimeWithMs(markerModal.time)}
+                        </p>
+                        <input
+                            id="marker-name-input"
+                            type="text"
+                            value={markerModal.draft}
+                            onChange={(e) => setMarkerModal({ ...markerModal, draft: e.target.value })}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && markerModal.draft.trim()) {
+                                    onCreateMarker?.(markerModal.time, markerModal.draft.trim());
+                                    setMarkerModal(null);
+                                }
+                            }}
+                            placeholder={t('marker_name_placeholder')}
+                            autoFocus
+                            className="mt-4 block w-full rounded-md border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-sky-500 focus:outline-none"
+                        />
+                        <div className="mt-4 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setMarkerModal(null)}
+                                className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-white/5"
+                            >
+                                {t('cancel')}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={!markerModal.draft.trim()}
+                                onClick={() => {
+                                    onCreateMarker?.(markerModal.time, markerModal.draft.trim());
+                                    setMarkerModal(null);
+                                }}
+                                className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-gray-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                {t('save')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {editingClip && (

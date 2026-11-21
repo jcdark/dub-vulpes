@@ -57,8 +57,17 @@ class MixdownChapterAudio implements ShouldQueue
             $bitDepth = $settings['audio_bit_depth'];
         }
 
-        // contêiner só restringe o vídeo: mixdown sai sempre no codec escolhido
-        $mix = ChapterAudioMix::build($chapter, 0, $sampleRate);
+        // contêiner só restringe o vídeo: mixdown sai sempre no codec escolhido;
+        // com trecho exportado (seleção da timeline), os delays ficam relativos
+        // ao início do trecho e a duração total é limitada com -t
+        $range = $this->export->meta['range'] ?? null;
+        $rangeStart = isset($range['start']) && is_numeric($range['start']) ? max(0.0, (float) $range['start']) : null;
+        $rangeEnd = isset($range['end']) && is_numeric($range['end']) ? (float) $range['end'] : null;
+        $rangeDuration = $rangeStart !== null && $rangeEnd !== null && $rangeEnd > $rangeStart
+            ? $rangeEnd - $rangeStart
+            : null;
+
+        $mix = ChapterAudioMix::build($chapter, 0, $sampleRate, $rangeStart, $rangeEnd);
 
         if ($mix === null) {
             $this->export->update([
@@ -99,7 +108,11 @@ class MixdownChapterAudio implements ShouldQueue
                     (string) $sampleRate,
                     $bitDepth,
                 ),
-                ['-ac', '2', $tmpOut],
+                ['-ac', '2'],
+                // Trecho: limita a duração do mix (double protection — o
+                // atrim final do filter_complex já recorta)
+                $rangeDuration !== null ? ['-t', (string) $rangeDuration] : [],
+                [$tmpOut],
             );
 
             (new Process($command))->setTimeout($this->timeout)->mustRun();
