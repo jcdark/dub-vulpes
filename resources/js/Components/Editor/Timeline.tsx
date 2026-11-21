@@ -758,6 +758,32 @@ export default function Timeline({
         window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
     };
 
+    // Atalhos de zoom (pedido do dono, 21/11/2026): + aumenta, - diminui —
+    // mesmos passos dos botões. Ignora digitação em campos de texto
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+
+            if (e.key === '+' || e.key === '=' || e.key === 'Add') {
+                setPss((current) => {
+                    const clamped = Math.max(PSS_MIN, Math.min(PSS_MAX, Math.round(current * 1.5)));
+                    window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
+                    return clamped;
+                });
+            } else if (e.key === '-' || e.key === 'Subtract') {
+                setPss((current) => {
+                    const clamped = Math.max(PSS_MIN, Math.min(PSS_MAX, Math.round(current / 1.5)));
+                    window.localStorage.setItem('fishdub.editor.pixelsPerSecond', String(clamped));
+                    return clamped;
+                });
+            }
+        };
+        window.addEventListener('keydown', onKey);
+
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     // ---- Seleção do trecho exportado (inicial/final) arrastando a régua ----
     const [rangeDraft, setRangeDraft] = useState<ExportRange | null>(null);
     const rangeDragRef = useRef<{
@@ -1139,7 +1165,7 @@ export default function Timeline({
                             type="button"
                             onClick={() => changeZoom(pss / 1.5)}
                             className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
-                            title={t('zoom_out_title')}
+                            title={`${t('zoom_out_title')} (−)`}
                         >
                             <Minus size={13} />
                         </button>
@@ -1158,7 +1184,7 @@ export default function Timeline({
                             type="button"
                             onClick={() => changeZoom(pss * 1.5)}
                             className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 transition hover:bg-white/10 hover:text-white"
-                            title={t('zoom_in_title')}
+                            title={`${t('zoom_in_title')} (+)`}
                         >
                             <Plus size={13} />
                         </button>
