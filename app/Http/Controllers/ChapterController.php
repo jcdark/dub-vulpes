@@ -421,7 +421,12 @@ class ChapterController extends Controller
             ->where('status', 'processing')
             ->first();
         if ($pending) {
-            return response()->json($this->mixdownPayload($pending));
+            // Órfão (worker reiniciado no meio do job): não trava para sempre
+            if ($pending->updated_at->lt(now()->subHours(2))) {
+                $pending->update(['status' => 'failed', 'error' => 'Interrompido por reinício do worker — exporte novamente.', 'completed_at' => now()]);
+            } else {
+                return response()->json($this->mixdownPayload($pending));
+            }
         }
 
         $validated = $request->validate([
@@ -511,7 +516,12 @@ class ChapterController extends Controller
             ->where('status', 'processing')
             ->first();
         if ($pending) {
-            return response()->json($this->videoExportPayload($pending));
+            // Órfão (worker reiniciado no meio do job): não trava para sempre
+            if ($pending->updated_at->lt(now()->subHours(2))) {
+                $pending->update(['status' => 'failed', 'error' => 'Interrompido por reinício do worker — exporte novamente.', 'completed_at' => now()]);
+            } else {
+                return response()->json($this->videoExportPayload($pending));
+            }
         }
 
         $validated = $request->validate([

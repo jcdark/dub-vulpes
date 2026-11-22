@@ -120,10 +120,10 @@ class ChapterAudioMix
                         fn ($n) => "[m{$idx}s{$n}]",
                         range(0, $usage - 1),
                     ));
-                    $filters[] = "movie=filename={$relPath}[m{$idx}base];"
+                    $filters[] = "movie=filename={$relPath}:streams=a[m{$idx}base];"
                         ."[m{$idx}base]aformat=sample_rates={$sampleRate}:channel_layouts=stereo,asplit={$usage}{$outs}";
                 } else {
-                    $filters[] = "movie=filename={$relPath}[m{$idx}base];"
+                    $filters[] = "movie=filename={$relPath}:streams=a[m{$idx}base];"
                         ."[m{$idx}base]aformat=sample_rates={$sampleRate}:channel_layouts=stereo[m{$idx}s0]";
                 }
             }
