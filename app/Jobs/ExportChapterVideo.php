@@ -117,6 +117,10 @@ class ExportChapterVideo implements ShouldQueue
             $lastUpdate = 0;
             $stderr = '';
             $process = new Process($command);
+            // Os `movie` do filtro usam caminhos relativos ao disco public
+            if ($mix !== null) {
+                $process->setWorkingDirectory($mix['cwd']);
+            }
             $process->setTimeout($this->timeout);
             $process->run(function (string $type, string $buffer) use ($export, $totalFrames, &$lastUpdate, &$stderr): void {
                 if ($type === Process::ERR) {

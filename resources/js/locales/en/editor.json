@@ -79,7 +79,10 @@
         "uploading": "Uploading...",
         "upload_video": "Upload Video",
         "reduce_video": "Reduce video (more space for the timeline)",
-        "expand_video": "Expand video"
+        "expand_video": "Expand video",
+        "markers_title": "Go to a marker",
+        "markers_label": "Markers",
+        "markers_empty": "No markers yet — right-click the timeline."
     },
     "transport": {
         "play_tooltip": "Play (Space)",

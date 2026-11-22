@@ -138,6 +138,11 @@ interface TimelineProps {
     exportRange?: ExportRange | null;
     /** Atualiza/limpa o trecho selecionado (null limpa). */
     onExportRangeChange?: (range: ExportRange | null) => void;
+    /**
+     * "Levar a timeline até este tempo" (lista de marcadores): cada nonce
+     * dispara uma centralização da viewport no tempo indicado.
+     */
+    focusTime?: { time: number; nonce: number } | null;
 }
 
 const TYPE_CONFIG = {
@@ -734,6 +739,7 @@ export default function Timeline({
     onDeleteMarker,
     exportRange = null,
     onExportRangeChange,
+    focusTime = null,
 }: TimelineProps) {
     const { t } = useTranslation('translation', {keyPrefix: 'timeline'});
     const sensors = useSensors(
@@ -806,6 +812,18 @@ export default function Timeline({
         const rest = total - (inner?.scrollLeft ?? 0);
         if (outer) outer.scrollLeft = Math.max(0, rest);
     }, [pss]);
+
+    // "Ir para o marcador" (lista no transporte): centraliza a viewport no
+    // tempo pedido — o clique no dropdown chama o seek e este efeito rola
+    useEffect(() => {
+        if (!focusTime) return;
+        const outer = scrollRef.current;
+        if (!outer) return;
+        const inner = outer.querySelector<HTMLElement>('#timeline-tracks-scroll');
+        const target = Math.max(0, TRACK_HEADER_WIDTH + focusTime.time * pss - outer.clientWidth / 2);
+        if (inner) inner.scrollLeft = target;
+        outer.scrollLeft = Math.max(0, target - (inner?.scrollLeft ?? 0));
+    }, [focusTime?.nonce, pss, focusTime]);
 
     // Atalhos de zoom (pedido do dono, 21/11/2026): + aumenta, - diminui —
     // mesmos passos dos botões. Ignora digitação em campos de texto
@@ -1479,30 +1497,34 @@ export default function Timeline({
 
                             {/* Marcadores (pedido do dono, 20/11/2026): linha azul
                             ponta a ponta (a vermelha é o playhead), flag no topo e
-                            nome no hover; botão direito remove */}
+                            TAG com o nome SEMPRE visível (acima da régua) + tooltip
+                            nativo com o tempo; botão direito remove. O wrapper tem
+                            12px de largura para o hover/menu acertarem (a linha é
+                            só de 2px — hover nela era impossível, bug do 22/11) */}
                             {markers.map((marker) => (
                                 <div
                                     key={marker.id}
                                     id={`timeline-marker-${marker.id}`}
-                                    className="group pointer-events-auto absolute top-0 bottom-0"
+                                    className="pointer-events-auto absolute top-0 bottom-0"
                                     style={{
-                                        left: `${TRACK_HEADER_WIDTH + marker.time * pss}px`,
-                                        width: '2px',
-                                        backgroundColor: 'rgb(59,130,246)',
-                                        zIndex: 38,
+                                        left: `${TRACK_HEADER_WIDTH + marker.time * pss - 6}px`,
+                                        width: '12px',
+                                        zIndex: 55,
                                     }}
+                                    title={`${marker.name} — ${formatTimeWithMs(marker.time)}`}
                                     onContextMenu={(e) => {
                                         e.preventDefault();
                                         setMarkerContextMenu({ x: e.clientX, y: e.clientY, marker });
                                     }}
                                 >
-                                    <div className="absolute -left-[5px] top-0 h-0 w-0 border-x-[6px] border-t-[8px] border-x-transparent border-t-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.8)]" />
-                                    <span
-                                        id={`timeline-marker-tooltip-${marker.id}`}
-                                        className="pointer-events-none absolute left-1/2 top-2 z-50 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-black px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block"
-                                    >
+                                    {/* linha azul ponta a ponta */}
+                                    <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-blue-500" />
+                                    {/* flag no topo */}
+                                    <div className="absolute left-1/2 top-0 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[8px] border-x-transparent border-t-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.8)]" />
+                                    {/* tag com o nome — sempre visível */}
+                                    <div className="absolute left-1/2 top-2 w-max max-w-36 -translate-x-1/2 truncate rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white shadow">
                                         {marker.name}
-                                    </span>
+                                    </div>
                                 </div>
                             ))}
 

@@ -1,7 +1,7 @@
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
-import {formatTimeWithMs} from '@/Components/Editor/editorTypes';
-import {Film, Maximize2, Minimize2, Pause, Play, Trash2, Upload} from 'lucide-react';
+import {formatTimeWithMs, type TimelineMarkerData} from '@/Components/Editor/editorTypes';
+import {Bookmark, Film, Maximize2, Minimize2, Pause, Play, Trash2, Upload} from 'lucide-react';
 import {useState, type ChangeEvent, type ReactNode, type RefObject} from 'react';
 import {useTranslation} from 'react-i18next';
 
@@ -16,6 +16,10 @@ interface EditorPlayerProps {
     currentTime: number;
     duration: number;
     isPlaying: boolean;
+    /** Marcadores do capítulo — lista no transporte (pedido do dono, 22/11/2026). */
+    markers?: TimelineMarkerData[];
+    /** Clique num marcador da lista: seek + centraliza a timeline. */
+    onSeekMarker?: (time: number) => void;
     /** Legenda ativa no playhead (exibida sobre o vídeo). */
     activeSubtitle: string | null;
     uploading: boolean;
@@ -40,6 +44,8 @@ export default function EditorPlayer({
     currentTime,
     duration,
     isPlaying,
+    markers = [],
+    onSeekMarker,
     activeSubtitle,
     uploading,
     videoError,
@@ -69,6 +75,9 @@ export default function EditorPlayer({
     // largura intrínseca e o container cortava. Com aspect-ratio explícito
     // a caixa acompanha o vídeo e o object-contain garante imagem inteira.
     const [aspect, setAspect] = useState<number | null>(null);
+
+    // Lista de marcadores do transporte (dropdown acima do botão)
+    const [markersOpen, setMarkersOpen] = useState(false);
 
     return (
         <div id="player-section" className={`flex shrink-0 flex-col ${compact ? 'h-[28vh]' : 'h-[45vh]'}`}>
@@ -179,9 +188,61 @@ export default function EditorPlayer({
                         </button>
                     )}
 
+                    {/* Lista de marcadores (pedido do dono, 22/11/2026): nome +
+                    tempo; o clique leva a timeline até o ponto salvo */}
+                    <div className="ml-auto relative">
+                        <button
+                            id="player-markers-button"
+                            onClick={() => setMarkersOpen((v) => !v)}
+                            className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-blue-300 transition hover:bg-blue-500/10"
+                            title={t('editor.player.markers_title')}
+                        >
+                            <Bookmark size={14} />
+                            {t('editor.player.markers_label')}
+                        </button>
+                        {markersOpen && (
+                            <>
+                                <div className="fixed inset-0 z-[60]" onClick={() => setMarkersOpen(false)} />
+                                <div
+                                    id="player-markers-list"
+                                    className="absolute bottom-full right-0 z-[61] mb-2 w-72 overflow-hidden rounded-lg border border-white/10 bg-gray-900 shadow-2xl"
+                                >
+                                    {markers.length === 0 ? (
+                                        <p className="px-4 py-3 text-xs text-gray-500">
+                                            {t('editor.player.markers_empty')}
+                                        </p>
+                                    ) : (
+                                        <ul className="max-h-56 overflow-y-auto">
+                                            {markers.map((marker) => (
+                                                <li key={marker.id}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            onSeekMarker?.(marker.time);
+                                                            setMarkersOpen(false);
+                                                        }}
+                                                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition hover:bg-white/5"
+                                                    >
+                                                        <Bookmark size={13} className="shrink-0 text-blue-400" />
+                                                        <span className="min-w-0 flex-1 truncate text-gray-200">
+                                                            {marker.name}
+                                                        </span>
+                                                        <span className="shrink-0 text-xs tabular-nums text-gray-500">
+                                                            {formatTimeWithMs(marker.time)}
+                                                        </span>
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </div>
+
                     <button
                         onClick={onRemoveVideo}
-                        className="ml-auto flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-red-400 transition hover:bg-red-500/10"
+                        className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-red-400 transition hover:bg-red-500/10"
                         title={t('editor.transport.remove_video_tooltip')}
                     >
                         <Trash2 size={14} />

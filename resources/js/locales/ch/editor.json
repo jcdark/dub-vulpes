@@ -79,7 +79,10 @@
         "uploading": "上传中...",
         "upload_video": "上传视频",
         "reduce_video": "缩小视频（为时间线留出更多空间）",
-        "expand_video": "放大视频"
+        "expand_video": "放大视频",
+        "markers_title": "跳转到标记",
+        "markers_label": "标记",
+        "markers_empty": "暂无标记 — 右键点击时间线。"
     },
     "transport": {
         "play_tooltip": "播放（空格）",

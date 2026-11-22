@@ -79,7 +79,10 @@
         "uploading": "Téléversement...",
         "upload_video": "Téléverser la Vidéo",
         "reduce_video": "Réduire la vidéo (plus d'espace pour la timeline)",
-        "expand_video": "Agrandir la vidéo"
+        "expand_video": "Agrandir la vidéo",
+        "markers_title": "Aller à un marqueur",
+        "markers_label": "Marqueurs",
+        "markers_empty": "Aucun marqueur — clic droit sur la timeline."
     },
     "transport": {
         "play_tooltip": "Lire (Espace)",

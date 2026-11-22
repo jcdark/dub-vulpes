@@ -228,10 +228,14 @@ class TimelineMarkersAndRangeTest extends TestCase
         $mix = \App\Services\ChapterAudioMix::build($chapter->refresh(), 0, 44100, 50, 150);
 
         $this->assertNotNull($mix);
-        // Só mídias intersectadas viram input
-        $this->assertCount(2, $mix['inputs']);
-        $this->assertStringContainsString('dentro.mp3', $mix['inputs'][0]);
-        $this->assertStringContainsString('meio.mp3', $mix['inputs'][1]);
+        // Mídias entram via movie DENTRO do filtro (sem `-i` na linha de
+        // comando — ela estourava o limite do Windows com dezenas de inputs)
+        $this->assertSame([], $mix['inputs']);
+        $this->assertStringContainsString('movie=filename=audio/dentro.mp3', $mix['filter_complex']);
+        $this->assertStringContainsString('movie=filename=audio/meio.mp3', $mix['filter_complex']);
+        $this->assertStringNotContainsString('fora.mp3', $mix['filter_complex']);
+        // O ffmpeg precisa rodar com o disco public como cwd
+        $this->assertSame(Storage::disk('public')->path('/'), $mix['cwd']);
 
         // Clip que atravessa o fim: janela da mídia recortada (offset 10,
         // duração visível 70) e delay relativo ao início do trecho (80-50)

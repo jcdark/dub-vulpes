@@ -79,7 +79,10 @@
         "uploading": "Subiendo...",
         "upload_video": "Cargar Video",
         "reduce_video": "Reducir video (más espacio para la línea de tiempo)",
-        "expand_video": "Ampliar video"
+        "expand_video": "Ampliar video",
+        "markers_title": "Ir a un marcador",
+        "markers_label": "Marcadores",
+        "markers_empty": "Sin marcadores — clic derecho en la línea de tiempo."
     },
     "transport": {
         "play_tooltip": "Reproducir (Espacio)",

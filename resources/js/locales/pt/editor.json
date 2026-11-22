@@ -79,7 +79,10 @@
         "uploading": "Enviando...",
         "upload_video": "Carregar Vídeo",
         "reduce_video": "Reduzir vídeo (mais espaço para a timeline)",
-        "expand_video": "Ampliar vídeo"
+        "expand_video": "Ampliar vídeo",
+        "markers_title": "Ir para um marcador",
+        "markers_label": "Marcadores",
+        "markers_empty": "Nenhum marcador criado — botão direito na timeline."
     },
     "transport": {
         "play_tooltip": "Reproduzir (Espaço)",

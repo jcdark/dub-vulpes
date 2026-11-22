@@ -115,7 +115,11 @@ class MixdownChapterAudio implements ShouldQueue
                 [$tmpOut],
             );
 
-            (new Process($command))->setTimeout($this->timeout)->mustRun();
+            // Os `movie` do filtro usam caminhos relativos ao disco public
+            (new Process($command))
+                ->setWorkingDirectory($mix['cwd'])
+                ->setTimeout($this->timeout)
+                ->mustRun();
 
             $relativePath = "projects/{$chapter->project_id}/chapters/{$chapter->id}/exports/"
                 .Str::slug($chapter->name).'-mixdown-'.$this->export->id.'.'.$ext;

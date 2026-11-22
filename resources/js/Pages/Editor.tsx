@@ -162,6 +162,13 @@ export default function Editor({
             .catch(() => {});
     };
 
+    // "Ir para o marcador" (lista do transporte): seek + a timeline centraliza
+    const [markerFocus, setMarkerFocus] = useState<{ time: number; nonce: number } | null>(null);
+    const seekToMarker = (time: number) => {
+        seekTo(time);
+        setMarkerFocus({ time, nonce: Date.now() });
+    };
+
     useEffect(() => {
         setLocalTracks(tracks);
     }, [tracks]);
@@ -1695,6 +1702,8 @@ export default function Editor({
                 chapter={chapter}
                 currentTime={currentTime}
                 duration={duration}
+                markers={markers}
+                onSeekMarker={seekToMarker}
                 isPlaying={isPlaying}
                 activeSubtitle={activeSubtitle}
                 uploading={uploading}
@@ -1740,6 +1749,7 @@ export default function Editor({
                     onDeleteMarker={deleteMarker}
                     exportRange={exportRange}
                     onExportRangeChange={setExportRange}
+                    focusTime={markerFocus}
                     onRename={renameTrack}
                     onVolumeChange={changeVolume}
                     onUpdateClip={updateClip}
