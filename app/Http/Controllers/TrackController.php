@@ -101,10 +101,13 @@ class TrackController extends Controller
         ]));
 
         // Reaproveita exportação concluída se a faixa não mudou E as opções
-        // pedidas são as mesmas (formato diferente = exportação nova)
+        // pedidas são as mesmas (formato diferente = exportação nova).
+        // Faixas importadas podem ter updated_at NULL — sem o guard o
+        // where('> NULL') lançava "Illegal operator and value combination"
+        // e o Salvar Áudio nem chegava ao ffmpeg (bug do 22/11/2026)
         $existing = TrackExport::where('track_id', $track->id)
             ->where('status', 'ready')
-            ->where('created_at', '>', $track->updated_at)
+            ->when($track->updated_at, fn ($q) => $q->where('created_at', '>', $track->updated_at))
             ->where('options', json_encode($options))
             ->first();
         if ($existing) {

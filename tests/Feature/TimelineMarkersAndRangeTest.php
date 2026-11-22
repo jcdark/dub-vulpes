@@ -211,6 +211,32 @@ class TimelineMarkersAndRangeTest extends TestCase
         $this->assertSame($clip->id, $clip->refresh()->id); // smoke: clip intacto
     }
 
+    // ---- Salvar Áudio de faixa: faixas importadas podem ter timestamps
+    // NULL — o cache de exportação não pode lançar
+    // "Illegal operator and value combination" (bug do 22/11/2026)
+
+    public function test_export_audio_funciona_com_faixa_sem_timestamps(): void
+    {
+        Bus::fake([\App\Jobs\ExportTrackAudio::class]);
+        [$user, $project, $chapter] = $this->seedChapter();
+        Storage::fake('public');
+        Storage::disk('public')->put('audio/a.mp3', 'x');
+        $clip = $this->seedAudioClip($chapter, 'audio/a.mp3', 0, 10);
+
+        // Faixa importada: timestamps nulos (o autosave não os preenche)
+        \Illuminate\Support\Facades\DB::table('tracks')
+            ->where('id', $clip->track->id)
+            ->update(['updated_at' => null, 'created_at' => null]);
+        $track = $clip->track->refresh();
+        $this->assertNull($track->updated_at);
+
+        $this->actingAs($user)
+            ->get(route('tracks.exportAudio', [$project, $chapter, $track]))
+            ->assertOk();
+
+        Bus::assertDispatched(\App\Jobs\ExportTrackAudio::class);
+    }
+
     // ---- ChapterAudioMix com trecho ----
 
     public function test_mix_com_trecho_relativiza_delays_e_descarta_fora_do_range(): void
