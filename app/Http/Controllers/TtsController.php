@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\GenerateTtsAudio;
+use App\Support\FfmpegFilterScript;
 use App\Models\Emotion;
 use App\Models\ReferenceVoice;
 use App\Models\TtsBook;
@@ -394,7 +395,7 @@ class TtsController extends Controller
 
             $output = $tempDir.DIRECTORY_SEPARATOR.'book.'.$extension;
             $command = array_merge($command, [
-                '-filter_complex_script', $filterFile,
+                ...FfmpegFilterScript::args($filterFile), // sintaxe nova/antiga conforme o binário
                 '-map', '[out]',
             ]);
             $command = array_merge($command, MediaCodecs::audioEncoderArgs(

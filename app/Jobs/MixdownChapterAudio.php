@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ChapterExport;
 use App\Services\ChapterAudioMix;
+use App\Support\FfmpegFilterScript;
 use App\Support\MediaCodecs;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -98,7 +99,7 @@ class MixdownChapterAudio implements ShouldQueue
                 ['ffmpeg', '-y'],
                 array_merge(...array_map(fn ($in) => ['-i', $in], $mix['inputs'])),
                 [
-                    '-filter_complex_script', $filterFile,
+                    ...FfmpegFilterScript::args($filterFile), // sintaxe nova/antiga conforme o binário
                     '-map', '[a]',
                 ],
                 MediaCodecs::audioEncoderArgs(

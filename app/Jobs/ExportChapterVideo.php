@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\ChapterExport;
 use App\Services\AudioProbe;
 use App\Services\ChapterAudioMix;
+use App\Support\FfmpegFilterScript;
 use App\Support\MediaCodecs;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -92,7 +93,7 @@ class ExportChapterVideo implements ShouldQueue
                     : ['ffmpeg', '-y', '-i', $videoAbs],
                 $mix ? array_merge(...array_map(fn ($in) => ['-i', $in], $mix['inputs'])) : [],
                 $mix
-                    ? ['-filter_complex_script', $filterFile, '-map', '0:v:0', '-map', '[a]']
+                    ? [...FfmpegFilterScript::args($filterFile), '-map', '0:v:0', '-map', '[a]']
                     // sem faixa utilizável: mantém o áudio original do vídeo
                     : ['-map', '0:v:0', '-map', '0:a:0?'],
                 MediaCodecs::videoEncoderArgs($settings['video_codec'], $settings['video_quality']),

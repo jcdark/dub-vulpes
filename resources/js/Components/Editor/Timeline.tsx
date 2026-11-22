@@ -1240,7 +1240,14 @@ export default function Timeline({
     };
 
     return (
-        <div id="timeline" className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-white/10 bg-gray-950">
+        <div
+            id="timeline"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-white/10 bg-gray-950"
+            // Contexto de empilhamento próprio: os z-indexes internos (régua,
+            // playhead, marcadores) não competem com os modais globais (z-50)
+            // — a tag do marcador ficava POR CIMA dos modais (bug do 22/11)
+            style={{ isolation: 'isolate' }}
+        >
             {/* Toolbar */}
             <div id="timeline-toolbar" className="flex h-10 shrink-0 items-center gap-2 border-b border-white/10 bg-gray-900 px-3">
                 <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
