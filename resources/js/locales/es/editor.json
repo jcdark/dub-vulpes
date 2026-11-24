@@ -41,7 +41,8 @@
     "export_audio": {
         "failed": "Fallo al generar el archivo de audio.",
         "status_poll_failed": "Fallo al consultar el estado de la exportación.",
-        "start_failed": "Fallo al iniciar la exportación de audio."
+        "start_failed": "Fallo al iniciar la exportación de audio.",
+        "file_type": "Audio {{format}}"
     },
     "mixdown": {
         "button": "Guardar Audio",

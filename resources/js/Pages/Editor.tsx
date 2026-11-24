@@ -663,14 +663,23 @@ export default function Editor({
         const ext = ({flac: '.flac', wav: '.wav', mp3: '.mp3', m4a: '.m4a', mka: '.mka'} as Record<string, string>)[opts.format] ?? '.flac';
         const filename = sanitizeExportFilename(opts.filename) + ext;
 
+        // Tipo do arquivo no seletor: sem `types` o Windows abria "Todos os
+        // arquivos" e sem a extensão (pedido do dono, 24/11/2026). O accept
+        // (MIME + extensão) garante o filtro certo e o sufixo no nome
+        const mime = ({flac: 'audio/flac', wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', mka: 'audio/x-matroska'} as Record<string, string>)[opts.format] ?? 'audio/flac';
+        const saveTypes = [{
+            description: t('editor.export_audio.file_type', {format: opts.format.toUpperCase()}),
+            accept: {[mime]: [ext]},
+        }];
+
         // 1) Lugar + nome ANTES de converter: showSaveFilePicker exige o
         // gesto do clique (transient activation expira após o await)
         let fileHandle: unknown = null;
         if (typeof (window as unknown as {showSaveFilePicker?: unknown}).showSaveFilePicker === 'function') {
             try {
                 fileHandle = await (window as unknown as {
-                    showSaveFilePicker: (o: {suggestedName: string}) => Promise<unknown>;
-                }).showSaveFilePicker({suggestedName: filename});
+                    showSaveFilePicker: (o: {suggestedName: string; types?: {description: string; accept: Record<string, string[]>}[]}) => Promise<unknown>;
+                }).showSaveFilePicker({suggestedName: filename, types: saveTypes});
             } catch {
                 return; // usuário cancelou o seletor → cancela a exportação
             }

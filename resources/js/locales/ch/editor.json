@@ -41,7 +41,8 @@
     "export_audio": {
         "failed": "生成音频文件失败。",
         "status_poll_failed": "查询导出状态失败。",
-        "start_failed": "启动音频导出失败。"
+        "start_failed": "启动音频导出失败。",
+        "file_type": "{{format}} 音频"
     },
     "mixdown": {
         "button": "保存音频",
