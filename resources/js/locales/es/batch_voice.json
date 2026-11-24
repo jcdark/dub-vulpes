@@ -34,5 +34,8 @@
     "failed_count_other": "{{count}} audios fallaron.",
     "close": "Cerrar",
     "start_failed": "No se pudo iniciar la generación — verifica el motor e inténtalo de nuevo.",
-    "no_clips_title": "No hay audio generado en esta pista para regenerar"
+    "no_clips_title": "No hay audio generado en esta pista para regenerar",
+    "emotions_label": "Emociones (inicio de cada frase)",
+    "emotions_placeholder": "Ej.: [happy] [excited] — escribe [ para elegir",
+    "emotions_hint": "Las etiquetas de emoción se colocan al inicio de cada frase convertida. Escribe \"[\" para abrir la lista de emociones."
 }

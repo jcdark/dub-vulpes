@@ -34,5 +34,8 @@
     "failed_count_other": "{{count}} 个音频失败。",
     "close": "关闭",
     "start_failed": "无法开始生成 — 请检查引擎后重试。",
-    "no_clips_title": "此轨道上没有已生成的音频可重新生成"
+    "no_clips_title": "此轨道上没有已生成的音频可重新生成",
+    "emotions_label": "情感（每句开头）",
+    "emotions_placeholder": "例如：[happy] [excited] — 输入 [ 选择",
+    "emotions_hint": "情感标签会放在每句转换文本的开头。输入\"[\"打开情感列表。"
 }

@@ -1793,6 +1793,7 @@ export default function Editor({
                 fishModels={fishModels}
                 fishModel={fishModelState}
                 onModelChange={changeFishModel}
+                emotions={emotions}
                 selectedClip={selectedClip}
                 onClose={closeBatchVoice}
             />

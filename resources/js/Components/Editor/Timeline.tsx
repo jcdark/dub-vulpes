@@ -1047,6 +1047,9 @@ export default function Timeline({
     const handleClipContextMenu = (clip: TrackClipData, track: TrackData, e: ReactMouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        // Botão direito também SELECIONA o clip (pedido do dono, 24/11/2026):
+        // o "Gerar em lote" do menu começa nele e segue até o fim da faixa
+        onSelectClip(clip.id, track.id);
         setClipContextMenu({ x: e.clientX, y: e.clientY, clip, track });
     };
 
@@ -1162,6 +1165,20 @@ export default function Timeline({
                         : t('sts_enable_hybrid'),
                 onSelect: () => {
                     onConvertClipVoice(track.id, clip.id);
+                    closeClipContextMenu();
+                },
+            });
+        }
+
+        // Gerar em lote a partir deste clip (pedido do dono, 24/11/2026): o
+        // botão direito já selecionou o clip — o modal começa nele e segue
+        // até o fim da faixa (mesmo fluxo do menu da faixa)
+        if (onGenerateBatchVoice) {
+            items.push({
+                label: t('menu_batch_voice'),
+                icon: <ListMusic size={15} />,
+                onSelect: () => {
+                    onGenerateBatchVoice(track.id);
                     closeClipContextMenu();
                 },
             });

@@ -34,5 +34,8 @@
     "failed_count_other": "{{count}} audio failed.",
     "close": "Close",
     "start_failed": "Could not start the generation — check the engine and try again.",
-    "no_clips_title": "No generated audio on this track to regenerate"
+    "no_clips_title": "No generated audio on this track to regenerate",
+    "emotions_label": "Emotions (start of each phrase)",
+    "emotions_placeholder": "e.g. [happy] [excited] — type [ to pick",
+    "emotions_hint": "Emotion tags are placed at the start of every converted phrase. Type \"[\" to open the emotion list."
 }

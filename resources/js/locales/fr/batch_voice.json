@@ -34,5 +34,8 @@
     "failed_count_other": "{{count}} audios ont échoué.",
     "close": "Fermer",
     "start_failed": "Impossible de démarrer la génération — vérifiez le moteur et réessayez.",
-    "no_clips_title": "Aucun audio généré sur cette piste à régénérer"
+    "no_clips_title": "Aucun audio généré sur cette piste à régénérer",
+    "emotions_label": "Émotions (début de chaque phrase)",
+    "emotions_placeholder": "Ex. : [happy] [excited] — tapez [ pour choisir",
+    "emotions_hint": "Les tags d’émotion sont placés au début de chaque phrase convertie. Tapez « [ » pour ouvrir la liste des émotions."
 }

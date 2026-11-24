@@ -1,7 +1,9 @@
 import Modal from '@/Components/Modal';
 import { appAlert } from '@/Components/Dialog';
+import EmotionTextarea from '@/Components/Editor/EmotionTextarea';
 import type { EngineOption } from '@/Components/Editor/GenerateAudioModal';
 import type { TrackData } from '@/Components/Editor/Timeline';
+import type { EmotionData } from '@/Components/Editor/editorTypes';
 import { startJobPolling } from '@/Components/Editor/useJobPolling';
 import { ListMusic, Loader2 } from 'lucide-react';
 import axios from 'axios';
@@ -32,6 +34,8 @@ interface BatchVoiceModalProps {
     fishModel?: string;
     /** Escolha de modelo Fish: persiste o padrão por baixo, sem recarregar. */
     onModelChange?: (model: string) => void;
+    /** Tags de emoção disponíveis (autocomplete da caixa de emoções do lote). */
+    emotions?: EmotionData[];
     /**
      * Bloco selecionado na timeline: o lote começa NELE (regra do dono,
      * 20/11/2026); sem seleção (ou fora da fila), começa no primeiro.
@@ -46,6 +50,7 @@ interface BatchVoiceModalProps {
 
 const SPEED_STORAGE_KEY = 'fishdub.tts.speed';
 const PITCH_STORAGE_KEY = 'fishdub.tts.pitch';
+const EMOTIONS_STORAGE_KEY = 'fishdub.tts.emotions';
 
 /** Faixa da prosódia: os mesmos limites do modal individual de Gerar Áudio. */
 const SPEED_MIN = 0.5;
@@ -82,6 +87,7 @@ export default function BatchVoiceModal({
     fishModels = [],
     fishModel = 's2.1-pro',
     onModelChange,
+    emotions = [],
     selectedClip = null,
     onClose,
 }: BatchVoiceModalProps) {
@@ -93,6 +99,9 @@ export default function BatchVoiceModal({
     const [speed, setSpeed] = useState(1);
     const [pitch, setPitch] = useState(0);
     const [model, setModel] = useState<string | null>(fishModel);
+    // Emoções (tags [happy] etc.) prependidas ao início de CADA frase do
+    // lote — exclusivo do Fish Audio, lembrando a última configuração usada
+    const [emotionsPrefix, setEmotionsPrefix] = useState('');
     const [total, setTotal] = useState(0);
     const [completed, setCompleted] = useState(0);
     const [failedCount, setFailedCount] = useState(0);
@@ -135,6 +144,7 @@ export default function BatchVoiceModal({
         setSpeed(storedNumber(SPEED_STORAGE_KEY, SPEED_MIN, SPEED_MAX, 1));
         setPitch(Math.round(storedNumber(PITCH_STORAGE_KEY, PITCH_MIN, PITCH_MAX, 0)));
         setModel(fishModel);
+        setEmotionsPrefix(window.localStorage.getItem(EMOTIONS_STORAGE_KEY) ?? '');
         // Deliberado: estado de abertura capturado uma única vez
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [show]);
@@ -223,12 +233,17 @@ export default function BatchVoiceModal({
         for (const item of queue) {
             if (cancelledRef.current) break;
 
+            // Emoções do lote: tags [happy] etc. vão no INÍCIO de cada frase
+            // (só Fish Audio) — o mesmo formato de tag do modal individual
+            const prefix = isFish ? emotionsPrefix.trim() : '';
+            const text = prefix ? `${prefix} ${item.text}` : item.text;
+
             const payload: Record<string, unknown> = hasGenerated
                 // O STS da voz de referência é automático (estratégia do
                 // usuário, tts_sts) — o job cuida depois do TTS
-                ? { text: item.text, voice_id: track.voice_id, engine: engineId }
+                ? { text, voice_id: track.voice_id, engine: engineId }
                 // Cria o clip de áudio NOVO nesta faixa (alvo)
-                : { text: item.text, voice_id: track.voice_id, target_track_id: track.id, engine: engineId };
+                : { text, voice_id: track.voice_id, target_track_id: track.id, engine: engineId };
             if (isFish) {
                 payload.speed = speed;
                 payload.pitch = pitch;
@@ -422,6 +437,32 @@ export default function BatchVoiceModal({
                                 </div>
                             </div>
                         )}
+
+                        {/* Emoções do lote (pedido do dono, 24/11/2026): tags
+                        no início de CADA frase convertida. Digite "[" para o
+                        autocomplete das emoções no idioma da interface */}
+                        <div className="mt-3">
+                            <label
+                                htmlFor="batch-emotions"
+                                className="mb-1 block text-xs font-medium text-gray-400"
+                            >
+                                {t('emotions_label')}
+                            </label>
+                            <EmotionTextarea
+                                id="batch-emotions"
+                                value={emotionsPrefix}
+                                onChange={(value) => {
+                                    setEmotionsPrefix(value);
+                                    window.localStorage.setItem(EMOTIONS_STORAGE_KEY, value);
+                                }}
+                                emotions={emotions}
+                                rows={2}
+                                placeholder={t('emotions_placeholder')}
+                            />
+                            <p className="mt-1 text-xs leading-relaxed text-gray-500">
+                                {t('emotions_hint')}
+                            </p>
+                        </div>
                     </div>
                 )}
 
