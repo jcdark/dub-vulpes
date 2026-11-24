@@ -157,9 +157,9 @@ export default function EditorPlayer({
                 )}
             </div>
 
-            {/* Barra de transporte */}
-            {hasVideo && (
-                <div id="player-transport" className="flex h-12 shrink-0 items-center gap-3 border-t border-white/10 bg-gray-900 px-4">
+            {/* Barra de transporte — sempre visível: a timeline toca mesmo
+            sem vídeo (pedido do dono, 24/11/2026) */}
+            <div id="player-transport" className="flex h-12 shrink-0 items-center gap-3 border-t border-white/10 bg-gray-900 px-4">
                     <button
                         onClick={onTogglePlay}
                         className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-500 text-gray-950 transition hover:bg-sky-400"
@@ -235,16 +235,17 @@ export default function EditorPlayer({
                         )}
                     </div>
 
-                    <button
-                        onClick={onRemoveVideo}
-                        className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-red-400 transition hover:bg-red-500/10"
-                        title={t('editor.transport.remove_video_tooltip')}
-                    >
-                        <Trash2 size={14} />
-                        {t('editor.transport.remove_video')}
-                    </button>
-                </div>
-            )}
+                    {hasVideo && (
+                        <button
+                            onClick={onRemoveVideo}
+                            className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-red-400 transition hover:bg-red-500/10"
+                            title={t('editor.transport.remove_video_tooltip')}
+                        >
+                            <Trash2 size={14} />
+                            {t('editor.transport.remove_video')}
+                        </button>
+                    )}
+            </div>
         </div>
     );
 }

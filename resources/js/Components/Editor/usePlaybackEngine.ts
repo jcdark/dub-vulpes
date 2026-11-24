@@ -44,6 +44,10 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl, contentEnd}: P
     const virtualRef = useRef<{active: boolean; baseTime: number; basePerf: number} | null>(null);
     const contentEndRef = useRef(contentEnd);
     contentEndRef.current = contentEnd;
+    // Vídeo quebrado (link perdido / codec não suportado / arquivo ausente):
+    // o playback NÃO pode depender dele — o relógio virtual assume e o
+    // projeto toca mesmo sem vídeo (pedido do dono, 24/11/2026)
+    const videoBrokenRef = useRef(false);
 
     // Clips de áudio ativos: elemento + clip/faixa de origem (para
     // sincronizar a janela de tempo de cada clip com o playhead)
@@ -238,18 +242,34 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl, contentEnd}: P
                 }
             };
             const onSync = () => syncActiveAudio();
+            // Vídeo com erro (404/codec): marca quebrado e estaciona o
+            // playhead no ponto atual — o tick não volta ao zero da mídia morta
+            const onError = () => {
+                videoBrokenRef.current = true;
+                if (!virtualRef.current) {
+                    virtualRef.current = {active: false, baseTime: nowRef.current, basePerf: performance.now()};
+                }
+            };
+            // Metadata carregada de novo (ex.: trocou o vídeo): vídeo são
+            const onLoadedMetadata = () => { videoBrokenRef.current = false; };
 
             video.addEventListener('play', onPlay);
             video.addEventListener('pause', onPause);
             video.addEventListener('ended', onEnded);
             video.addEventListener('seeked', onSync);
             video.addEventListener('ratechange', onSync);
+            video.addEventListener('error', onError);
+            video.addEventListener('loadedmetadata', onLoadedMetadata);
+            // erro já disparado antes do listener montar (cache do browser)
+            if (video.error) onError();
             cleanupVideo = () => {
                 video.removeEventListener('play', onPlay);
                 video.removeEventListener('pause', onPause);
                 video.removeEventListener('ended', onEnded);
                 video.removeEventListener('seeked', onSync);
                 video.removeEventListener('ratechange', onSync);
+                video.removeEventListener('error', onError);
+                video.removeEventListener('loadedmetadata', onLoadedMetadata);
             };
         }
 
@@ -308,7 +328,10 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl, contentEnd}: P
             const v = videoRef.current;
             if (!v) return;
             const vEnd = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null;
-            if (vEnd !== null && saved >= vEnd - 0.05) {
+            if (videoBrokenRef.current) {
+                // vídeo quebrado: playhead (virtual) direto no tempo salvo
+                virtualRef.current = {active: false, baseTime: saved, basePerf: performance.now()};
+            } else if (vEnd !== null && saved >= vEnd - 0.05) {
                 // posição salva além do fim do vídeo: congela a mídia no
                 // último frame e o playhead (virtual) fica no tempo salvo
                 try { v.currentTime = Math.max(0, vEnd - 0.05); } catch { /* ignore */ }
@@ -357,7 +380,7 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl, contentEnd}: P
         const video = videoRef.current;
         const vEnd = video && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null;
 
-        if (video && (vEnd === null || from < vEnd - 0.05)) {
+        if (video && !videoBrokenRef.current && (vEnd === null || from < vEnd - 0.05)) {
             // Dentro do vídeo: o próprio vídeo é o relógio
             virtualRef.current = null;
             playingRef.current = true;
@@ -366,9 +389,10 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl, contentEnd}: P
                 if (Math.abs(video.currentTime - from) > 0.05) video.currentTime = from;
             } catch { /* metadata ainda não carregada */ }
             void video.play().catch(() => {
-                // bloqueio de autoplay etc.: não deixa isPlaying preso em true
-                playingRef.current = false;
-                setIsPlaying(false);
+                // vídeo não tocou (link perdido/codec/autoplay): o projeto
+                // segue pelo relógio virtual — áudio/legenda não dependem dele
+                startVirtualClock(from);
+                syncActiveAudio();
             });
             return;
         }
@@ -394,7 +418,7 @@ export function usePlaybackEngine({videoRef, chapterId, videoUrl, contentEnd}: P
             const clamped = Math.max(0, Math.min(contentEndRef.current, time));
             const vEnd = video && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null;
 
-            if (video && (vEnd === null || clamped < vEnd - 0.05)) {
+            if (video && !videoBrokenRef.current && (vEnd === null || clamped < vEnd - 0.05)) {
                 // Dentro do vídeo: seek normal (o vídeo segue como relógio)
                 virtualRef.current = null;
                 try { video.currentTime = clamped; } catch { /* ignore */ }
