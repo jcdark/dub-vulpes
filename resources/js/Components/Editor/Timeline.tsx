@@ -83,7 +83,12 @@ export interface TrackData {
 
 interface TimelineProps {
     tracks: TrackData[];
+    /** Fim da timeline = fim do conteúdo + folga (arrastar/incluir mídia na
+     * folga estende o projeto). */
     duration: number;
+    /** Fim do CONTEÚDO (máx entre vídeo e último clip) — marca onde o
+     * projeto acaba e a folga da régua começa (pedido do dono, 24/11/2026). */
+    contentEnd?: number | null;
     currentTime: number;
     pixelsPerSecond: number;
     /** Estratégia híbrida TTS+STS ativa (habilita o menu "Converter com STS"). */
@@ -695,6 +700,7 @@ function SortableTrackRow({
 export default function Timeline({
     tracks,
     duration,
+    contentEnd = null,
     currentTime,
     pixelsPerSecond,
     hybridStsEnabled = false,
@@ -1387,6 +1393,22 @@ export default function Timeline({
                                     onContextMenu={handleRulerContextMenu}
                                 >
                                 <TimeRuler duration={duration} pixelsPerSecond={pss} />
+                                {/* Fim do conteúdo (pedido do dono, 24/11/2026): a
+                                régua sempre tem folga após o último clip/vídeo —
+                                a linha tracejada marca onde o projeto acaba e é
+                                ali que se arrasta/inclui mídia para estender */}
+                                {contentEnd !== null && contentEnd > 0 && contentEnd < duration - 0.5 && (
+                                    <div
+                                        id="timeline-content-end"
+                                        className="pointer-events-none absolute"
+                                        style={{left: `${contentEnd * pss}px`, top: 0, bottom: 0, zIndex: 30}}
+                                    >
+                                        <div className="absolute inset-y-0 w-0 border-l border-dashed border-white/25" />
+                                        <span className="absolute left-1.5 top-9 max-w-48 truncate rounded bg-gray-800/90 px-1.5 py-0.5 text-[10px] text-gray-500">
+                                            {t('content_end_label')}
+                                        </span>
+                                    </div>
+                                )}
                                 {/* Marcador do playhead na régua */}
                                 <div
                                     id="timeline-ruler-playhead"

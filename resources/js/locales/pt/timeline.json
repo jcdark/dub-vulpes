@@ -44,5 +44,6 @@
     "menu_reference_voice": "Gerar Voz de Referência",
     "menu_reference_voice_bad_size": "O áudio do clip precisa ter entre 3 e 60 segundos",
     "menu_reference_voice_need_video": "O capítulo precisa de vídeo para capturar o avatar",
-    "menu_append_reference": "+ Voz de referência (Existente)"
+    "menu_append_reference": "+ Voz de referência (Existente)",
+    "content_end_label": "fim do conteúdo — arraste/inclua mídia além para estender"
 }

@@ -104,8 +104,6 @@ export default function Editor({
 }: Props) {
     const {t} = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [duration, setDuration] = useState(chapter.duration_seconds);
     const subtitleInputRef = useRef<HTMLInputElement>(null);
     const audioFileInputRef = useRef<HTMLInputElement>(null);
     const [importTargetTrackId, setImportTargetTrackId] = useState<number | null>(null);
@@ -135,6 +133,19 @@ export default function Editor({
     // ---- Estado local das faixas/clips (fonte de verdade otimista) ----
     const [localTracks, setLocalTracks] = useState<TrackData[]>(tracks);
     const localTracksRef = useRef<TrackData[]>(tracks);
+
+    // ---- Duração da timeline (pedido do dono, 24/11/2026): o projeto dura
+    // até o que terminar POR ÚLTIMO — o vídeo OU o último clip de áudio/
+    // legenda. Áudio/legenda além do fim do vídeo continuam tocando (o motor
+    // de playback assume um relógio virtual após o fim da mídia). A folga de
+    // régua além do fim do conteúdo é onde se arrasta/inclui mídia nova para
+    // estender a timeline (o contentEnd cresce junto).
+    const contentEnd = Math.max(
+        chapter.duration_seconds,
+        ...localTracks.flatMap((t) => t.clips.map((c) => c.end_time)),
+    );
+    const TIMELINE_HEADROOM_SECONDS = 120;
+    const timelineDuration = contentEnd + TIMELINE_HEADROOM_SECONDS;
 
     // ---- Marcadores da timeline (linha azul) e trecho para exportação ----
     const [markers, setMarkers] = useState<TimelineMarkerData[]>(initialMarkers);
@@ -178,8 +189,10 @@ export default function Editor({
     // ---- Motor de playback (playhead, sincronia de áudio, cookie) ----
     const {
         currentTime,
-        setCurrentTime,
         seekTo,
+        isPlaying,
+        togglePlay,
+        pausePlayback,
         syncActiveAudio,
         registerAudioClip,
         unregisterAudioClip,
@@ -188,6 +201,7 @@ export default function Editor({
         videoRef,
         chapterId: chapter.id,
         videoUrl: chapter.video_url,
+        contentEnd,
     });
 
     // ---- Undo/Redo ----
@@ -329,24 +343,6 @@ export default function Editor({
     // ---- Modal Histórico de Áudios (clip de áudio, duplo clique) ----
     const [historyClip, setHistoryClip] = useState<{ trackId: number; clipId: number } | null>(null);
 
-    // ---- Play/Pause global (o áudio dos clips é controlado pelo motor de
-    // playback em usePlaybackEngine, que respeita a janela de cada clip) ----
-    const togglePlay = useCallback(() => {
-        const video = videoRef.current;
-        if (!video) return;
-        if (video.paused) {
-            void video.play();
-        } else {
-            video.pause();
-        }
-    }, []);
-
-    // A duração oficial vem sempre do banco (chapter.duration_seconds),
-    // atualizada a cada upload/remoção de vídeo
-    useEffect(() => {
-        setDuration(chapter.duration_seconds);
-    }, [chapter.duration_seconds]);
-
     // Estratégia tts_sts: pré-carrega o modelo do STS (ex.: Seed-VC) ao abrir
     // o editor — o usuário já optou por STS, o load em segundo plano evita
     // esperar a carga na hora de gerar. Dispara uma vez só.
@@ -358,9 +354,6 @@ export default function Editor({
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
 
     // ---- Remover vídeo ----
     const removeVideo = async () => {
@@ -848,7 +841,7 @@ export default function Editor({
             // sempre paraliza — regra do dono)
             if (e.key === 'Escape') {
                 e.preventDefault();
-                videoRef.current?.pause();
+                pausePlayback();
                 return;
             }
 
@@ -859,7 +852,7 @@ export default function Editor({
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [togglePlay, localTracks, currentTime, selectedTrackId, selectedClip]);
+    }, [togglePlay, pausePlayback, localTracks, currentTime, selectedTrackId, selectedClip]);
 
     // ---- Upload do vídeo ----
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1701,7 +1694,7 @@ export default function Editor({
                 videoRef={videoRef}
                 chapter={chapter}
                 currentTime={currentTime}
-                duration={duration}
+                duration={contentEnd}
                 markers={markers}
                 onSeekMarker={seekToMarker}
                 isPlaying={isPlaying}
@@ -1711,8 +1704,6 @@ export default function Editor({
                 fileInputRef={fileInputRef}
                 onSelectVideo={handleSelectVideo}
                 onTogglePlay={togglePlay}
-                onPlay={handlePlay}
-                onPause={handlePause}
                 onRemoveVideo={removeVideo}
             >
                 {audioClipElements}
@@ -1722,7 +1713,8 @@ export default function Editor({
             <div id="timeline-wrapper" className="flex min-h-72 flex-1 flex-col">
                 <Timeline
                     tracks={localTracks}
-                    duration={duration}
+                    duration={timelineDuration}
+                    contentEnd={contentEnd}
                     currentTime={currentTime}
                     pixelsPerSecond={PIXELS_PER_SECOND}
                     onDropFile={handleTimelineDropFile}

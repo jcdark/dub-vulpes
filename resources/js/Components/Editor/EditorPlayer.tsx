@@ -14,6 +14,7 @@ interface EditorPlayerProps {
         duration_seconds: number;
     };
     currentTime: number;
+    /** Fim do conteúdo (máx entre vídeo e último clip) — total do transporte. */
     duration: number;
     isPlaying: boolean;
     /** Marcadores do capítulo — lista no transporte (pedido do dono, 22/11/2026). */
@@ -27,8 +28,6 @@ interface EditorPlayerProps {
     fileInputRef: RefObject<HTMLInputElement | null>;
     onSelectVideo: (e: ChangeEvent<HTMLInputElement>) => void;
     onTogglePlay: () => void;
-    onPlay: () => void;
-    onPause: () => void;
     onRemoveVideo: () => void;
 }
 
@@ -52,8 +51,6 @@ export default function EditorPlayer({
     fileInputRef,
     onSelectVideo,
     onTogglePlay,
-    onPlay,
-    onPause,
     onRemoveVideo,
 }: EditorPlayerProps) {
     const {t} = useTranslation();
@@ -103,8 +100,6 @@ export default function EditorPlayer({
                                 }
                                 // duração oficial vem de chapter.duration_seconds (salvo no upload)
                             }}
-                            onPlay={onPlay}
-                            onPause={onPause}
                             onClick={onTogglePlay}
                         />
                         {activeSubtitle && (
