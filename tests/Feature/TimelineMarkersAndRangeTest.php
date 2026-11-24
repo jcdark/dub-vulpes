@@ -237,6 +237,60 @@ class TimelineMarkersAndRangeTest extends TestCase
         Bus::assertDispatched(\App\Jobs\ExportTrackAudio::class);
     }
 
+    // ---- Salvar Áudio de faixa COM trecho selecionado (bug do 24/11/2026):
+    // o export de faixa ignorava start/end e salvava a faixa inteira ----
+
+    public function test_export_audio_de_faixa_grava_trecho_nas_options(): void
+    {
+        Bus::fake([\App\Jobs\ExportTrackAudio::class]);
+        [$user, $project, $chapter] = $this->seedChapter();
+        Storage::fake('public');
+        Storage::disk('public')->put('audio/a.mp3', 'x');
+        $clip = $this->seedAudioClip($chapter, 'audio/a.mp3', 0, 600);
+
+        $this->actingAs($user)
+            ->get(route('tracks.exportAudio', [$project, $chapter, $clip->track]).'?start=120&end=180')
+            ->assertOk();
+
+        Bus::assertDispatched(\App\Jobs\ExportTrackAudio::class);
+        $export = \App\Models\TrackExport::latest('id')->first();
+        $this->assertNotNull($export);
+        $this->assertSame(120.0, (float) $export->options['range']['start']);
+        $this->assertSame(180.0, (float) $export->options['range']['end']);
+    }
+
+    public function test_export_audio_de_faixa_rejeita_trecho_invertido(): void
+    {
+        Bus::fake([\App\Jobs\ExportTrackAudio::class]);
+        [$user, $project, $chapter] = $this->seedChapter();
+        Storage::fake('public');
+        Storage::disk('public')->put('audio/a.mp3', 'x');
+        $clip = $this->seedAudioClip($chapter, 'audio/a.mp3', 0, 600);
+
+        $this->actingAs($user)
+            ->getJson(route('tracks.exportAudio', [$project, $chapter, $clip->track]).'?start=180&end=120')
+            ->assertStatus(422);
+
+        Bus::assertNotDispatched(\App\Jobs\ExportTrackAudio::class);
+    }
+
+    public function test_export_audio_de_faixa_sem_trecho_nao_grava_range(): void
+    {
+        Bus::fake([\App\Jobs\ExportTrackAudio::class]);
+        [$user, $project, $chapter] = $this->seedChapter();
+        Storage::fake('public');
+        Storage::disk('public')->put('audio/a.mp3', 'x');
+        $clip = $this->seedAudioClip($chapter, 'audio/a.mp3', 0, 600);
+
+        $this->actingAs($user)
+            ->get(route('tracks.exportAudio', [$project, $chapter, $clip->track]))
+            ->assertOk();
+
+        $export = \App\Models\TrackExport::latest('id')->first();
+        $this->assertNotNull($export);
+        $this->assertArrayNotHasKey('range', $export->options);
+    }
+
     // ---- ChapterAudioMix com trecho ----
 
     public function test_mix_com_trecho_relativiza_delays_e_descarta_fora_do_range(): void

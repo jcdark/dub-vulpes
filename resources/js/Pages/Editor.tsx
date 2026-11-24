@@ -707,12 +707,14 @@ export default function Editor({
                     onGiveUp: () => reject(new Error(t('editor.export_audio.status_poll_failed'))),
                 });
 
+                // Trecho selecionado na timeline (inicial/final): vale tanto
+                // para o mixdown quanto para o Salvar Áudio de uma faixa
+                const rangeParams = exportRange ? { start: exportRange.start, end: exportRange.end } : {};
                 const request = dialog.mode === 'track'
-                    ? axios.get(route('tracks.exportAudio', [project.id, chapter.id, dialog.trackId]), {params})
+                    ? axios.get(route('tracks.exportAudio', [project.id, chapter.id, dialog.trackId]), {params: {...params, ...rangeParams}})
                     : axios.post(route('chapters.mixdown', [project.id, chapter.id]), {
                         ...params,
-                        // Trecho selecionado na timeline (inicial/final)
-                        ...(exportRange ? { start: exportRange.start, end: exportRange.end } : {}),
+                        ...rangeParams,
                     });
 
                 request.then(({data}) => {

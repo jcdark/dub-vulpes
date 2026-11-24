@@ -94,11 +94,27 @@ class TrackController extends Controller
 
         abort_if($track->clips()->count() === 0, 422, 'Nenhum clip de áudio para exportar.');
 
+        // Trecho exportado (seleção inicial/final da timeline): null = exporta
+        // a faixa inteira (mesmo contrato do mixdown do capítulo)
+        $validated = $request->validate([
+            'start' => ['nullable', 'numeric', 'min:0'],
+            'end' => ['nullable', 'numeric', 'min:0', 'gt:start'],
+        ]);
+
         // Opções do diálogo "Salvar áudio" (regra do dono, 06/11/2026):
         // formato/codec/kHz/kbps/bits — normalizadas pelo catálogo multimídia
         $options = MediaCodecs::audioExportOptions($request->only([
             'format', 'codec', 'sample_rate', 'bitrate', 'bit_depth',
         ]));
+
+        // O trecho entra nas options: o cache (json_encode) passa a diferenciar
+        // exportações de trechos diferentes — e o job recorta só essa parte
+        if (isset($validated['start'], $validated['end'])) {
+            $options['range'] = [
+                'start' => (float) $validated['start'],
+                'end' => (float) $validated['end'],
+            ];
+        }
 
         // Reaproveita exportação concluída se a faixa não mudou E as opções
         // pedidas são as mesmas (formato diferente = exportação nova).

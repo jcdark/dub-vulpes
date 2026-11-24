@@ -44,7 +44,32 @@ class ExportTrackAudio implements ShouldQueue
             return;
         }
 
-        $totalDuration = (float) $clips->max('end_time');
+        // Trecho exportado (seleção inicial/final da timeline): recorta só
+        // essa parte — os delays ficam relativos ao início do trecho e a
+        // duração total (silêncio base) é o tamanho do trecho
+        $range = $this->export->options['range'] ?? null;
+        $rangeStart = isset($range['start']) && is_numeric($range['start']) ? max(0.0, (float) $range['start']) : null;
+        $rangeEnd = isset($range['end']) && is_numeric($range['end']) ? (float) $range['end'] : null;
+        $hasRange = $rangeStart !== null && $rangeEnd !== null && $rangeEnd > $rangeStart;
+
+        if ($hasRange) {
+            // só clips que intersectam o trecho selecionado
+            $clips = $clips->filter(
+                fn ($c) => (float) $c->end_time > $rangeStart && (float) $c->start_time < $rangeEnd
+            )->values();
+
+            if ($clips->isEmpty()) {
+                $this->export->update([
+                    'status' => 'failed',
+                    'error' => 'Nenhum clip de áudio no trecho selecionado.',
+                    'completed_at' => now(),
+                ]);
+
+                return;
+            }
+        }
+
+        $totalDuration = $hasRange ? $rangeEnd - $rangeStart : (float) $clips->max('end_time');
         $tmpDir = storage_path('app/tmp/export-'.$this->export->id.'-'.uniqid('', true));
         if (! mkdir($tmpDir, 0777, true) && ! is_dir($tmpDir)) {
             $this->fail(new \RuntimeException('Falha ao criar diretório temporário.'));
@@ -56,11 +81,22 @@ class ExportTrackAudio implements ShouldQueue
             $parts = [$this->renderSilence($tmpDir, $totalDuration)];
 
             foreach ($clips as $i => $clip) {
-                $part = $this->renderClip($tmpDir, $i, $clip);
+                $start = (float) $clip->start_time;
+                $end = (float) $clip->end_time;
+                // Janela visível do clip dentro do trecho (modelo Vegas): a
+                // mídia toca em media_offset + (playhead - start_time)
+                $visibleStart = $hasRange ? max($start, $rangeStart) : $start;
+                $visibleEnd = $hasRange ? min($end, $rangeEnd) : $end;
+                $mediaStart = (float) $clip->media_offset + ($visibleStart - $start);
+                $duration = $visibleEnd - $visibleStart;
+                // delay relativo ao início do trecho (não ao zero da faixa)
+                $delay = $visibleStart - ($hasRange ? $rangeStart : 0.0);
+
+                $part = $this->renderClip($tmpDir, $i, $clip, $mediaStart, $duration);
                 if ($part === null) {
                     continue;
                 }
-                $parts[] = $this->mixOver($tmpDir, $i, end($parts), $part, (float) $clip->start_time);
+                $parts[] = $this->mixOver($tmpDir, $i, end($parts), $part, $delay);
             }
 
             // Codec final: opções do diálogo "Salvar áudio" da exportação
@@ -89,7 +125,9 @@ class ExportTrackAudio implements ShouldQueue
             $this->runFfmpeg(array_merge(
                 ['ffmpeg', '-y', '-i', end($parts)],
                 MediaCodecs::audioEncoderArgs($codec, $container, $bitrate, $sampleRate, $bitDepth),
-                ['-ac', '2', $final],
+                // duração exata da base (silêncio): com trecho, é o tamanho
+                // do trecho — garante que o arquivo final não passe disso
+                ['-t', (string) $totalDuration, '-ac', '2', $final],
             ));
 
             // Move o resultado final para o disco público
@@ -144,7 +182,7 @@ class ExportTrackAudio implements ShouldQueue
         return $silence;
     }
 
-    private function renderClip(string $tmpDir, int $i, $clip): ?string
+    private function renderClip(string $tmpDir, int $i, $clip, float $mediaStart, float $duration): ?string
     {
         if (! $clip->media_path) {
             return null;
@@ -164,11 +202,12 @@ class ExportTrackAudio implements ShouldQueue
         $part = "{$tmpDir}/part-{$i}.flac";
         $this->runFfmpeg([
             'ffmpeg', '-y',
-            // trecho da mídia que o clip exibe (modelo Vegas)
-            '-ss', (string) ((float) $clip->media_offset),
+            // trecho da mídia que o clip exibe (modelo Vegas) — já recortado
+            // pela janela visível quando há trecho selecionado
+            '-ss', (string) $mediaStart,
             '-i', $src,
             '-map', '0:a:0',
-            '-t', (string) ((float) $clip->end_time - (float) $clip->start_time),
+            '-t', (string) $duration,
             '-ar', '44100', '-ac', '2',
             '-c:a', 'flac', $part,
         ]);
