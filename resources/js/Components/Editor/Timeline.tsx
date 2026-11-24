@@ -225,6 +225,8 @@ interface ClipProps {
     isSelected?: boolean;
     isSubtitle?: boolean;
     voiceMismatch?: boolean;
+    /** Faixa de legenda oculta (is_muted): clips esmaecidos, ainda editáveis. */
+    dimmed?: boolean;
 }
 
 /**
@@ -316,7 +318,7 @@ function WaveformCanvas({
     );
 }
 
-function DraggableClip({ clip, color, pixelsPerSecond, onMove, onMoveToTrack, onResize, onClipContextMenu, onClipDoubleClick, onClipSelect, isSelected, isSubtitle, voiceMismatch }: ClipProps) {
+function DraggableClip({ clip, color, pixelsPerSecond, onMove, onMoveToTrack, onResize, onClipContextMenu, onClipDoubleClick, onClipSelect, isSelected, isSubtitle, voiceMismatch, dimmed = false }: ClipProps) {
     const { t } = useTranslation('translation', {keyPrefix: 'timeline'});
     const [dragging, setDragging] = useState(false);
     const [resizingEdge, setResizingEdge] = useState<'left' | 'right' | null>(null);
@@ -461,7 +463,7 @@ function DraggableClip({ clip, color, pixelsPerSecond, onMove, onMoveToTrack, on
                 voiceMismatch ? 'bg-orange-500/70 border-orange-400' : color
             } ${
                 dragging ? 'cursor-grabbing opacity-80' : ''
-            } ${isSelected ? 'ring-2 ring-white' : ''}`}
+            } ${dimmed && !dragging ? 'opacity-40' : ''} ${isSelected ? 'ring-2 ring-white' : ''}`}
             style={{ left: `${clip.start_time * pixelsPerSecond}px`, width: `${width}px` }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -686,6 +688,7 @@ function SortableTrackRow({
                         onMoveToTrack={(clipsZone, newStart) => onMoveClipAcrossTracks?.(clip.id, track.id, clipsZone, newStart)}
                         onResize={(newStart, newEnd) => onResizeClip(clip.id, newStart, newEnd)}
                         isSubtitle={track.type === 'subtitle'}
+                        dimmed={track.type === 'subtitle' && track.is_muted}
                         onClipContextMenu={(c, e) => onClipContextMenu(c, track, e)}
                         onClipDoubleClick={onClipDoubleClick}
                         onClipSelect={onClipSelect}

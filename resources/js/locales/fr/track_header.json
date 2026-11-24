@@ -10,7 +10,9 @@
         "rename_hint": "Cliquez pour renommer la piste",
         "mute": "Muet",
         "unmute": "Réactiver le son",
-        "reference_disabled": "Voix de référence inactive (stratégie : TTS uniquement)"
+        "reference_disabled": "Voix de référence inactive (stratégie : TTS uniquement)",
+        "hide_subtitle": "Masquer les sous-titres",
+        "show_subtitle": "Afficher les sous-titres"
     },
     "volume": {
         "title": "Volume : {{value}}%"

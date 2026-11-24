@@ -10,7 +10,9 @@
         "rename_hint": "Clique para renomear a faixa",
         "mute": "Silenciar",
         "unmute": "Ativar som",
-        "reference_disabled": "Voz de referência inativa (estratégia: Apenas TTS)"
+        "reference_disabled": "Voz de referência inativa (estratégia: Apenas TTS)",
+        "hide_subtitle": "Ocultar legenda",
+        "show_subtitle": "Mostrar legenda"
     },
     "volume": {
         "title": "Volume: {{value}}%"

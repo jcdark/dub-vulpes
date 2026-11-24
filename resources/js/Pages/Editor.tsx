@@ -1596,10 +1596,11 @@ export default function Editor({
                 )),
         );
 
-    // Legenda ativa no tempo atual (para exibir sobre o vídeo)
+    // Legenda ativa no tempo atual (para exibir sobre o vídeo). Faixas de
+    // legenda ocultas (is_muted — botão de olho no cabeçalho) não exibem
     const activeSubtitle = useMemo(() => {
         for (const track of localTracks) {
-            if (track.type !== 'subtitle') continue;
+            if (track.type !== 'subtitle' || track.is_muted) continue;
             const clip = track.clips.find(
                 (c) => currentTime >= c.start_time && currentTime < c.end_time,
             );

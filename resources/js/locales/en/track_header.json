@@ -10,7 +10,9 @@
         "rename_hint": "Click to rename the track",
         "mute": "Mute",
         "unmute": "Unmute",
-        "reference_disabled": "Reference voice disabled (strategy: TTS only)"
+        "reference_disabled": "Reference voice disabled (strategy: TTS only)",
+        "hide_subtitle": "Hide subtitles",
+        "show_subtitle": "Show subtitles"
     },
     "volume": {
         "title": "Volume: {{value}}%"

@@ -10,7 +10,9 @@
         "rename_hint": "点击重命名轨道",
         "mute": "静音",
         "unmute": "取消静音",
-        "reference_disabled": "参考语音已停用（策略：仅 TTS）"
+        "reference_disabled": "参考语音已停用（策略：仅 TTS）",
+        "hide_subtitle": "隐藏字幕",
+        "show_subtitle": "显示字幕"
     },
     "volume": {
         "title": "音量：{{value}}%"

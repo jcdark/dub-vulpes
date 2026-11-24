@@ -1,6 +1,6 @@
 import type { DraggableAttributes } from '@dnd-kit/core';
 import { TrackData } from '@/Components/Editor/Timeline';
-import { AudioLines, Captions, Mic, MicOff, Speaker, VolumeX } from 'lucide-react';
+import { AudioLines, Captions, Eye, EyeOff, Mic, MicOff, Speaker, VolumeX } from 'lucide-react';
 import {
     KeyboardEvent as ReactKeyboardEvent,
     useEffect,
@@ -311,6 +311,27 @@ export default function TrackHeader({
                     ) : (
                         <VolumeX size={13} className="opacity-40" />
                     )}
+                </button>
+            )}
+
+            {/* Visibilidade da legenda (pedido do dono, 24/11/2026): o equivalente
+            do mudo do áudio — oculta/mostra a legenda sobre o vídeo. Reusa o
+            flag is_muted da faixa (sem migração); os clips continuam editáveis */}
+            {isSubtitle && (
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleMute(track);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded transition hover:bg-white/5 ${
+                        track.is_muted
+                            ? 'text-gray-600'
+                            : 'text-amber-300 hover:text-amber-200'
+                    }`}
+                    title={track.is_muted ? t('header.show_subtitle') : t('header.hide_subtitle')}
+                >
+                    {track.is_muted ? <EyeOff size={13} /> : <Eye size={13} />}
                 </button>
             )}
         </div>
