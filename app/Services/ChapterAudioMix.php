@@ -158,6 +158,13 @@ class ChapterAudioMix
                 $filter .= ',volume='.number_format($item['volume'], 2, '.', '');
             }
 
+            // apad: preenche cada clip com silêncio até a duração total da
+            // timeline. O `atrim=duration=` DEPOIS do amix=duration=longest
+            // truncava o mix no delay do 1º clip (bug do ffmpeg desta build —
+            // o mixdown do cap 85 saía com 3s de silêncio, 24/11/2026). Com
+            // todos os clips do mesmo tamanho, o amix entrega a duração certa
+            $filter .= ',apad=whole_dur='.number_format($totalDuration, 3, '.', '');
+
             $label = "[c{$k}]";
             $filter .= $label;
             $filters[] = $filter;
@@ -169,9 +176,11 @@ class ChapterAudioMix
         }
 
         $mixInputs = implode('', $labels);
+        // Sem atrim final: os clips já vêm preenchidos até totalDuration pelo
+        // apad, então o amix (duration=longest) entrega exatamente essa duração
         $filterComplex = implode(';', $filters)
             .";{$mixInputs}amix=inputs=".count($labels)
-            .":duration=longest:normalize=0,atrim=duration={$totalDuration}[a]";
+            .':duration=longest:normalize=0[a]';
 
         return [
             'inputs' => [], // mídias agora vivem nos `movie` do filtro (sem limite de linha)

@@ -324,8 +324,11 @@ class TimelineMarkersAndRangeTest extends TestCase
         // Clip que começa antes do range: a janela da mídia começa em 50
         $this->assertStringContainsString('atrim=start=50:duration=50', $mix['filter_complex']);
 
-        // Duração total = tamanho do trecho
+        // Duração total = tamanho do trecho; cada clip é preenchido até ela
+        // com apad. NÃO pode haver atrim DEPOIS do amix: ele truncava o mix
+        // no delay do 1º clip (bug do ffmpeg — mixdown do cap 85, 24/11/2026)
         $this->assertSame(100.0, $mix['total_duration']);
-        $this->assertStringContainsString('atrim=duration=100', $mix['filter_complex']);
+        $this->assertStringContainsString('apad=whole_dur=100.000', $mix['filter_complex']);
+        $this->assertStringNotContainsString('normalize=0,atrim', $mix['filter_complex']);
     }
 }
