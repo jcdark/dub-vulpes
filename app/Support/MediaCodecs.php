@@ -267,7 +267,7 @@ final class MediaCodecs
                 return false;
             }
 
-            $process = new Process(['ffmpeg', '-hide_banner', '-encoders']);
+            $process = new Process([(string) config('fishdub.ffmpeg', 'ffmpeg'), '-hide_banner', '-encoders']);
             $process->setTimeout(15);
             $process->run();
 

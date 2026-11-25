@@ -578,11 +578,89 @@ class TtsScreenTest extends TestCase
         $duration = app(AudioProbe::class)->duration($response->getFile()->getPathname());
         $this->assertGreaterThan(5.5, $duration);
         $this->assertLessThan(6.5, $duration);
+        $this->apagarTempDoExport($response);
 
         // livro vazio → 422
         $empty = TtsBook::create(['user_id' => $user->id, 'name' => 'Vazio']);
         $this->actingAs($user)
             ->getJson(route('tts.books.export', $empty))
             ->assertStatus(422);
+    }
+
+    /**
+     * Regressão: a montagem chamava o ffmpeg pelo nome simples, que só
+     * resolve no PATH do usuário (CLI). Pela web (Apache como serviço do
+     * Windows) o PATH é o do sistema, sem a pasta do ffmpeg, e o export
+     * falhava com "'ffmpeg' não é reconhecido como um comando".
+     */
+    public function test_export_do_livro_usa_o_ffmpeg_da_config_sem_ele_no_path(): void
+    {
+        // Só reproduz o cenário com caminho absoluto na config (FISHDUB_FFMPEG)
+        $ffmpeg = (string) config('fishdub.ffmpeg', 'ffmpeg');
+        if (! is_file($ffmpeg)) {
+            $this->markTestSkipped('FISHDUB_FFMPEG sem caminho absoluto para o binário.');
+        }
+
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $book = TtsBook::create(['user_id' => $user->id, 'name' => 'Livro Sem Path']);
+        $audioPath = "tts-books/{$book->id}/audio-0.mp3";
+        Storage::disk('public')->makeDirectory("tts-books/{$book->id}");
+        $this->makeMp3(Storage::disk('public')->path($audioPath), 1.0);
+        $book->audios()->create(['title' => 'Parte 0', 'audio_path' => $audioPath, 'position' => 1]);
+
+        $this->semFfmpegNoPath(function () use ($user, $book): void {
+            $response = $this->actingAs($user)->get(route('tts.books.export', $book));
+            $response->assertOk()->assertDownload('livro-sem-path.flac');
+            $this->apagarTempDoExport($response);
+        });
+    }
+
+    /**
+     * Em teste o download não chega a ser enviado, então o
+     * deleteFileAfterSend do controller não roda — sem isto cada execução
+     * da suíte deixa um book.flac para trás em storage/app/tmp.
+     */
+    private function apagarTempDoExport($response): void
+    {
+        $file = $response->getFile()->getPathname();
+        @unlink($file);
+        @rmdir(dirname($file));
+    }
+
+    /**
+     * Roda o callback com um PATH sem pasta útil no processo (como o do
+     * Apache rodando como serviço do Windows) e restaura o original ao fim.
+     */
+    private function semFfmpegNoPath(callable $callback): void
+    {
+        $windows = DIRECTORY_SEPARATOR === '\\';
+        $name = $windows ? 'Path' : 'PATH';
+        $previous = getenv($name);
+        // pasta inexistente: nenhum binário resolve pelo nome
+        $semFfmpeg = sys_get_temp_dir().DIRECTORY_SEPARATOR.'fishdub-sem-ffmpeg-no-path';
+
+        try {
+            // o filho herda getenv() (+ $_ENV, quando o php.ini o popula): troca nos dois
+            putenv("{$name}={$semFfmpeg}");
+            self::trocarPath($_ENV, $semFfmpeg, $windows);
+
+            $callback();
+        } finally {
+            $previous === false ? putenv($name) : putenv("{$name}={$previous}");
+            self::trocarPath($_ENV, (string) $previous, $windows);
+        }
+    }
+
+    /** Substitui o valor do PATH (chave de qualquer caixa no Windows) num array de variáveis. */
+    private static function trocarPath(array &$variables, string $value, bool $windows): void
+    {
+        foreach ($variables as $key => $unused) {
+            $isPath = $windows ? strcasecmp((string) $key, 'PATH') === 0 : $key === 'PATH';
+            if ($isPath) {
+                $variables[$key] = $value;
+            }
+        }
     }
 }

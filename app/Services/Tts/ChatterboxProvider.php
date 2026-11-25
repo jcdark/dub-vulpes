@@ -107,7 +107,7 @@ class ChatterboxProvider implements TtsProvider
             // wav → mp3 128k (o mixdown/export esperam mp3 no storage)
             $mp3Path = $tempDir.DIRECTORY_SEPARATOR.'out.mp3';
             $process = new Process([
-                'ffmpeg', '-y', '-i', $wavPath,
+                (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y', '-i', $wavPath,
                 '-codec:a', 'libmp3lame', '-b:a', '128k',
                 $mp3Path,
             ]);

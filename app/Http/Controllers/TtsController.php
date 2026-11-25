@@ -356,7 +356,10 @@ class TtsController extends Controller
 
         $output = null;
         try {
-            $command = ['ffmpeg', '-y'];
+            // Binário da config: o Apache roda como serviço do Windows, com o
+            // PATH do sistema (sem a pasta do ffmpeg) — o nome simples só
+            // resolve no CLI, onde vale o PATH do usuário
+            $command = [(string) config('fishdub.ffmpeg', 'ffmpeg'), '-y'];
             $filterParts = [];
             $concatLabels = [];
             $inputIndex = 0;

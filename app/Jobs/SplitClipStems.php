@@ -64,12 +64,18 @@ class SplitClipStems implements ShouldQueue
         try {
             // O script fica em resources/python
             $scriptDir = realpath(resource_path('python'));
+            // O script usa o ffmpeg/ffprobe da CLI: a pasta vem da config
+            // (o nome simples só resolve no PATH do usuário, não no de um
+            // serviço) — ele mesmo injeta a pasta no PATH antes de usar
+            $ffmpegDir = dirname((string) config('fishdub.ffmpeg', 'ffmpeg'));
+
             $process = new Process(
                 [config('fishdub.python'), $scriptDir.DIRECTORY_SEPARATOR.'audio-split.py', '--effects', 'true'],
                 $workDir,
                 [
                     'FISHDUB_HF_TOKEN' => HfToken::resolve(),
                     'FISHDUB_ENV_PROFILE' => storage_path('app/env-profile.json'),
+                    'FISHDUB_FFMPEG_DIR' => $ffmpegDir !== '.' && is_dir($ffmpegDir) ? $ffmpegDir : '',
                 ],
             );
             $process->setTimeout($this->timeout);

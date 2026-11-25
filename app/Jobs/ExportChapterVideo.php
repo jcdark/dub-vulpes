@@ -84,13 +84,14 @@ class ExportChapterVideo implements ShouldQueue
             $filterFile = $tmpDir.'/filter.txt';
             file_put_contents($filterFile, $mix['filter_complex']);
 
+            $ffmpeg = (string) config('fishdub.ffmpeg', 'ffmpeg');
             $command = array_merge(
                 // Trecho: -ss no input do vídeo (seek rápido e preciso em
                 // re-encode); as mídias entram inteiras — os atrim/adelay do
                 // mix já ficam relativos ao início do trecho
                 $rangeStart !== null
-                    ? ['ffmpeg', '-y', '-ss', (string) $rangeStart, '-i', $videoAbs]
-                    : ['ffmpeg', '-y', '-i', $videoAbs],
+                    ? [$ffmpeg, '-y', '-ss', (string) $rangeStart, '-i', $videoAbs]
+                    : [$ffmpeg, '-y', '-i', $videoAbs],
                 $mix ? array_merge(...array_map(fn ($in) => ['-i', $in], $mix['inputs'])) : [],
                 $mix
                     ? [...FfmpegFilterScript::args($filterFile), '-map', '0:v:0', '-map', '[a]']
@@ -196,7 +197,7 @@ class ExportChapterVideo implements ShouldQueue
         }
 
         $process = new Process([
-            'ffprobe', '-v', 'error',
+            (string) config('fishdub.ffprobe', 'ffprobe'), '-v', 'error',
             '-select_streams', 'v:0',
             '-show_entries', 'stream=r_frame_rate',
             '-of', 'default=noprint_wrappers=1:nokey=1',

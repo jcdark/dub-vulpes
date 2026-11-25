@@ -96,7 +96,7 @@ class MixdownChapterAudio implements ShouldQueue
             file_put_contents($filterFile, $mix['filter_complex']);
 
             $command = array_merge(
-                ['ffmpeg', '-y'],
+                [(string) config('fishdub.ffmpeg', 'ffmpeg'), '-y'],
                 array_merge(...array_map(fn ($in) => ['-i', $in], $mix['inputs'])),
                 [
                     ...FfmpegFilterScript::args($filterFile), // sintaxe nova/antiga conforme o binário

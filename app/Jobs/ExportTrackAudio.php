@@ -123,7 +123,7 @@ class ExportTrackAudio implements ShouldQueue
 
             $final = $tmpDir.'/final.'.$ext;
             $this->runFfmpeg(array_merge(
-                ['ffmpeg', '-y', '-i', end($parts)],
+                [(string) config('fishdub.ffmpeg', 'ffmpeg'), '-y', '-i', end($parts)],
                 MediaCodecs::audioEncoderArgs($codec, $container, $bitrate, $sampleRate, $bitDepth),
                 // duração exata da base (silêncio): com trecho, é o tamanho
                 // do trecho — garante que o arquivo final não passe disso
@@ -173,7 +173,7 @@ class ExportTrackAudio implements ShouldQueue
     {
         $silence = $tmpDir.'/silence.flac';
         $this->runFfmpeg([
-            'ffmpeg', '-y',
+            (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y',
             '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
             '-t', (string) $duration,
             '-c:a', 'flac', $silence,
@@ -201,7 +201,7 @@ class ExportTrackAudio implements ShouldQueue
 
         $part = "{$tmpDir}/part-{$i}.flac";
         $this->runFfmpeg([
-            'ffmpeg', '-y',
+            (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y',
             // trecho da mídia que o clip exibe (modelo Vegas) — já recortado
             // pela janela visível quando há trecho selecionado
             '-ss', (string) $mediaStart,
@@ -220,7 +220,7 @@ class ExportTrackAudio implements ShouldQueue
         $mixed = "{$tmpDir}/mixed-{$i}.flac";
         $delayMs = (int) round($startTime * 1000);
         $this->runFfmpeg([
-            'ffmpeg', '-y',
+            (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y',
             '-i', $base, '-i', $part,
             '-filter_complex',
             "[1:a]adelay={$delayMs}|{$delayMs}[d];[0:a][d]amix=inputs=2:duration=first:normalize=0[a]",

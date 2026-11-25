@@ -241,7 +241,7 @@ class GenerateTtsAudio implements ShouldQueue
     protected function wavToMp3(string $wavPath, string $mp3Path): void
     {
         $process = new Process([
-            'ffmpeg', '-y', '-i', $wavPath,
+            (string) config('fishdub.ffmpeg', 'ffmpeg'), '-y', '-i', $wavPath,
             '-codec:a', 'libmp3lame', '-b:a', '128k',
             $mp3Path,
         ]);
