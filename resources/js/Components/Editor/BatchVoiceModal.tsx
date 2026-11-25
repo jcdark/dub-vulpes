@@ -151,7 +151,13 @@ export default function BatchVoiceModal({
 
     if (!show || !track) return null;
 
-    const clips = track.clips.filter((c) => c.content && c.media_path);
+    // Ordena por start_time: a fila "do selecionado pra frente" é pela
+    // posição na TIMELINE, não pela ordem do array (que vem embaralhada do
+    // backend — ordem de id/inserção). Sem ordenar, o slice por índice do
+    // array regenerava tudo ou o subconjunto errado (bug do 25/11/2026)
+    const clips = track.clips
+        .filter((c) => c.content && c.media_path)
+        .sort((a, b) => a.start_time - b.start_time);
     const engine = engines.find((e) => e.id === engineId) ?? null;
     // voiceNames é trackId → nome (mapa do Editor), não voiceId → nome
     const voiceName = track.voice_id !== null
