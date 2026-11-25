@@ -107,6 +107,16 @@ function EntryCard({
                 <p className="truncate text-xs text-gray-500">
                     {entry.content_clean || '\u00A0'}
                 </p>
+                {/* Nome do arquivo (pedido do dono, 25/11/2026): identifica a
+                versão de áudio no histórico — a timeline não mostra o nome */}
+                {entry.media_path && (
+                    <p
+                        className="truncate font-mono text-[10px] text-gray-600"
+                        title={entry.media_path}
+                    >
+                        {entry.media_path.split('/').pop()}
+                    </p>
+                )}
             </div>
         </div>
     );
