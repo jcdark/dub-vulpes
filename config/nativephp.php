@@ -128,6 +128,10 @@ return [
         // peso/dados que não faz sentido no bundle (runtime Python é T7;
         // storage/app/public são mídias de PROJETOS do dev — nunca empacotar)
         '.venv-fishdub',
+        // Bancos do dev nunca vão no pacote: o banco do usuário nasce LIMPO
+        // no appdata e as migrations rodam na primeira abertura — qualquer
+        // sqlite embutido aqui seria dado de dev publicado no instalador
+        'database/*.sqlite*',
         'engines',
         'storage/app/models',
         'storage/app/tmp',
