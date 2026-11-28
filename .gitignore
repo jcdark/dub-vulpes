@@ -26,6 +26,10 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
+# Instruções internas para agentes de IA — só na máquina do dono, nunca no
+# repo público (removido do histórico inteiro em 28/11/2026, antes do push)
+AGENTS.md
+
 dev-certs-server.crt
 dev-certs-server.key
 
