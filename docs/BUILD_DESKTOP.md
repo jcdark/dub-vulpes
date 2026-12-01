@@ -325,3 +325,19 @@ O escopo abaixo agora tem spec própria com marcos M1–M6:
 Files têm bootstrap/cache read-only; o erro "Permission denied" repetia em
 todo boot). Auto-update, assinatura efetiva e mac/linux continuam para a
 sequência da T7.
+
+## O `.env` do pacote nasce do `.env.example` (28/11/2026)
+
+O `cleanEnvFile` do vendor só REMOVE as chaves de `cleanup_env_keys` — o resto
+do `.env` de dev ia inteiro no instalador, e foi assim que `DB_PASSWORD` do
+Postgres local e o caminho `C:/wamp64/...` foram públicos nos instaladores
+0.2.5/0.2.6 (0.2.6 já não levava `APP_KEY`; ambos foram removidos do GitHub).
+
+O hook `beforePack` do `electron-builder.mjs` agora **substitui** o
+`build/app/.env` por um derivado do `.env.example`: sem
+`APP_ENV/APP_KEY/APP_DEBUG/APP_URL` (defaults do framework; a janela aponta
+para o servidor interno), LOG com os defaults do vendor e os `NATIVEPHP_*` do
+build em curso preservados. **Nunca colocar valor de máquina no
+`.env.example`** — é o template do que todo usuário recebe. A chave de
+criptografia continua por máquina (`App\Support\NativeAppKey`, key:generate do
+dev rota em 28/11/2026 por causa do vazamento).

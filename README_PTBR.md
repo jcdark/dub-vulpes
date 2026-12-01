@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.6-blue" alt="Versão 0.2.6">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.2.7-blue" alt="Versão 0.2.7">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-green" alt="Licença GPL-3.0">
   <img src="https://img.shields.io/badge/plataforma-Windows%20%7C%20Web%20(self--hosted)-lightgrey" alt="Plataformas">
   <img src="https://img.shields.io/badge/idiomas-pt%20%7C%20en%20%7C%20es%20%7C%20fr%20%7C%20zh-orange" alt="Idiomas da interface">

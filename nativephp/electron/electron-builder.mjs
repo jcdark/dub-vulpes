@@ -1,4 +1,5 @@
 import { exec } from 'child_process';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
 const appUrl = process.env.APP_URL;
@@ -79,6 +80,57 @@ export default {
 
         console.log(`  • building php binary - exec php.js --${targetOs} --${arch}`);
         exec(`node php.js --${targetOs} --${arch}`);
+
+        // O .env do pacote NUNCA é o .env de dev nem "limpado" (o
+        // cleanEnvFile do vendor só remove as chaves da lista — o resto de
+        // dev vazia: foi assim que DB_PASSWORD e o caminho C:/wamp64 do dev
+        // foram públicos nos instaladores 0.2.5/0.2.6). Quem vira o .env do
+        // pacote é o .env.example — segredos vazios, nenhum valor da máquina:
+        // - sem APP_ENV/APP_DEBUG/APP_KEY/APP_URL (defaults do framework:
+        //   production/false; a janela aponta para o servidor interno)
+        // - LOG com os defaults que o vendor empurra (stack daily, warning)
+        // - NATIVEPHP_* preservados do build em curso (versão/app id/nsis
+        //   gravados pelo vendor no build/app/.env) e do example
+        // O app a empacotar fica em NATIVEPHP_BUILD_PATH (vendor: vendor/
+        // nativephp/desktop/resources/build) e o extraResources leva ele
+        // como resources/build do pacote — editar build/app/.env AQUI é
+        // editar exatamente o que vai dentro do instalador
+        const appDir = join(process.env.NATIVEPHP_BUILD_PATH, 'app');
+        const envPath = join(appDir, '.env');
+        let examplePath = join(appDir, '.env.example');
+        if (!existsSync(examplePath)) {
+            examplePath = join(process.env.APP_PATH, '.env.example');
+        }
+        if (!existsSync(envPath) || !existsSync(examplePath)) {
+            // throw (não process.exit): o builder precisa falhar de verdade
+            throw new Error('.env/.env.example ausentes no app a empacotar');
+        }
+
+        const nuncaEmpacotar = ['APP_ENV', 'APP_KEY', 'APP_DEBUG', 'APP_URL'];
+        const reescrever = { LOG_STACK: 'daily', LOG_DAILY_DAYS: '3', LOG_LEVEL: 'warning' };
+
+        const nativos = readFileSync(envPath, 'utf8')
+            .split('\n')
+            .filter((line) => line.startsWith('NATIVEPHP_'));
+
+        const linhas = readFileSync(examplePath, 'utf8')
+            .split('\n')
+            .filter((line) => {
+                const trimmed = line.trim();
+                if (trimmed === '' || trimmed.startsWith('#')) return false;
+                if (!line.includes('=')) return false;
+                const key = line.split('=')[0].trim();
+                return !nuncaEmpacotar.includes(key) && !(key in reescrever);
+            });
+
+        Object.entries(reescrever).forEach(([key, value]) => linhas.push(`${key}=${value}`));
+
+        // NATIVEPHP_* do build vence o valor (possivelmente velho) do example
+        const finais = linhas.filter((line) => !line.startsWith('NATIVEPHP_'));
+        nativos.forEach((line) => finais.push(line));
+
+        writeFileSync(envPath, `${finais.join('\n')}\n`);
+        console.log(`  • .env do pacote gerado a partir do .env.example (${finais.length} linhas, sem valores de dev)`);
     },
     afterSign: 'build/notarize.js',
     win: {
