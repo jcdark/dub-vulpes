@@ -61,6 +61,11 @@ return [
      * You may use wildcards to match multiple keys.
      */
     'cleanup_env_keys' => [
+        // APP_KEY nunca vai no pacote: a chave de criptografia é gerada por
+        // máquina no primeiro boot (App\Support\NativeAppKey, via
+        // AppServiceProvider) — a key do dev não pode ser igual para todos
+        // os usuários que baixarem o instalador
+        'APP_KEY',
         // Desktop sempre production: sem isso o app empacotado herdaria
         // APP_DEBUG=true do dev e o remapeamento de storage pro appdata
         // (rewriteStoragePath) seria pulado

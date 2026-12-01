@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Services\FishAudioApi;
+use App\Support\NativeAppKey;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +29,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        // Desktop com o .env do pacote SEM APP_KEY (cleanup_env_keys): a
+        // chave de criptografia é por máquina, gerada na primeira abertura e
+        // persistida no appdata — nenhum segredo compartilhado viaja no
+        // instalador. O provider NATIVO só roda no request "_native/api/
+        // booted"; este hook precisa valer em TODO processo (servidor web e
+        // worker da fila leem settings cifradas), por isso mora aqui. O
+        // storage já foi remapeado para o appdata pelo vendor (register).
+        if (config('nativephp-internal.running') && ! config('app.key')) {
+            $key = NativeAppKey::resolve(storage_path('app/app-key.txt'));
+            if ($key !== null) {
+                config(['app.key' => $key]);
+            }
+        }
 
         // O php.ini do Apache (WAMP) e o PHP do EXE podem vir sem CA bundle —
         // aí o Guzzle (HTTP client do Laravel) falha com cURL error 60 em
