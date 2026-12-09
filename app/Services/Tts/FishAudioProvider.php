@@ -139,8 +139,11 @@ class FishAudioProvider implements CloudTtsProvider
 
         $user = $this->contextUser();
 
+        // normalizeModel: setting salva com um modelo aposentado (ex.: o
+        // s2.1-pro-free que a Fish tirou do ar) volta para o default em vez
+        // de vazar um ID morto no header "model"
         return $user !== null
-            ? app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL)
+            ? FishAudioApi::normalizeModel(app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL))
             : null;
     }
 

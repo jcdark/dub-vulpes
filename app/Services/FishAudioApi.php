@@ -34,7 +34,22 @@ class FishAudioApi
     {
         // O modelo do usuário (setting fish_model) prevalece; o default cai
         // no enum oficial da API (minúsculas)
-        return 'model: '.($this->model ?? config('fish.model', 's2.1-pro'));
+        return 'model: '.self::normalizeModel($this->model);
+    }
+
+    /**
+     * Modelo efetivo: o valor salvo pelo usuário quando AINDA existe na
+     * whitelist do config; qualquer outra coisa (null ou valor aposentado
+     * pela Fish — ex.: s2.1-pro-free, que saiu quando o S3-Pro entrou em
+     * 12/2026) volta para o default do config. Um ID morto no header faria
+     * a API cair no default DELA em silêncio.
+     */
+    public static function normalizeModel(?string $model): string
+    {
+        $default = (string) config('fish.model', 's2.1-pro');
+        $allowed = array_keys((array) config('fish.models', []));
+
+        return $model !== null && in_array($model, $allowed, true) ? $model : $default;
     }
 
     /**

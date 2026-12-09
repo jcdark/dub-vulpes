@@ -67,7 +67,7 @@ Todas as engines (nuvem e local) seguem o mesmo contrato interno — a troca é 
 
 | Engine | Uso | Modelo | Observação |
 |---|---|---|---|
-| **Fish Audio** | TTS + clonagem | **S2-Pro / S2.1-Pro / S2.1-Pro (Free) / Drama-3** — selecionável nas Configurações | chave salva no app |
+| **Fish Audio** | TTS + clonagem | **S3-Pro / S3-Pro (Free) / S2.1-Pro / S2-Pro / Drama-3** — selecionável nas Configurações | chave salva no app |
 | **ElevenLabs** | TTS | `eleven_multilingual_v2` (configurável) | chave por usuário |
 
 ### Locais (rodam na sua GPU)

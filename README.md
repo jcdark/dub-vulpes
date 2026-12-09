@@ -67,7 +67,7 @@ All engines (cloud and local) share the same internal contract — switching hap
 
 | Engine | Use | Model | Notes |
 |---|---|---|---|
-| **Fish Audio** | TTS + cloning | **S2-Pro / S2.1-Pro / S2.1-Pro (Free) / Drama-3** — selectable in Settings | key stored in the app |
+| **Fish Audio** | TTS + cloning | **S3-Pro / S3-Pro (Free) / S2.1-Pro / S2-Pro / Drama-3** — selectable in Settings | key stored in the app |
 | **ElevenLabs** | TTS | `eleven_multilingual_v2` (configurable) | per-user key |
 
 ### Local (run on your GPU)

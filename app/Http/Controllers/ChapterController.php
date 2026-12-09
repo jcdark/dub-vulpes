@@ -16,6 +16,7 @@ use App\Models\TrackClip;
 use App\Models\TrackClipHistory;
 use App\Models\TimelineMarker;
 use App\Models\Voice;
+use App\Services\FishAudioApi;
 use App\Services\SettingsRepository;
 use App\Services\Sts\StsManager;
 use App\Services\Tts\TtsManager;
@@ -186,8 +187,9 @@ class ChapterController extends Controller
             'fishModels' => collect(config('fish.models'))
                 ->map(fn ($label, $id) => ['id' => $id, 'label' => $label])
                 ->values()->all(),
-            'fishModel' => app(SettingsRepository::class)->get(auth()->user(), SettingKeys::FISH_MODEL)
-                ?? (string) config('fish.model'),
+            'fishModel' => FishAudioApi::normalizeModel(
+                app(SettingsRepository::class)->get(auth()->user(), SettingKeys::FISH_MODEL),
+            ),
             // STS default/labels para o modal de passos TTS→STS
             'stsEngines' => app(StsManager::class)->available(auth()->user()),
             'stsDefault' => app(StsManager::class)->defaultEngine(auth()->user()),

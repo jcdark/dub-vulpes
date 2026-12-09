@@ -202,6 +202,29 @@ class EngineSettingsTest extends TestCase
                 ->where('fishModel', 'drama-3'));
     }
 
+    public function test_index_normaliza_modelo_fish_que_saiu_do_enum(): void
+    {
+        // s2.1-pro-free foi aposentado pela Fish quando o S3-Pro entrou
+        // (12/2026): o valor salvo não pode vazar para o seletor nem para o
+        // header "model" — volta para o default do config
+        $user = User::factory()->create();
+        app(SettingsRepository::class)->set($user, SettingKeys::FISH_MODEL, 's2.1-pro-free');
+
+        $this->actingAs($user)
+            ->get(route('settings.engines'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Settings/Engines')
+                ->where('fishModel', config('fish.model')));
+
+        // o modelo novo entra na whitelist exposta ao seletor
+        $this->actingAs($user)
+            ->get(route('settings.engines'))
+            ->assertInertia(fn ($page) => $page
+                ->where('fishModels.s3-pro', 'S3-Pro')
+                ->where('fishModels.s3-pro-free', 'S3-Pro (Free)'));
+    }
+
     public function test_import_elevenlabs_voices_creates_voices_and_bindings_idempotently(): void
     {
         $user = User::factory()->create();

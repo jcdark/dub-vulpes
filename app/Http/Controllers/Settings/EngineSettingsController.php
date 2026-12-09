@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Voice;
 use App\Models\VoiceBinding;
 use App\Services\Engines\EngineCredentials;
+use App\Services\FishAudioApi;
 use App\Services\HardwareStatus;
 use App\Services\LocalModelManager;
 use App\Services\LocalServerSupervisor;
@@ -68,9 +69,11 @@ class EngineSettingsController extends Controller
             'generationStrategy' => app(SettingsRepository::class)->get($user, SettingKeys::GENERATION_STRATEGY)
                 ?? (string) config('fishdub.generation_strategy', 'tts'),
             // Modelo de geração do Fish Audio (por usuário) + whitelist para
-            // o seletor da aba Engines
-            'fishModel' => app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL)
-                ?? (string) config('fish.model', 's2.1-pro'),
+            // o seletor da aba Engines — setting com modelo que saiu do enum
+            // (ex.: s2.1-pro-free) volta para o default
+            'fishModel' => FishAudioApi::normalizeModel(
+                app(SettingsRepository::class)->get($user, SettingKeys::FISH_MODEL),
+            ),
             'fishModels' => config('fish.models', []),
             'uiLocale' => app(SettingsRepository::class)->get($user, SettingKeys::UI_LOCALE) ?? 'pt',
             'multimedia' => $this->multimediaSettings($user),

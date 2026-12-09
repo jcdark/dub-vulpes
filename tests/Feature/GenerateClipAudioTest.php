@@ -111,7 +111,7 @@ class GenerateClipAudioTest extends TestCase
     public function test_model_da_geracao_e_persistido_no_clip_generation(): void
     {
         // Regra do dono (05/11/2026): modelo de geração Fish Audio escolhido
-        // nos radios do modal — s2-pro / s2.1-pro / s2.1-pro-free / drama-3
+        // nos radios do modal — s3-pro / s3-pro-free / s2-pro / s2.1-pro / drama-3
         [$user, $project, $chapter, $subtitleTrack, $audioTrack, $clip] = $this->seedChapter();
         $voice = Voice::create(['user_id' => $user->id, 'name' => 'Voz', 'fish_audio_voice_id' => 'ref-1']);
 
