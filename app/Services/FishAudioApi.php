@@ -86,7 +86,7 @@ class FishAudioApi
             throw new RuntimeException('Fish Audio API error: '.$err);
         }
         if ($status >= 400) {
-            throw new RuntimeException("Fish Audio API returned HTTP {$status}: {$response}");
+            throwHttpError($status, $response);
         }
 
         return json_decode((string) $response, true) ?? [];
@@ -172,6 +172,30 @@ class FishAudioApi
         return json_decode($response, true) ?? [];
     }
 
+    /**
+     * Erros HTTP da API. O 403 "api_key_scope_forbidden" virou o caso comum
+     * desde que a Fish passou a exigir ESCOPOS por chave de API (12/2026):
+     * clonar/editar voz precisa de models:write, e chaves scoped criadas sem
+     * ele recebem este erro. Traduz para o conserto real (recriar a chave
+     * com o escopo) em vez de cuspir o JSON cru na tela do Clonar Voz.
+     */
+    private function throwHttpError(int $status, string $response): never
+    {
+        if ($status === 403 && str_contains($response, 'api_key_scope_forbidden')) {
+            $scope = preg_match('/"required_scope"\s*:\s*"([^"]+)"/', $response, $m)
+                ? $m[1]
+                : 'models.write';
+
+            throw new RuntimeException(
+                "A chave da Fish Audio não tem o escopo \"{$scope}\" (a Fish agora usa chaves com escopos; clonar/editar voz exige models:write). "
+                .'Crie uma nova chave em fish.audio → API Keys marcando o escopo models.write e reconecte em Configurações → Engines. '
+                ."[API: {$response}]",
+            );
+        }
+
+        throw new RuntimeException("Fish Audio API returned HTTP {$status}: {$response}");
+    }
+
     protected function request(string $method, string $path, array $query = [], ?array $json = null): string
     {
         $url = $this->baseUrl.$path;
@@ -205,7 +229,7 @@ class FishAudioApi
         }
 
         if ($status >= 400) {
-            throw new RuntimeException("Fish Audio API returned HTTP {$status}: {$response}");
+            throwHttpError($status, $response);
         }
 
         return $response === false ? '' : $response;
@@ -264,7 +288,7 @@ class FishAudioApi
             throw new RuntimeException('Fish Audio API error: '.$err);
         }
         if ($status >= 400) {
-            throw new RuntimeException("Fish Audio API returned HTTP {$status}: {$response}");
+            throwHttpError($status, $response);
         }
 
         return $response === false ? '' : $response;

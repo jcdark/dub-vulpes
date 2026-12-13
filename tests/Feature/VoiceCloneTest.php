@@ -7,6 +7,7 @@ use App\Models\Voice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /**
@@ -62,5 +63,58 @@ class VoiceCloneTest extends TestCase
         $this->assertNotNull($voice);
         $this->assertNotNull($voice->avatar);
         Storage::disk('public')->assertExists($voice->avatar);
+    }
+
+    /**
+     * Áudio MUDO (silêncio digital): treino da Fish e clonagem local aceitam
+     * sem erro e produzem voz genérica — o PRIMERAVOICE.flac muto virou
+     * modelo "trained" na voz padrão da Fish (13/12/2026). Recusa na entrada.
+     */
+    public function test_clone_rejeita_audio_mudo(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $mudo = $this->gerarWav('anullsrc=r=44100:cl=mono');
+
+        $response = $this->actingAs($user)->post(route('voices.clone'), [
+            'title' => 'Primera muda',
+            'visibility' => 'private',
+            'engine' => 'fish_speech_v1',
+            'voices' => [$mudo],
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('mudo', (string) $response->json('message'));
+        $this->assertSame(0, Voice::where('user_id', $user->id)->count());
+    }
+
+    /** Áudio com conteúdo real (seno audível) passa na validação de mudo. */
+    public function test_clone_aceita_audio_com_conteudo(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $seno = $this->gerarWav('sine=frequency=440:sample_rate=44100');
+
+        $this->actingAs($user)->post(route('voices.clone'), [
+            'title' => 'Voz audível',
+            'visibility' => 'private',
+            'engine' => 'fish_speech_v1',
+            'voices' => [$seno],
+        ])->assertOk();
+
+        $this->assertNotNull(Voice::where('user_id', $user->id)->where('name', 'Voz audível')->first());
+    }
+
+    /** WAV real (não fake) gerado pelo ffmpeg com o filtro lavfi indicado. */
+    private function gerarWav(string $filtroLavfi): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'fishdub-wav-').'.wav';
+        (new Process([
+            'ffmpeg', '-y', '-hide_banner', '-loglevel', 'error',
+            '-f', 'lavfi', '-t', '2', '-i', $filtroLavfi,
+            '-c:a', 'pcm_s16le', $path,
+        ]))->setTimeout(60)->mustRun();
+
+        return new UploadedFile($path, 'referencia.wav', 'audio/wav', null, true);
     }
 }

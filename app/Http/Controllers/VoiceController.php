@@ -921,6 +921,22 @@ class VoiceController extends Controller
             return back()->withErrors(['cover_image' => 'A imagem de capa é obrigatória para vozes públicas.']);
         }
 
+        // Áudio MUDO (silêncio digital): o treino da Fish e a clonagem local
+        // aceitam sem erro nenhum e produzem voz genérica (o PRIMERAVOICE.flac
+        // muto virou modelo "trained" na voz padrão da Fish). Recusa na
+        // entrada, antes de gastar treino/crédito.
+        foreach ($voices as $voice) {
+            $max = app(AudioProbe::class)->maxVolume($voice['path']);
+            if ($max !== null && $max <= -60.0) {
+                $nome = $voice['name'];
+
+                return response()->json([
+                    'message' => "O áudio \"{$nome}\" está mudo (pico {$max} dB). Verifique o export/volume do arquivo e envie um áudio com a voz audível.",
+                    'errors' => ['voices' => 'Áudio sem conteúdo audível.'],
+                ], 422);
+            }
+        }
+
         // Motor LOCAL: a clonagem acontece no próprio app (o S1-mini usa o
         // clipe de referência enviado) — NADA de Fish Audio na nuvem. Chamar
         // a API aqui levava 401 "No permission" sem credencial (bug do teste
