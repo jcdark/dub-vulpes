@@ -276,17 +276,23 @@ function WaveformCanvas({
 
         // Ajusta a resolução do canvas ao device pixel ratio
         const dpr = window.devicePixelRatio || 1;
-        canvas.width = Math.max(1, Math.round(width * dpr));
+        // Clips de episódio inteiro passam de 96k px de largura — acima do
+        // limite de 65.535px por dimensão do Chromium, que passa a renderizar
+        // o canvas como imagem quebrada. Limita o backing store e desenha a
+        // waveform comprimida nele: o CSS estica de volta à largura visual.
+        const maxCssW = Math.max(1000, Math.floor(32000 / Math.max(1, dpr)));
+        const drawW = Math.min(width, maxCssW);
+        canvas.width = Math.max(1, Math.round(drawW * dpr));
         canvas.height = Math.max(1, Math.round(height * dpr));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, width, height);
+        ctx.clearRect(0, 0, drawW, height);
 
         if (!peaks || bucketsPerSecond <= 0 || duration <= 0) return;
 
         const mid = height / 2;
         const barWidth = 2;
         const gap = 1;
-        const count = Math.max(1, Math.floor(width / (barWidth + gap)));
+        const count = Math.max(1, Math.floor(drawW / (barWidth + gap)));
 
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
 
